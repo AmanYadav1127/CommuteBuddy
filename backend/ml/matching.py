@@ -1,0 +1,301 @@
+"""Trip clustering + carpool matching (DBSCAN + pickup/drop/time/direction rules)."""
+
+import math
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+from sklearn.cluster import DBSCAN
+from sqlalchemy.orm import Session
+
+from config import CARPOOL_SEATS, COLLEGE, MATCHING_CONFIG, MODE_PARAMS
+from distance import get_road_distance
+from models import Area, CarpoolRequest, Trip, User, UserBlock
+from utils import (
+    display_name,
+    haversine_km,
+    mask_phone,
+    minutes_since_midnight,
+)
+
+EARTH_RADIUS_KM = 6371.0
+
+
+def _area_lookup(db: Session) -> Dict[str, Area]:
+    return {a.name: a for a in db.query(Area).all()}
+
+
+def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
+    trip = (
+        db.query(Trip)
+        .filter(Trip.user_id == user.id, Trip.is_active == True)
+        .order_by(Trip.id.desc())
+        .first()
+    )
+    if trip is not None:
+        days = {d.strip() for d in (trip.days_of_week or "").split(",") if d.strip()}
+        return {
+            "trip_id": trip.id,
+            "pickup_area": trip.pickup_area,
+            "pickup_lat": float(trip.pickup_lat),
+            "pickup_lng": float(trip.pickup_lng),
+            "drop_area": trip.drop_area,
+            "drop_lat": float(trip.drop_lat),
+            "drop_lng": float(trip.drop_lng),
+            "departure_time": trip.departure_time,
+            "days": days or {"Mon", "Tue", "Wed", "Thu", "Fri"},
+        }
+
+    area = areas.get(user.home_area)
+    p_lat = float(area.lat) if area else float(COLLEGE["lat"])
+    p_lng = float(area.lng) if area else float(COLLEGE["lng"])
+    return {
+        "trip_id": None,
+        "pickup_area": user.home_area,
+        "pickup_lat": p_lat,
+        "pickup_lng": p_lng,
+        "drop_area": COLLEGE["short_name"],
+        "drop_lat": float(COLLEGE["lat"]),
+        "drop_lng": float(COLLEGE["lng"]),
+        "departure_time": user.usual_departure,
+        "days": {"Mon", "Tue", "Wed", "Thu", "Fri"},
+    }
+
+
+def _same_direction(t1: dict, t2: dict) -> bool:
+    """Check whether two trips travel in the same general direction (cosine > 0.5)."""
+    v1_lat = t1["drop_lat"] - t1["pickup_lat"]
+    v1_lng = t1["drop_lng"] - t1["pickup_lng"]
+    v2_lat = t2["drop_lat"] - t2["pickup_lat"]
+    v2_lng = t2["drop_lng"] - t2["pickup_lng"]
+
+    mag1 = math.hypot(v1_lat, v1_lng)
+    mag2 = math.hypot(v2_lat, v2_lng)
+    if mag1 < 1e-4 or mag2 < 1e-4:
+        return True
+    cos_sim = (v1_lat * v2_lat + v1_lng * v2_lng) / (mag1 * mag2)
+    return cos_sim >= 0.5
+
+
+def cluster_trips(trips_by_user: List[Tuple[int, dict]]) -> Dict[int, int]:
+    """Return {user_id: cluster_label} using DBSCAN on pickup coordinates."""
+    if not trips_by_user:
+        return {}
+    if len(trips_by_user) == 1:
+        return {trips_by_user[0][0]: 0}
+
+    eps_km = float(MATCHING_CONFIG.get("dbscan_eps_km", 2.0))
+    min_samples = int(MATCHING_CONFIG.get("dbscan_min_samples", 2))
+    coords = np.array(
+        [np.radians((t["pickup_lat"], t["pickup_lng"])) for _, t in trips_by_user],
+        dtype=float,
+    )
+    eps = eps_km / EARTH_RADIUS_KM
+    labels = DBSCAN(eps=eps, min_samples=min_samples, metric="haversine").fit_predict(
+        coords
+    )
+    return {uid: int(label) for (uid, _), label in zip(trips_by_user, labels)}
+
+
+def cab_total_for(distance_km: float) -> int:
+    cab = MODE_PARAMS["cab"]
+    total = float(cab["base"]) + float(cab["per_km"]) * distance_km
+    return int(round(total / 10.0) * 10)
+
+
+def find_matches(
+    current_user: User,
+    db: Session,
+    window_min: Optional[int] = None,
+    rain: bool = False,
+) -> dict:
+    """
+    Match classmates using:
+      1. College & verification rules:
+         - Verified user -> verified users of same college
+         - Unverified user -> users who chose the same college (shows 'Unverified')
+      2. Block exclusion (either direction)
+      3. Pickup distance <= 2 km, Drop distance <= 2 km
+      4. Departure within +/-20 min, same direction, overlapping day
+      5. Score = 40% pickup closeness + 40% drop closeness + 20% time closeness
+      6. DBSCAN clustering for map visualisation
+    """
+    pickup_radius = float(MATCHING_CONFIG.get("pickup_radius_km", 2.0))
+    drop_radius = float(MATCHING_CONFIG.get("drop_radius_km", 2.0))
+    win = int(window_min or MATCHING_CONFIG.get("time_window_minutes", 20))
+    weights = MATCHING_CONFIG.get("weights", {"pickup": 0.4, "drop": 0.4, "time": 0.2})
+
+    areas = _area_lookup(db)
+
+    # Blocked users (both ways)
+    blocks = (
+        db.query(UserBlock)
+        .filter(
+            (UserBlock.blocker_id == current_user.id)
+            | (UserBlock.blocked_user_id == current_user.id)
+        )
+        .all()
+    )
+    blocked_ids = {
+        b.blocked_user_id if b.blocker_id == current_user.id else b.blocker_id
+        for b in blocks
+    }
+
+    query = (
+        db.query(User)
+        .filter(User.id != current_user.id)
+        .filter(User.college == current_user.college)
+    )
+    if current_user.verified:
+        query = query.filter(User.verified == True)
+
+    others = [u for u in query.all() if u.id not in blocked_ids]
+
+    my_trip = _active_trip_for(current_user, areas, db)
+    other_trips = {u.id: _active_trip_for(u, areas, db) for u in others}
+
+    everyone_trips = [(current_user.id, my_trip)] + [
+        (u.id, other_trips[u.id]) for u in others
+    ]
+    labels = cluster_trips(everyone_trips)
+    my_label = labels.get(current_user.id, -1)
+
+    # Track request statuses (pending / accepted / declined) per partner
+    request_rows = (
+        db.query(CarpoolRequest)
+        .filter(
+            (CarpoolRequest.from_user_id == current_user.id)
+            | (CarpoolRequest.to_user_id == current_user.id)
+        )
+        .order_by(CarpoolRequest.created_at.desc())
+        .all()
+    )
+    partner_status: Dict[int, str] = {}
+    for r in request_rows:
+        partner_id = r.to_user_id if r.from_user_id == current_user.id else r.from_user_id
+        # Prefer accepted > pending > declined
+        prev = partner_status.get(partner_id)
+        if prev == "accepted":
+            continue
+        if r.status == "accepted" or prev is None:
+            partner_status[partner_id] = r.status
+
+    candidates = []
+    for other in others:
+        ot = other_trips[other.id]
+        # Days overlap check
+        if not (my_trip["days"] & ot["days"]):
+            continue
+
+        time_diff = abs(
+            minutes_since_midnight(my_trip["departure_time"])
+            - minutes_since_midnight(ot["departure_time"])
+        )
+        if time_diff > win:
+            continue
+
+        pickup_km = round(
+            haversine_km(
+                my_trip["pickup_lat"],
+                my_trip["pickup_lng"],
+                ot["pickup_lat"],
+                ot["pickup_lng"],
+            ),
+            2,
+        )
+        drop_km = round(
+            haversine_km(
+                my_trip["drop_lat"],
+                my_trip["drop_lng"],
+                ot["drop_lat"],
+                ot["drop_lng"],
+            ),
+            2,
+        )
+        if pickup_km > pickup_radius or drop_km > drop_radius:
+            continue
+        if not _same_direction(my_trip, ot):
+            continue
+
+        p_close = max(0.0, 1.0 - pickup_km / pickup_radius)
+        d_close = max(0.0, 1.0 - drop_km / drop_radius)
+        t_close = max(0.0, 1.0 - time_diff / max(win, 1))
+        raw_score = (
+            float(weights["pickup"]) * p_close
+            + float(weights["drop"]) * d_close
+            + float(weights["time"]) * t_close
+        ) * 100.0
+        match_score = int(round(max(1.0, min(raw_score, 100.0))))
+        candidates.append((other, ot, pickup_km, drop_km, time_diff, match_score))
+
+    candidates.sort(key=lambda item: item[5], reverse=True)
+    candidates = candidates[:10]
+
+    dist_info = get_road_distance(
+        my_trip["pickup_lat"],
+        my_trip["pickup_lng"],
+        my_trip["drop_lat"],
+        my_trip["drop_lng"],
+        db=db,
+    )
+    cab_total = cab_total_for(max(dist_info["distance_km"], 1.0))
+    seats = min(CARPOOL_SEATS, len(candidates) + 1)
+    per_person = math.ceil(cab_total / seats) if seats else cab_total
+
+    matches = []
+    for other, ot, pickup_km, drop_km, time_diff, match_score in candidates:
+        req_status = partner_status.get(other.id, "none")
+        # Phone numbers stay hidden until a request is accepted
+        phone_val = (
+            other.phone
+            if req_status == "accepted"
+            else mask_phone(other.phone, False)
+        )
+        matches.append(
+            {
+                "user_id": other.id,
+                "trip_id": ot["trip_id"],
+                "display_name": display_name(other.name),
+                "college": other.college,
+                "branch": other.branch,
+                "semester": other.semester,
+                "home_area": ot["pickup_area"],
+                "drop_area": ot["drop_area"],
+                "departure_time": ot["departure_time"],
+                "distance_km": pickup_km,
+                "pickup_km": pickup_km,
+                "drop_km": drop_km,
+                "time_diff_min": time_diff,
+                "match_score": match_score,
+                "cluster_id": int(labels.get(other.id, -1)),
+                "verified": bool(other.verified),
+                "verification_status": other.verification_status or (
+                    "verified_college" if other.verified else "unverified"
+                ),
+                "phone": phone_val,
+                "cost_split": per_person,
+                "cab_total": cab_total,
+                "seats": seats,
+                "has_pending_request": req_status == "pending",
+                "request_status": req_status,
+            }
+        )
+
+    cluster_count = len(
+        {m["cluster_id"] for m in matches if m["cluster_id"] != -1}
+    )
+    if cluster_count == 0 and matches:
+        cluster_count = 1
+
+    return {
+        "count": len(matches),
+        "cluster_count": cluster_count,
+        "time_window_min": win,
+        "pickup_radius_km": pickup_radius,
+        "drop_radius_km": drop_radius,
+        "cab_total": cab_total,
+        "per_person_cost": per_person,
+        "seats": seats,
+        "matches": matches,
+        "my_cluster": int(my_label),
+        "viewer_verified": bool(current_user.verified),
+    }

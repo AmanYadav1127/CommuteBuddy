@@ -1,0 +1,43 @@
+{
+  "proximity_km": 2.0,
+  "source": "placeholder estimate - verify",
+  "data_badge": "Estimate",
+  "last_verified": null,
+  "metro_note": "Sir MVIT (Nellukunte, near Yelahanka / Airport Road) is currently ~14+ km away from the nearest operational Namma Metro station (Yeshwanthpur / Nagasandra / KR Puram). Metro is therefore unavailable for direct trips to MVIT unless a feeder bus/auto is used.",
+  "corridors": [
+    {
+      "id": "airport-road",
+      "name": "Airport Road Corridor (NH-44 / Bellary Road)",
+      "stops": ["Majestic", "Hebbal", "Jakkur", "Yelahanka", "Airport Road (Chikkajala)", "Sir MVIT Campus (Nellukunte)", "Devanahalli"],
+      "description": "Main North Bengaluru spine connecting Hebbal, Jakkur, Yelahanka, MVIT (Nellukunte) and Kempegowda International Airport.",
+      "source": "Geographic corridor summary",
+      "data_badge": "Estimate",
+      "last_verified": null
+    }
+  ],
+  "metro_stations": [
+    { "name": "Nadaprabhu Kempegowda (Majestic) Metro", "lat": 12.9756, "lng": 77.5728, "line": "Purple/Green", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Yeshwanthpur Metro", "lat": 13.0232, "lng": 77.5499, "line": "Green", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Mantri Square Sampige Road (Malleshwaram)", "lat": 12.9916, "lng": 77.5709, "line": "Green", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Rajajinagar Metro", "lat": 12.9982, "lng": 77.5497, "line": "Green", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Indiranagar Metro", "lat": 12.9784, "lng": 77.6387, "line": "Purple", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Whitefield (Kadugodi) Metro", "lat": 12.9963, "lng": 77.7580, "line": "Purple", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "KR Puram Metro", "lat": 13.0007, "lng": 77.6776, "line": "Purple", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Jayanagar Metro", "lat": 12.9295, "lng": 77.5801, "line": "Green", "source": "placeholder estimate - verify", "last_verified": null }
+  ],
+  "bus_stops": [
+    { "name": "Sir MVIT Cross / Bettahalasuru Gate (NH-44)", "lat": 13.1518, "lng": 77.6212, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Chikkajala Bus Stop (NH-44)", "lat": 13.1731, "lng": 77.6347, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Yelahanka Bus Stand / Nes Office", "lat": 13.1007, "lng": 77.5963, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Jakkur Aerodrome Bus Stop", "lat": 13.0785, "lng": 77.6068, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Hebbal Flyover BMTC Stop", "lat": 13.0358, "lng": 77.5970, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Thanisandra Main Road Stop", "lat": 13.0628, "lng": 77.6327, "corridor": "Thanisandra", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Devanahalli Bus Stand", "lat": 13.2466, "lng": 77.7112, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Majestic BMTC Terminal", "lat": 12.9767, "lng": 77.5713, "corridor": "Central", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Yeshwanthpur TTMC", "lat": 13.0280, "lng": 77.5540, "corridor": "West", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Whitefield TTMC", "lat": 12.9698, "lng": 77.7500, "corridor": "East", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Indiranagar BMTC Stop", "lat": 12.9784, "lng": 77.6408, "corridor": "East", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Malleshwaram 18th Cross Stop", "lat": 13.0035, "lng": 77.5645, "corridor": "North-West", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Rajajinagar 1st Block Stop", "lat": 12.9915, "lng": 77.5525, "corridor": "West", "source": "placeholder estimate - verify", "last_verified": null }
+  ]
+}

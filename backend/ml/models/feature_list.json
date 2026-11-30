@@ -1,0 +1,24 @@
+{
+  "categorical": [
+    "area",
+    "road",
+    "weather",
+    "roadwork"
+  ],
+  "numeric": [
+    "weekday",
+    "month",
+    "is_weekend"
+  ],
+  "all": [
+    "area",
+    "road",
+    "weather",
+    "roadwork",
+    "weekday",
+    "month",
+    "is_weekend"
+  ],
+  "target": "average_speed",
+  "target_unit": "km/h"
+}

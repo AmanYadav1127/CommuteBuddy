@@ -1,0 +1,385 @@
+// TypeScript mirrors of the FastAPI response schemas.
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  college: string;
+  usn: string | null;
+  admission_year: number | null;
+  branch: string;
+  semester: number;
+  home_area: string;
+  usual_departure: string;
+  preferred_gender: string | null;
+  phone: string | null;
+  phone_visible: boolean;
+  emergency_contact: string | null;
+  verified: boolean;
+  verification_status: string;
+  is_demo: boolean;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
+export interface ParsedEmailInfo {
+  email: string;
+  domain: string;
+  is_college_email: boolean;
+  college: string | null;
+  usn: string | null;
+  college_code: string | null;
+  admission_year: number | null;
+  branch: string | null;
+  roll: string | null;
+  estimated_semester: number | null;
+}
+
+export interface OtpResponse {
+  email: string;
+  message: string;
+  expires_in_minutes: number;
+  dev_otp: string | null;
+  parsed: ParsedEmailInfo;
+}
+
+export interface Area {
+  id: number;
+  name: string;
+  lat: number;
+  lng: number;
+  corridor: string | null;
+  has_metro: boolean;
+}
+
+export interface College {
+  id?: string;
+  name: string;
+  short_name: string;
+  area: string;
+  lat: number;
+  lng: number;
+  city: string;
+  usn_college_code?: string;
+  branches?: string[];
+  source?: string;
+  data_badge?: string;
+  last_verified?: string | null;
+}
+
+export interface Trip {
+  id: number;
+  user_id: number;
+  pickup_area: string;
+  pickup_lat: number;
+  pickup_lng: number;
+  drop_area: string;
+  drop_lat: number;
+  drop_lng: number;
+  departure_time: string;
+  days_of_week: string[];
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface RouteOption {
+  mode: string;
+  label: string;
+  time_minutes: number;
+  cost: number;
+  distance_km: number;
+  available: boolean;
+  best_for: string[];
+  notes: string;
+  data_badge: string;
+  source: string;
+}
+
+export interface TransitStop {
+  name: string;
+  lat: number;
+  lng: number;
+  distance_km: number;
+  corridor?: string;
+  line?: string;
+}
+
+export interface RouteCompareResponse {
+  home_area: string;
+  college: string;
+  destination_area: string;
+  departure_time: string;
+  weekday: number;
+  rain: boolean;
+  distance_km: number;
+  distance_source: string;
+  osrm_base_minutes: number | null;
+  traffic_multiplier: number;
+  options: RouteOption[];
+  recommended_mode: string;
+  transit_info: {
+    metro_available?: boolean;
+    bus_available?: boolean;
+    metro_reason?: string | null;
+    origin_nearest_metro?: TransitStop | null;
+    dest_nearest_metro?: TransitStop | null;
+    origin_nearest_bus?: TransitStop | null;
+    dest_nearest_bus?: TransitStop | null;
+    airport_corridor?: {
+      id: string;
+      name: string;
+      stops: string[];
+      description: string;
+    } | null;
+    source?: string;
+    data_badge?: string;
+  };
+  data_badges: Record<string, string>;
+  disclaimer: string;
+}
+
+export interface Match {
+  user_id: number;
+  trip_id: number | null;
+  display_name: string;
+  college: string;
+  branch: string;
+  semester: number;
+  home_area: string;
+  drop_area: string;
+  departure_time: string;
+  distance_km: number;
+  pickup_km: number;
+  drop_km: number;
+  time_diff_min: number;
+  match_score: number;
+  cluster_id: number;
+  verified: boolean;
+  verification_status: string;
+  phone: string | null;
+  cost_split: number;
+  cab_total: number;
+  seats: number;
+  has_pending_request: boolean;
+  request_status: "none" | "pending" | "accepted" | "declined";
+}
+
+export interface MatchResponse {
+  count: number;
+  cluster_count: number;
+  time_window_min: number;
+  pickup_radius_km: number;
+  drop_radius_km: number;
+  cab_total: number;
+  per_person_cost: number;
+  seats: number;
+  matches: Match[];
+  my_cluster: number;
+  viewer_verified: boolean;
+}
+
+export interface RequestItem {
+  id: number;
+  from_user_id: number;
+  to_user_id: number;
+  trip_id: number | null;
+  from_name: string;
+  to_name: string;
+  from_area: string;
+  to_area: string;
+  from_verified: boolean;
+  to_verified: boolean;
+  partner_phone: string | null;
+  status: "pending" | "accepted" | "declined";
+  message: string | null;
+  created_at: string;
+}
+
+export interface RequestsList {
+  incoming: RequestItem[];
+  outgoing: RequestItem[];
+}
+
+export interface TimeSlot {
+  time: string;
+  minute: number;
+  hour: number;
+  predicted_minutes: number;
+  is_best: boolean;
+  hourly_multiplier: number;
+  severity: number;
+  predicted_speed_kmph: number;
+}
+
+export interface ModelMetrics {
+  model?: string;
+  target?: string;
+  target_unit?: string;
+  mae_kmph?: number;
+  rmse_kmph?: number;
+  r2?: number;
+  cv_mae_kmph?: number;
+  n_samples?: number;
+  n_features?: number;
+  reference_speed_kmph?: number;
+  hourly_profile_source?: string;
+}
+
+export interface AreaMappingInfo {
+  app_area: string;
+  kaggle_area: string;
+  fallback: boolean;
+  fallback_distance_km: number;
+  roads: string[];
+  predicted_speed_kmph: floatOrNumber;
+  severity: floatOrNumber;
+}
+
+type floatOrNumber = number;
+
+export interface BestTimeResponse {
+  origin_area: string;
+  destination_area: string;
+  date: string;
+  weekday: number;
+  rain: boolean;
+  distance_km: number;
+  distance_source: string;
+  free_flow_minutes: number;
+  severity: number;
+  predicted_speed_kmph: number;
+  best_time: string;
+  worst_time: string;
+  usual_departure: string;
+  usual_minutes: number;
+  best_minutes: number;
+  savings_minutes: number;
+  slots: TimeSlot[];
+  model_metrics: ModelMetrics;
+  data_sources: {
+    area_model: string;
+    hourly_profile: string;
+    hourly_profile_label: string;
+    distance_source: string;
+  };
+  origin_mapping: AreaMappingInfo;
+  destination_mapping: AreaMappingInfo;
+  assumptions: string[];
+  explanation: string;
+}
+
+export interface PeakHour {
+  hour: number;
+  label: string;
+  avg_minutes: number;
+  avg_multiplier: number;
+  is_peak: boolean;
+}
+
+export interface PeakHoursResponse {
+  hours: PeakHour[];
+  peak_windows: string[];
+  hourly_profile_source: string;
+  hourly_profile_label: string;
+}
+
+export interface DashboardSummary {
+  monthly_cost_by_mode: Record<string, number>;
+  money_saved_by_carpool: number;
+  time_saved_min: number;
+  co2_saved_kg: number;
+  total_matches: number;
+  pending_requests: number;
+  usual_departure: string;
+  best_departure: string;
+  logged_commutes_count: number;
+  hourly_profile_source: string;
+  distance_source: string;
+}
+
+export interface DashboardResponse {
+  summary: DashboardSummary;
+  recent_matches: Match[];
+  peak_hours: PeakHour[];
+}
+
+export interface CommuteLogItem {
+  id: number;
+  origin_area: string;
+  destination_area: string;
+  departure_time: string;
+  arrival_time: string | null;
+  travel_minutes: number;
+  mode: string;
+  cost: number;
+  created_at: string;
+}
+
+export interface CommuteLogsResponse {
+  total_logs: number;
+  my_logs_count: number;
+  min_logs_for_profile: number;
+  hourly_profile_source: string;
+  hourly_profile_label: string;
+  logs: CommuteLogItem[];
+}
+
+export interface ModelReportResponse {
+  generated_at: string;
+  dataset: {
+    source: string;
+    files: string[];
+    rows: number;
+    date_range: string[];
+    areas: string[];
+    roads: string[];
+    target: string;
+    target_unit: string;
+    train_rows: number;
+    test_rows: number;
+    cutoff_date: string;
+    train_date_range: string[];
+    test_date_range: string[];
+  };
+  features: {
+    categorical: string[];
+    numeric: string[];
+    all: string[];
+    target: string;
+    excluded_to_avoid_leakage: string[];
+  };
+  models: Array<{
+    name: string;
+    cv_mae: number;
+    cv_std: number;
+    test_mae: number;
+    rmse: number;
+    r2: number;
+    tuned: boolean;
+    fit_seconds: number;
+  }>;
+  best_model: {
+    name: string;
+    cv_mae: number;
+    test_mae: number;
+    rmse: number;
+    r2: number;
+  };
+  feature_importance: Array<{ feature: string; importance: number }>;
+  hourly_profile: {
+    source: string;
+    note: string;
+    sample_count?: number;
+  };
+  data_sources: {
+    area_model: string;
+    hourly_profile: string;
+    hourly_profile_label: string;
+  };
+  chart_urls: Record<string, string>;
+  limitations: string[];
+}

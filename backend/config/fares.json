@@ -1,0 +1,71 @@
+{
+  "currency": "INR",
+  "source": "placeholder estimate - verify",
+  "data_badge": "Estimate",
+  "last_verified": null,
+  "modes": {
+    "bus": {
+      "label": "BMTC Bus",
+      "base": 10,
+      "per_km": 2.0,
+      "speed": 28,
+      "wait": 10,
+      "notes": "Placeholder BMTC non-AC fare estimate; includes ~10 min stop wait.",
+      "source": "placeholder estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    "metro": {
+      "label": "Namma Metro",
+      "base": 0,
+      "per_km": 0.0,
+      "speed": 38,
+      "wait": 6,
+      "notes": "Placeholder Namma Metro slab estimate; only shown when both origin & destination are within 2 km of a station.",
+      "source": "placeholder estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    "auto": {
+      "label": "Auto Rickshaw",
+      "base": 30,
+      "per_km": 15.0,
+      "speed": 32,
+      "wait": 4,
+      "notes": "Placeholder metered auto estimate; airport road autos may charge extra.",
+      "source": "placeholder estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    "cab": {
+      "label": "Cab",
+      "base": 60,
+      "per_km": 18.0,
+      "speed": 42,
+      "wait": 5,
+      "notes": "Placeholder app-cab estimate (no surge); best split across carpool riders.",
+      "source": "placeholder estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    "bike": {
+      "label": "Two-Wheeler / Bike",
+      "base": 0,
+      "per_km": 3.2,
+      "speed": 40,
+      "wait": 1,
+      "notes": "Placeholder fuel-only cost estimate; weather dependent.",
+      "source": "placeholder estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    }
+  },
+  "metro_slabs": [
+    { "max_km": 2, "fare": 10, "source": "placeholder estimate - verify", "last_verified": null },
+    { "max_km": 5, "fare": 20, "source": "placeholder estimate - verify", "last_verified": null },
+    { "max_km": 10, "fare": 30, "source": "placeholder estimate - verify", "last_verified": null },
+    { "max_km": 15, "fare": 40, "source": "placeholder estimate - verify", "last_verified": null },
+    { "max_km": 20, "fare": 50, "source": "placeholder estimate - verify", "last_verified": null },
+    { "max_km": 999, "fare": 60, "source": "placeholder estimate - verify", "last_verified": null }
+  ]
+}

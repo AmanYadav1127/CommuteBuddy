@@ -1,0 +1,6 @@
+origin,destination,time,mode,google_maps_minutes,actual_fare
+Yelahanka,Sir MVIT Campus (Nellukunte),08:15,bus,38,25
+Jakkur,Sir MVIT Campus (Nellukunte),08:30,auto,32,190
+Hebbal,Sir MVIT Campus (Nellukunte),08:15,cab,35,320
+Devanahalli,Sir MVIT Campus (Nellukunte),08:30,bus,30,30
+Yeshwanthpur,Sir MVIT Campus (Nellukunte),08:00,cab,50,480

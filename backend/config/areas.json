@@ -1,0 +1,188 @@
+{
+  "source": "Approximate neighbourhood centre coordinates (verify)",
+  "data_badge": "Estimate",
+  "last_verified": null,
+  "areas": [
+    {
+      "name": "Sir MVIT Campus (Nellukunte)",
+      "lat": 13.151302,
+      "lng": 77.609974,
+      "corridor": "Airport Road / NH-44",
+      "is_campus": true,
+      "source": "Google Maps pin, verified by user",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-01"
+    },
+    {
+      "name": "Yelahanka",
+      "lat": 13.1007,
+      "lng": 77.5963,
+      "corridor": "Airport Road / NH-44",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Hebbal",
+      "lat": 13.0358,
+      "lng": 77.5970,
+      "corridor": "Airport Road / NH-44",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Jakkur",
+      "lat": 13.0785,
+      "lng": 77.6068,
+      "corridor": "Airport Road / NH-44",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Thanisandra",
+      "lat": 13.0628,
+      "lng": 77.6327,
+      "corridor": "North Bengaluru / Outer Ring",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Devanahalli",
+      "lat": 13.2466,
+      "lng": 77.7112,
+      "corridor": "Airport Road / NH-44",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Airport Road (Chikkajala)",
+      "lat": 13.1731,
+      "lng": 77.6347,
+      "corridor": "Airport Road / NH-44",
+      "source": "Approximate corridor junction estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Yeshwanthpur",
+      "lat": 13.0280,
+      "lng": 77.5540,
+      "corridor": "West / Tumkur Road",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Majestic",
+      "lat": 12.9767,
+      "lng": 77.5713,
+      "corridor": "Central Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Whitefield",
+      "lat": 12.9698,
+      "lng": 77.7500,
+      "corridor": "East Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Indiranagar",
+      "lat": 12.9784,
+      "lng": 77.6408,
+      "corridor": "East / Central Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Malleshwaram",
+      "lat": 13.0035,
+      "lng": 77.5645,
+      "corridor": "North-West Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Rajajinagar",
+      "lat": 12.9915,
+      "lng": 77.5525,
+      "corridor": "West Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Jayanagar",
+      "lat": 12.9308,
+      "lng": 77.5838,
+      "corridor": "South Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Koramangala",
+      "lat": 12.9352,
+      "lng": 77.6245,
+      "corridor": "South-East Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Electronic City",
+      "lat": 12.8452,
+      "lng": 77.6602,
+      "corridor": "South Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "KR Puram",
+      "lat": 13.0070,
+      "lng": 77.6960,
+      "corridor": "East / Outer Ring",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Marathahalli",
+      "lat": 12.9591,
+      "lng": 77.6974,
+      "corridor": "East / Outer Ring",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "HSR Layout",
+      "lat": 12.9121,
+      "lng": 77.6446,
+      "corridor": "South-East Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "BTM Layout",
+      "lat": 12.9166,
+      "lng": 77.6101,
+      "corridor": "South Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    }
+  ]
+}

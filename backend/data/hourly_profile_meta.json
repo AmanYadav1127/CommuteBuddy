@@ -1,0 +1,13 @@
+{
+  "source": "assumed",
+  "note": "ASSUMED default curve: peaks 8-10 AM and 5-8 PM. No traffic_real.csv and fewer than 5 user-logged commutes.",
+  "sample_count": 0,
+  "traffic_real_sha256": null,
+  "path": "/Users/aman/Desktop/CommuteBuddy/backend/data/hourly_profile.csv",
+  "slots": 96,
+  "step_minutes": 15,
+  "min_multiplier": 0.7341,
+  "max_multiplier": 1.5943,
+  "normalised_window": "06:00-21:00 mean = 1.0",
+  "generated_at": "2026-11-30T20:47:38Z"
+}

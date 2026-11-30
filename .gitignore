@@ -1,0 +1,16 @@
+# Python
+backend/venv/
+__pycache__/
+*.pyc
+backend/commutebuddy.db
+backend/ml/traffic_model.joblib
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*.local
+
+# Logs / OS
+*.log
+.DS_Store

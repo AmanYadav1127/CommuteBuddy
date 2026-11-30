@@ -1,0 +1,9 @@
+{
+  "college_id": "mvit",
+  "usn_college_code": "MV",
+  "domains": ["sirmvit.edu.in", "mvit.com"],
+  "case_sensitive": false,
+  "source": "User-specified MVIT college email domains",
+  "data_badge": "Real data",
+  "last_verified": "2026-12-01"
+}

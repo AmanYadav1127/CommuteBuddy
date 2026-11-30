@@ -1,0 +1,67 @@
+{
+  "road_factor": {
+    "value": 1.3,
+    "source": "Fallback straight-line to road factor (assumed when OSRM fails)",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
+  "avg_working_days": {
+    "value": 22,
+    "source": "Typical college days per month",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
+  "carpool_seats": {
+    "value": 4,
+    "source": "Standard 4-passenger cab split assumption",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
+  "free_flow_speed_kmph": {
+    "value": 50.0,
+    "source": "90th percentile reference speed from Kaggle dataset (~53.4 km/h)",
+    "data_badge": "Real data",
+    "last_verified": "2026-12-01"
+  },
+  "hourly_profile_min_logs": {
+    "value": 5,
+    "source": "Minimum user-logged commutes before replacing assumed curve",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
+  "osrm": {
+    "base_url": "https://router.project-osrm.org",
+    "min_interval_seconds": 1.0,
+    "timeout_seconds": 5.0,
+    "source": "Public OSRM demo server (no API key)",
+    "data_badge": "Real data",
+    "last_verified": "2026-12-01"
+  },
+  "matching": {
+    "pickup_radius_km": 2.0,
+    "drop_radius_km": 2.0,
+    "time_window_minutes": 20,
+    "dbscan_eps_km": 2.0,
+    "dbscan_min_samples": 2,
+    "weights": {
+      "pickup": 0.4,
+      "drop": 0.4,
+      "time": 0.2
+    },
+    "source": "Carpool matching thresholds",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
+  "co2_per_km": {
+    "values": {
+      "bus": 0.03,
+      "metro": 0.02,
+      "auto": 0.09,
+      "cab": 0.14,
+      "bike": 0.05
+    },
+    "source": "Approximate CO2 kg per passenger-km (placeholder estimate - verify)",
+    "data_badge": "Estimate",
+    "last_verified": null
+  }
+}

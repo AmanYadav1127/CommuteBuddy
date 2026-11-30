@@ -1,0 +1,22 @@
+"""Carpool matching endpoint."""
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from auth import get_current_user
+from database import get_db
+from ml.matching import find_matches
+from models import User
+from schemas import MatchResponse
+
+router = APIRouter(prefix="/api", tags=["matches"])
+
+
+@router.get("/matches", response_model=MatchResponse)
+def get_matches(
+    window: int = Query(default=20, ge=5, le=60),
+    rain: bool = False,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return find_matches(current_user, db, window_min=window, rain=rain)

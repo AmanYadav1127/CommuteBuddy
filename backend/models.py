@@ -1,0 +1,179 @@
+"""Database models for CommuteBuddy."""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import relationship
+
+from database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=False)
+    password_hash = Column(String, nullable=False)
+
+    # College profile
+    college = Column(String, nullable=False)
+    usn = Column(String, nullable=True)
+    admission_year = Column(Integer, nullable=True)
+    branch = Column(String, default="CS")
+    semester = Column(Integer, default=1)
+    home_area = Column(String, nullable=False)
+    usual_departure = Column(String, default="08:30")  # "HH:MM" 24h
+
+    # Safety / trust / verification
+    preferred_gender = Column(String, nullable=True)  # "male" | "female" | "any"
+    phone = Column(String, nullable=True)
+    phone_visible = Column(Boolean, default=False)
+    emergency_contact = Column(String, nullable=True)
+    verified = Column(Boolean, default=False)
+    verification_status = Column(String, default="unverified")  # verified_college | unverified
+    is_demo = Column(Boolean, default=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    # Relationships
+    sent_requests = relationship(
+        "CarpoolRequest",
+        foreign_keys="CarpoolRequest.from_user_id",
+        back_populates="from_user",
+    )
+    received_requests = relationship(
+        "CarpoolRequest",
+        foreign_keys="CarpoolRequest.to_user_id",
+        back_populates="to_user",
+    )
+    trips = relationship("Trip", back_populates="user", cascade="all, delete-orphan")
+
+
+class OtpCode(Base):
+    """Demo email OTP verification codes."""
+
+    __tablename__ = "otp_codes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String, index=True, nullable=False)
+    code = Column(String, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class UserBlock(Base):
+    """Blocked users (excluded from matches and requests)."""
+
+    __tablename__ = "user_blocks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    blocker_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    blocked_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class UserReport(Base):
+    """Safety reports submitted by students."""
+
+    __tablename__ = "user_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    reporter_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    reported_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    reason = Column(String, nullable=False)
+    details = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Area(Base):
+    __tablename__ = "areas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    corridor = Column(String, nullable=True)
+    has_metro = Column(Boolean, default=False)
+
+
+class DistanceCache(Base):
+    """Cached OSRM / fallback road distances and base durations."""
+
+    __tablename__ = "distance_cache"
+
+    id = Column(Integer, primary_key=True, index=True)
+    origin_key = Column(String, index=True, nullable=False)
+    dest_key = Column(String, index=True, nullable=False)
+    distance_km = Column(Float, nullable=False)
+    duration_min = Column(Float, nullable=False)
+    source = Column(String, nullable=False)  # "osrm" | "haversine_fallback"
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Trip(Base):
+    """Recurring or single student commute trip used for route matching."""
+
+    __tablename__ = "trips"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    pickup_area = Column(String, nullable=False)
+    pickup_lat = Column(Float, nullable=False)
+    pickup_lng = Column(Float, nullable=False)
+    drop_area = Column(String, nullable=False)
+    drop_lat = Column(Float, nullable=False)
+    drop_lng = Column(Float, nullable=False)
+    departure_time = Column(String, nullable=False)  # "HH:MM"
+    days_of_week = Column(String, default="Mon,Tue,Wed,Thu,Fri")
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="trips")
+
+
+class CommuteLog(Base):
+    """A real trip logged by a user, used to build the hourly profile."""
+
+    __tablename__ = "commute_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    origin_area = Column(String, nullable=False)
+    destination_area = Column(String, nullable=False)
+    departure_time = Column(String, nullable=False)  # "HH:MM"
+    arrival_time = Column(String, nullable=True)     # "HH:MM"
+    travel_minutes = Column(Float, nullable=False)
+    mode = Column(String, default="bus")
+    cost = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CarpoolRequest(Base):
+    __tablename__ = "carpool_requests"
+
+    id = Column(Integer, primary_key=True, index=True)
+    from_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    to_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    trip_id = Column(Integer, ForeignKey("trips.id"), nullable=True)
+    status = Column(String, default="pending")  # pending | accepted | declined
+    message = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    responded_at = Column(DateTime, nullable=True)
+
+    from_user = relationship(
+        "User", foreign_keys=[from_user_id], back_populates="sent_requests"
+    )
+    to_user = relationship(
+        "User", foreign_keys=[to_user_id], back_populates="received_requests"
+    )

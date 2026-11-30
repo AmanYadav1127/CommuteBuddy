@@ -1,0 +1,336 @@
+{
+  "generated_at": "2026-11-30T20:47:38Z",
+  "dataset": {
+    "source": "Kaggle \u2014 Bangalore City Traffic Dataset (preethamgouda)",
+    "files": [
+      "Banglore_traffic_Dataset.csv"
+    ],
+    "rows": 8936,
+    "date_range": [
+      "2022-01-01",
+      "2024-08-09"
+    ],
+    "areas": [
+      "Electronic City",
+      "Hebbal",
+      "Indiranagar",
+      "Jayanagar",
+      "Koramangala",
+      "M.G. Road",
+      "Whitefield",
+      "Yeshwanthpur"
+    ],
+    "roads": [
+      "100 Feet Road",
+      "Anil Kumble Circle",
+      "Ballari Road",
+      "CMH Road",
+      "Hebbal Flyover",
+      "Hosur Road",
+      "ITPL Main Road",
+      "Jayanagar 4th Block",
+      "Marathahalli Bridge",
+      "Sarjapur Road",
+      "Silk Board Junction",
+      "Sony World Junction",
+      "South End Circle",
+      "Trinity Circle",
+      "Tumkur Road",
+      "Yeshwanthpur Circle"
+    ],
+    "target": "Average Speed",
+    "target_unit": "km/h",
+    "train_rows": 6837,
+    "test_rows": 2099,
+    "cutoff_date": "2024-01-01",
+    "train_date_range": [
+      "2022-01-01",
+      "2023-12-31"
+    ],
+    "test_date_range": [
+      "2024-01-01",
+      "2024-08-09"
+    ]
+  },
+  "features": {
+    "categorical": [
+      "area",
+      "road",
+      "weather",
+      "roadwork"
+    ],
+    "numeric": [
+      "weekday",
+      "month",
+      "is_weekend"
+    ],
+    "all": [
+      "area",
+      "road",
+      "weather",
+      "roadwork",
+      "weekday",
+      "month",
+      "is_weekend"
+    ],
+    "target": "average_speed",
+    "excluded_to_avoid_leakage": [
+      "Travel Time Index",
+      "Congestion Level",
+      "Traffic Volume",
+      "Road Capacity Utilization",
+      "Incident Reports",
+      "Environmental Impact",
+      "Public Transport Usage",
+      "Traffic Signal Compliance",
+      "Parking Usage",
+      "Pedestrian and Cyclist Count"
+    ]
+  },
+  "models": [
+    {
+      "name": "LinearRegression",
+      "cv_mae": 8.443,
+      "cv_std": 0.057,
+      "test_mae": 8.345,
+      "rmse": 10.436,
+      "r2": 0.0385,
+      "tuned": false,
+      "params": {},
+      "fit_seconds": 0.0
+    },
+    {
+      "name": "Ridge",
+      "cv_mae": 8.443,
+      "cv_std": 0.057,
+      "test_mae": 8.345,
+      "rmse": 10.436,
+      "r2": 0.0385,
+      "tuned": false,
+      "params": {},
+      "fit_seconds": 0.0
+    },
+    {
+      "name": "RandomForest",
+      "cv_mae": 8.633,
+      "cv_std": 0.017,
+      "test_mae": 8.462,
+      "rmse": 10.58,
+      "r2": 0.0118,
+      "tuned": false,
+      "params": {},
+      "fit_seconds": 0.2
+    },
+    {
+      "name": "GradientBoosting",
+      "cv_mae": 8.63,
+      "cv_std": 0.269,
+      "test_mae": 8.358,
+      "rmse": 10.463,
+      "r2": 0.0336,
+      "tuned": false,
+      "params": {},
+      "fit_seconds": 0.4
+    },
+    {
+      "name": "Tuned GradientBoosting",
+      "cv_mae": 8.458,
+      "cv_std": 0.0,
+      "test_mae": 8.347,
+      "rmse": 10.43,
+      "r2": 0.0395,
+      "tuned": true,
+      "params": {
+        "model__subsample": 0.8,
+        "model__n_estimators": 100,
+        "model__min_samples_leaf": 8,
+        "model__max_depth": 3,
+        "model__learning_rate": 0.02
+      },
+      "fit_seconds": 4.5
+    }
+  ],
+  "best_model": {
+    "name": "LinearRegression",
+    "cv_mae": 8.443,
+    "cv_std": 0.057,
+    "test_mae": 8.345,
+    "rmse": 10.436,
+    "r2": 0.0385,
+    "tuned": false,
+    "params": {},
+    "fit_seconds": 0.0
+  },
+  "feature_importance": [
+    {
+      "feature": "area: Koramangala",
+      "importance": 2.89268
+    },
+    {
+      "feature": "area: Electronic City",
+      "importance": 2.31417
+    },
+    {
+      "feature": "area: Yeshwanthpur",
+      "importance": 2.26147
+    },
+    {
+      "feature": "area: M.G. Road",
+      "importance": 1.84032
+    },
+    {
+      "feature": "road: Hosur Road",
+      "importance": 1.5481
+    },
+    {
+      "feature": "road: Sarjapur Road",
+      "importance": 1.51728
+    },
+    {
+      "feature": "road: Sony World Junction",
+      "importance": 1.3754
+    },
+    {
+      "feature": "road: Tumkur Road",
+      "importance": 1.36963
+    },
+    {
+      "feature": "area: Whitefield",
+      "importance": 1.35095
+    },
+    {
+      "feature": "road: Anil Kumble Circle",
+      "importance": 1.08828
+    },
+    {
+      "feature": "area: Indiranagar",
+      "importance": 0.98185
+    },
+    {
+      "feature": "road: Marathahalli Bridge",
+      "importance": 0.94158
+    },
+    {
+      "feature": "road: Yeshwanthpur Circle",
+      "importance": 0.89184
+    },
+    {
+      "feature": "road: Silk Board Junction",
+      "importance": 0.76607
+    },
+    {
+      "feature": "road: Trinity Circle",
+      "importance": 0.75204
+    },
+    {
+      "feature": "road: 100 Feet Road",
+      "importance": 0.69263
+    },
+    {
+      "feature": "road: ITPL Main Road",
+      "importance": 0.40937
+    },
+    {
+      "feature": "road: South End Circle",
+      "importance": 0.33822
+    },
+    {
+      "feature": "road: CMH Road",
+      "importance": 0.28923
+    },
+    {
+      "feature": "weather: Windy",
+      "importance": 0.27789
+    },
+    {
+      "feature": "weather: Rain",
+      "importance": 0.2479
+    },
+    {
+      "feature": "area: Jayanagar",
+      "importance": 0.23313
+    },
+    {
+      "feature": "road: Jayanagar 4th Block",
+      "importance": 0.10509
+    },
+    {
+      "feature": "is_weekend",
+      "importance": 0.09843
+    },
+    {
+      "feature": "roadwork: Yes",
+      "importance": 0.07935
+    },
+    {
+      "feature": "roadwork: No",
+      "importance": 0.07935
+    },
+    {
+      "feature": "weather: Fog",
+      "importance": 0.0724
+    },
+    {
+      "feature": "road: Ballari Road",
+      "importance": 0.07024
+    },
+    {
+      "feature": "road: Hebbal Flyover",
+      "importance": 0.04886
+    },
+    {
+      "feature": "weather: Overcast",
+      "importance": 0.04783
+    },
+    {
+      "feature": "weekday",
+      "importance": 0.03122
+    },
+    {
+      "feature": "area: Hebbal",
+      "importance": 0.02139
+    },
+    {
+      "feature": "month",
+      "importance": 0.01909
+    },
+    {
+      "feature": "weather: Clear",
+      "importance": 0.00543
+    }
+  ],
+  "reference_speed_kmph": 50.0,
+  "severity_formula": "severity = clamp(reference_speed / predicted_speed, 1.0, 3.0); travel_minutes = (distance_km / reference_speed * 60) * severity * hourly_multiplier",
+  "hourly_profile": {
+    "source": "assumed",
+    "note": "ASSUMED default curve: peaks 8-10 AM and 5-8 PM. No traffic_real.csv and fewer than 5 user-logged commutes.",
+    "sample_count": 0,
+    "traffic_real_sha256": null,
+    "path": "/Users/aman/Desktop/CommuteBuddy/backend/data/hourly_profile.csv",
+    "slots": 96,
+    "step_minutes": 15,
+    "min_multiplier": 0.7341,
+    "max_multiplier": 1.5943,
+    "normalised_window": "06:00-21:00 mean = 1.0",
+    "generated_at": "2026-11-30T20:47:38Z"
+  },
+  "data_sources": {
+    "area_model": "real Kaggle data (daily, pre-trip features only)",
+    "hourly_profile": "assumed"
+  },
+  "charts": [
+    "model_comparison.png",
+    "feature_importance.png",
+    "actual_vs_predicted.png",
+    "residuals.png",
+    "severity_by_area.png",
+    "severity_by_weekday.png"
+  ],
+  "limitations": [
+    "The Kaggle file is daily only; it has no hour-of-day column.",
+    "Only strictly pre-trip features (area, road, weather, roadwork, weekday, month, is_weekend) are used to prevent leakage.",
+    "R2 is modest (~0.04) because daily synthetic/aggregated Kaggle speeds have high day-to-day noise without hourly or live sensor inputs.",
+    "Hourly shape comes from the hourly profile (traffic_real.csv -> user-logged commutes -> assumed curve).",
+    "Areas outside the 8 Kaggle neighbourhoods fall back to the nearest covered area and are flagged 'estimated from nearby area'."
+  ]
+}

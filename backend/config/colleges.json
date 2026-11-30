@@ -1,0 +1,20 @@
+{
+  "default_college_id": "mvit",
+  "colleges": [
+    {
+      "id": "mvit",
+      "name": "Sir M Visvesvaraya Institute of Technology (Sir MVIT)",
+      "short_name": "MVIT",
+      "area": "Nellukunte (Airport Road / Yelahanka)",
+      "city": "Bengaluru",
+      "lat": 13.151302,
+      "lng": 77.609974,
+      "usn_college_code": "MV",
+      "branches": ["CS", "IS", "EC", "AI", "EE", "ME", "CV", "DS"],
+      "source": "Google Maps pin, verified by user",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-01"
+    }
+  ],
+  "other_college_label": "Other"
+}

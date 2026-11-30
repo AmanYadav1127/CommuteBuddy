@@ -1,0 +1,494 @@
+"use client";
+
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BadgeCheck,
+  Bus,
+  KeyRound,
+  Loader2,
+  MailCheck,
+  UserPlus,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { useAuth } from "@/components/auth-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { api } from "@/lib/api";
+import type { Area, OtpResponse, ParsedEmailInfo } from "@/lib/types";
+
+const BRANCHES = ["CS", "IS", "EC", "AI", "EE", "ME", "CV", "DS"];
+const COLLEGES = [
+  "Sir M Visvesvaraya Institute of Technology (Sir MVIT)",
+  "Other",
+];
+
+export default function SignupPage() {
+  const { signup, user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [devOtp, setDevOtp] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<ParsedEmailInfo | null>(null);
+
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    otp_code: "",
+    college: COLLEGES[0],
+    branch: "CS",
+    semester: "1",
+    home_area: "",
+    usual_departure: "08:15",
+    preferred_gender: "any",
+    phone: "",
+    emergency_contact: "",
+  });
+
+  useEffect(() => {
+    if (!authLoading && user) router.replace("/dashboard");
+  }, [authLoading, user, router]);
+
+  useEffect(() => {
+    api
+      .get<Area[]>("/api/areas")
+      .then((list) => setAreas(list.filter((a) => !a.name.startsWith("Sir MVIT"))))
+      .catch(() => toast.error("Could not load areas. Is the backend running?"));
+  }, []);
+
+  // Auto-parse college email + USN when email changes
+  useEffect(() => {
+    const trimmed = form.email.trim();
+    if (!trimmed.includes("@")) {
+      setParsed(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const info = await api.get<ParsedEmailInfo>(
+          `/api/auth/parse-email?email=${encodeURIComponent(trimmed)}`
+        );
+        setParsed(info);
+        if (info.is_college_email) {
+          setForm((prev) => ({
+            ...prev,
+            college: info.college ?? COLLEGES[0],
+            branch: info.branch && BRANCHES.includes(info.branch) ? info.branch : prev.branch,
+            semester: info.estimated_semester ? String(info.estimated_semester) : prev.semester,
+          }));
+        }
+      } catch {
+        // ignore typing intermediate states
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [form.email]);
+
+  function update(field: string, value: string) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  async function sendOtp() {
+    if (!form.email.includes("@")) {
+      toast.error("Enter a valid email address first");
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const res = await api.post<OtpResponse>("/api/auth/request-otp", {
+        email: form.email,
+      });
+      setOtpSent(true);
+      setDevOtp(res.dev_otp);
+      setParsed(res.parsed);
+      toast.success("OTP sent! Check the dev banner or backend console.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to send OTP");
+    } finally {
+      setOtpLoading(false);
+    }
+  }
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!form.home_area) {
+      toast.error("Please choose your home area");
+      return;
+    }
+    if (!otpSent || !form.otp_code.trim()) {
+      toast.error("Please request and enter the 6-digit email OTP first");
+      return;
+    }
+    setLoading(true);
+    try {
+      await signup({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        otp_code: form.otp_code.trim(),
+        college: parsed?.is_college_email ? undefined : form.college,
+        branch: form.branch,
+        semester: Number(form.semester),
+        home_area: form.home_area,
+        usual_departure: form.usual_departure,
+        preferred_gender: form.preferred_gender,
+        phone: form.phone || undefined,
+        emergency_contact: form.emergency_contact || undefined,
+      });
+      toast.success(
+        parsed?.is_college_email
+          ? "Verified Sir MVIT account created!"
+          : "Unverified account created. Welcome to CommuteBuddy!"
+      );
+      router.push("/dashboard");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Signup failed");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-500/10 via-background to-blue-500/10 px-4 py-10">
+      <div className="absolute left-4 top-4">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/">
+            <ArrowLeft className="size-4" /> Home
+          </Link>
+        </Button>
+      </div>
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
+
+      <Card className="w-full max-w-2xl shadow-xl">
+        <CardHeader className="text-center">
+          <span className="mx-auto mb-2 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-md">
+            <Bus className="size-6" />
+          </span>
+          <CardTitle className="text-xl">Create your CommuteBuddy account</CardTitle>
+          <CardDescription>
+            Use your MVIT email (e.g. <code>1MV24IS013@mvit.com</code> or{" "}
+            <code>@sirmvit.edu.in</code>) for verified status, or a personal email
+            (marked Unverified). Phone numbers stay hidden until a request is accepted.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={onSubmit} className="space-y-4">
+            {/* Email + OTP section */}
+            <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+              <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="email">Email (College or Personal)</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="1mv24is013@mvit.com or name@gmail.com"
+                    value={form.email}
+                    onChange={(e) => {
+                      update("email", e.target.value);
+                      setOtpSent(false);
+                      setDevOtp(null);
+                    }}
+                    required
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={sendOtp}
+                  disabled={otpLoading || !form.email.includes("@")}
+                >
+                  {otpLoading ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <MailCheck className="size-4" />
+                  )}
+                  {otpSent ? "Resend OTP" : "Send OTP"}
+                </Button>
+              </div>
+
+              {/* Domain + USN auto-detection status */}
+              {parsed && (
+                <div
+                  className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs ${
+                    parsed.is_college_email
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                  }`}
+                >
+                  {parsed.is_college_email ? (
+                    <>
+                      <BadgeCheck className="size-4 shrink-0" />
+                      <span>
+                        Allowed MVIT domain detected — college auto-set to{" "}
+                        <strong>Sir MVIT</strong>.
+                        {parsed.usn && (
+                          <>
+                            {" "}
+                            Parsed USN <strong>{parsed.usn}</strong> (Adm{" "}
+                            {parsed.admission_year}, Branch {parsed.branch}, Est.
+                            Sem {parsed.estimated_semester} — editable below).
+                          </>
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="size-4 shrink-0" />
+                      <span>
+                        Personal email detected — select your college below.
+                        Account will carry an <strong>Unverified</strong> badge
+                        and match only with students of that college.
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Dev-only OTP banner */}
+              {devOtp && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-teal-500/50 bg-teal-500/10 px-3 py-2 text-xs">
+                  <span>
+                    <strong>Dev-only OTP banner:</strong> Your verification code is{" "}
+                    <code className="rounded bg-background px-1.5 py-0.5 font-bold">
+                      {devOtp}
+                    </code>{" "}
+                    (also printed in backend console).
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => update("otp_code", devOtp)}
+                  >
+                    Fill OTP
+                  </Button>
+                </div>
+              )}
+
+              {otpSent && (
+                <div className="space-y-1.5 pt-1">
+                  <Label htmlFor="otp">Enter 6-digit Email OTP</Label>
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="size-4 text-muted-foreground" />
+                    <Input
+                      id="otp"
+                      placeholder="123456"
+                      value={form.otp_code}
+                      onChange={(e) => update("otp_code", e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Full name</Label>
+                <Input
+                  id="name"
+                  placeholder="Aarav Sharma"
+                  value={form.name}
+                  onChange={(e) => update("name", e.target.value)}
+                  required
+                  minLength={2}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password (min 6 chars)</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={form.password}
+                  onChange={(e) => update("password", e.target.value)}
+                  required
+                  minLength={6}
+                />
+              </div>
+
+              {!parsed?.is_college_email ? (
+                <div className="space-y-1.5 sm:col-span-2">
+                  <div className="flex items-center justify-between">
+                    <Label>College (manual selection)</Label>
+                    <Badge variant="secondary" className="text-[10px]">
+                      Unverified
+                    </Badge>
+                  </div>
+                  <Select
+                    value={form.college}
+                    onValueChange={(v) => update("college", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COLLEGES.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label>College (auto-assigned)</Label>
+                  <Input value={parsed.college ?? COLLEGES[0]} disabled />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <Label>Branch</Label>
+                <Select
+                  value={form.branch}
+                  onValueChange={(v) => update("branch", v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BRANCHES.map((branch) => (
+                      <SelectItem key={branch} value={branch}>
+                        {branch}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Semester</Label>
+                <Select
+                  value={form.semester}
+                  onValueChange={(v) => update("semester", v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 8 }, (_, i) => String(i + 1)).map(
+                      (sem) => (
+                        <SelectItem key={sem} value={sem}>
+                          Semester {sem}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Home area</Label>
+                <Select
+                  value={form.home_area}
+                  onValueChange={(v) => update("home_area", v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose area" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {areas.map((area) => (
+                      <SelectItem key={area.id} value={area.name}>
+                        {area.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="departure">Usual departure time</Label>
+                <Input
+                  id="departure"
+                  type="time"
+                  value={form.usual_departure}
+                  onChange={(e) => update("usual_departure", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Preferred co-rider gender</Label>
+                <Select
+                  value={form.preferred_gender}
+                  onValueChange={(v) => update("preferred_gender", v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="any">Any</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="male">Male</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="phone">Phone (hidden until request accepted)</Label>
+                <Input
+                  id="phone"
+                  placeholder="9876543210"
+                  value={form.phone}
+                  onChange={(e) => update("phone", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="emergency">Emergency contact (private safety field)</Label>
+                <Input
+                  id="emergency"
+                  placeholder="Parent / guardian phone number"
+                  value={form.emergency_contact}
+                  onChange={(e) => update("emergency_contact", e.target.value)}
+                />
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <UserPlus className="size-4" />
+              )}
+              Create account
+            </Button>
+          </form>
+
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <Link href="/login" className="font-medium text-primary hover:underline">
+              Log in
+            </Link>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

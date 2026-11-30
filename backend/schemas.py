@@ -1,0 +1,395 @@
+"""Pydantic request / response schemas (the API contract)."""
+
+from datetime import date as Date
+from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+# ---------------------------------------------------------------------------
+# Auth, OTP & profile
+# ---------------------------------------------------------------------------
+class OtpRequest(BaseModel):
+    email: EmailStr
+
+
+class OtpResponse(BaseModel):
+    email: str
+    message: str
+    expires_in_minutes: int
+    dev_otp: Optional[str] = None  # Only populated in demo/dev mode
+    parsed: dict
+
+
+class SignupRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+    otp_code: str = Field(min_length=4, max_length=10)
+    branch: Optional[str] = None
+    semester: Optional[int] = Field(default=None, ge=1, le=8)
+    home_area: str
+    usual_departure: str = "08:30"
+    college: Optional[str] = None
+    preferred_gender: Optional[str] = "any"
+    phone: Optional[str] = None
+    emergency_contact: Optional[str] = None
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    branch: Optional[str] = None
+    semester: Optional[int] = Field(default=None, ge=1, le=8)
+    home_area: Optional[str] = None
+    usual_departure: Optional[str] = None
+    preferred_gender: Optional[str] = None
+    phone: Optional[str] = None
+    phone_visible: Optional[bool] = None
+    emergency_contact: Optional[str] = None
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    email: str
+    college: str
+    usn: Optional[str] = None
+    admission_year: Optional[int] = None
+    branch: str
+    semester: int
+    home_area: str
+    usual_departure: str
+    preferred_gender: Optional[str] = None
+    phone: Optional[str] = None          # masked unless accepted or self
+    phone_visible: bool = False
+    emergency_contact: Optional[str] = None
+    verified: bool = False
+    verification_status: str = "unverified"
+    is_demo: bool = False
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+# ---------------------------------------------------------------------------
+# Safety (Report / Block)
+# ---------------------------------------------------------------------------
+class BlockRequest(BaseModel):
+    user_id: int
+
+
+class ReportRequest(BaseModel):
+    user_id: int
+    reason: str = Field(min_length=3, max_length=120)
+    details: Optional[str] = Field(default=None, max_length=1000)
+
+
+# ---------------------------------------------------------------------------
+# Areas
+# ---------------------------------------------------------------------------
+class AreaOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    lat: float
+    lng: float
+    corridor: Optional[str] = None
+    has_metro: bool
+
+
+# ---------------------------------------------------------------------------
+# Trips
+# ---------------------------------------------------------------------------
+class TripCreate(BaseModel):
+    pickup_area: str
+    pickup_lat: Optional[float] = None
+    pickup_lng: Optional[float] = None
+    drop_area: Optional[str] = None
+    drop_lat: Optional[float] = None
+    drop_lng: Optional[float] = None
+    departure_time: str = "08:30"
+    days_of_week: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+
+
+class TripOut(BaseModel):
+    id: int
+    user_id: int
+    pickup_area: str
+    pickup_lat: float
+    pickup_lng: float
+    drop_area: str
+    drop_lat: float
+    drop_lng: float
+    departure_time: str
+    days_of_week: List[str]
+    is_active: bool
+    created_at: datetime
+
+
+# ---------------------------------------------------------------------------
+# Route planner
+# ---------------------------------------------------------------------------
+class RouteCompareRequest(BaseModel):
+    home_area: str
+    destination_area: Optional[str] = None
+    departure_time: str = "08:30"   # "HH:MM"
+    weekday: Optional[int] = None   # 0 = Mon; defaults to today
+    rain: bool = False
+
+
+class RouteOption(BaseModel):
+    mode: str
+    label: str
+    time_minutes: int
+    cost: int
+    distance_km: float
+    available: bool = True
+    best_for: List[str] = []        # cheapest / fastest / balanced
+    notes: str = ""
+    data_badge: str = "Estimate"
+    source: str = "placeholder estimate - verify"
+
+
+class RouteCompareResponse(BaseModel):
+    home_area: str
+    college: str
+    destination_area: str
+    departure_time: str
+    weekday: int
+    rain: bool
+    distance_km: float
+    distance_source: str = "haversine_fallback"
+    osrm_base_minutes: Optional[float] = None
+    traffic_multiplier: float
+    options: List[RouteOption]
+    recommended_mode: str
+    transit_info: dict = {}
+    data_badges: dict = {}
+    disclaimer: str
+
+
+# ---------------------------------------------------------------------------
+# Carpool matches
+# ---------------------------------------------------------------------------
+class MatchOut(BaseModel):
+    user_id: int
+    trip_id: Optional[int] = None
+    display_name: str
+    college: str
+    branch: str
+    semester: int
+    home_area: str
+    drop_area: str
+    departure_time: str
+    distance_km: float              # pickup distance km
+    pickup_km: float
+    drop_km: float
+    time_diff_min: int
+    match_score: int
+    cluster_id: int
+    verified: bool
+    verification_status: str = "unverified"
+    phone: Optional[str] = None
+    cost_split: int
+    cab_total: int
+    seats: int
+    has_pending_request: bool = False
+    request_status: str = "none"    # none | pending | accepted | declined
+
+
+class MatchResponse(BaseModel):
+    count: int
+    cluster_count: int
+    time_window_min: int
+    pickup_radius_km: float = 2.0
+    drop_radius_km: float = 2.0
+    cab_total: int
+    per_person_cost: int
+    seats: int = 1
+    matches: List[MatchOut]
+    my_cluster: int
+    viewer_verified: bool = True
+
+
+# ---------------------------------------------------------------------------
+# Carpool requests
+# ---------------------------------------------------------------------------
+class RequestCreate(BaseModel):
+    to_user_id: int
+    trip_id: Optional[int] = None
+    message: Optional[str] = None
+
+
+class RequestRespond(BaseModel):
+    status: str  # accepted | declined
+
+
+class RequestOut(BaseModel):
+    id: int
+    from_user_id: int
+    to_user_id: int
+    trip_id: Optional[int] = None
+    from_name: str
+    to_name: str
+    from_area: str
+    to_area: str
+    from_verified: bool = False
+    to_verified: bool = False
+    partner_phone: Optional[str] = None  # Revealed ONLY when accepted
+    status: str
+    message: Optional[str] = None
+    created_at: datetime
+
+
+class RequestsList(BaseModel):
+    incoming: List[RequestOut]
+    outgoing: List[RequestOut]
+
+
+# ---------------------------------------------------------------------------
+# ML endpoints
+# ---------------------------------------------------------------------------
+class AreaMappingInfo(BaseModel):
+    app_area: str
+    kaggle_area: str
+    fallback: bool
+    fallback_distance_km: float
+    roads: List[str]
+    predicted_speed_kmph: float
+    severity: float
+
+
+class BestTimeRequest(BaseModel):
+    origin_area: str
+    destination_area: Optional[str] = None
+    date: Date = Field(default_factory=Date.today)
+    rain: bool = False
+    usual_departure: str = "08:30"
+
+
+class TimeSlot(BaseModel):
+    time: str
+    minute: int
+    hour: float
+    predicted_minutes: int
+    is_best: bool = False
+    hourly_multiplier: float
+    severity: float
+    predicted_speed_kmph: float
+
+
+class DataSources(BaseModel):
+    area_model: str
+    hourly_profile: str
+    hourly_profile_label: str
+    distance_source: str = "haversine_fallback"
+
+
+class BestTimeResponse(BaseModel):
+    origin_area: str
+    destination_area: str
+    date: Date
+    weekday: int
+    rain: bool
+    distance_km: float
+    distance_source: str = "haversine_fallback"
+    free_flow_minutes: float
+    severity: float
+    predicted_speed_kmph: float
+    best_time: str
+    worst_time: str
+    usual_departure: str
+    usual_minutes: int
+    best_minutes: int
+    savings_minutes: int
+    slots: List[TimeSlot]
+    model_metrics: dict
+    data_sources: DataSources
+    origin_mapping: AreaMappingInfo
+    destination_mapping: AreaMappingInfo
+    assumptions: List[str]
+    explanation: str
+
+
+class CommuteLogRequest(BaseModel):
+    origin_area: str
+    destination_area: Optional[str] = None
+    departure_time: str = "08:30"
+    arrival_time: Optional[str] = None
+    travel_minutes: Optional[float] = Field(default=None, gt=0, le=300)
+    mode: str = "bus"
+    cost: float = Field(default=0.0, ge=0, le=5000)
+
+
+class CommuteLogOut(BaseModel):
+    id: int
+    origin_area: str
+    destination_area: str
+    departure_time: str
+    arrival_time: Optional[str] = None
+    travel_minutes: float
+    mode: str
+    cost: float
+    created_at: datetime
+
+
+class RetrainResponse(BaseModel):
+    status: str
+    best_model: dict
+    hourly_profile_source: str
+    logs_count: int = 0
+
+
+class MatchRequest(BaseModel):
+    window: int = 20
+    rain: bool = False
+
+
+class PeakHour(BaseModel):
+    hour: int
+    label: str
+    avg_minutes: float
+    avg_multiplier: float
+    is_peak: bool
+
+
+class PeakHoursResponse(BaseModel):
+    hours: List[PeakHour]
+    peak_windows: List[str]
+    hourly_profile_source: str = "assumed"
+    hourly_profile_label: str = "assumed"
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+class DashboardSummary(BaseModel):
+    monthly_cost_by_mode: dict
+    money_saved_by_carpool: int
+    time_saved_min: int
+    co2_saved_kg: float
+    total_matches: int
+    pending_requests: int
+    usual_departure: str
+    best_departure: str
+    logged_commutes_count: int = 0
+    hourly_profile_source: str = "assumed"
+    distance_source: str = "haversine_fallback"
+
+
+class DashboardResponse(BaseModel):
+    summary: DashboardSummary
+    recent_matches: List[MatchOut]
+    peak_hours: List[PeakHour]

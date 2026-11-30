@@ -1,0 +1,236 @@
+"""
+Central configuration loader for CommuteBuddy.
+
+All college, area, fare, transit, threshold and email-domain rules live in
+JSON files under ``backend/config/*.json``. Every config section carries
+``source``, ``data_badge`` ("Real data", "Estimate", or "Assumed"), and
+``last_verified`` so the UI and docs remain transparent.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+from typing import Any, Dict, List, Optional
+
+CONFIG_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(CONFIG_DIR)
+
+# ---------------------------------------------------------------------------
+# Auth / security & environment settings
+# ---------------------------------------------------------------------------
+SECRET_KEY = os.getenv(
+    "COMMUTEBUDDY_SECRET", "commute-buddy-college-project-secret-change-me"
+)
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 1 week
+DEMO_MODE_OTP_BANNER = os.getenv("COMMUTEBUDDY_DEV_OTP", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+
+# ---------------------------------------------------------------------------
+# Database & ML paths
+# ---------------------------------------------------------------------------
+DB_PATH = os.getenv("COMMUTEBUDDY_DB_PATH", os.path.join(BASE_DIR, "commutebuddy.db"))
+DATABASE_URL = f"sqlite:///{DB_PATH}"
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
+KAGGLE_DIR = os.path.join(DATA_DIR, "kaggle")
+ML_DIR = os.path.join(BASE_DIR, "ml")
+MODELS_DIR = os.path.join(ML_DIR, "models")
+REPORTS_DIR = os.path.join(ML_DIR, "reports")
+
+MODEL_PATH = os.path.join(MODELS_DIR, "best_model.joblib")
+PREPROCESSOR_PATH = os.path.join(MODELS_DIR, "preprocessor.joblib")
+FEATURE_LIST_PATH = os.path.join(MODELS_DIR, "feature_list.json")
+METADATA_PATH = os.path.join(MODELS_DIR, "metadata.json")
+
+AREA_MAPPING_PATH = os.path.join(ML_DIR, "area_mapping.json")
+HOURLY_PROFILE_PATH = os.path.join(DATA_DIR, "hourly_profile.csv")
+HOURLY_PROFILE_META_PATH = os.path.join(DATA_DIR, "hourly_profile_meta.json")
+TRAFFIC_REAL_PATH = os.path.join(DATA_DIR, "traffic_real.csv")
+TRANSIT_STOPS_CSV_PATH = os.path.join(DATA_DIR, "transit_stops.csv")
+
+TRAIN_CUTOFF_DATE = "2024-01-01"
+BEST_TIME_WINDOWS = ((6 * 60, 11 * 60), (16 * 60, 21 * 60))
+SLOT_STEP_MINUTES = 15
+
+
+def _load_json(filename: str) -> dict:
+    path = os.path.join(CONFIG_DIR, filename)
+    with open(path, "r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def get_colleges_config() -> dict:
+    return _load_json("colleges.json")
+
+
+def get_email_domains_config() -> dict:
+    return _load_json("email_domains.json")
+
+
+def get_areas_config() -> dict:
+    return _load_json("areas.json")
+
+
+def get_fares_config() -> dict:
+    return _load_json("fares.json")
+
+
+def get_transit_config() -> dict:
+    """Load transit stations/stops from data/transit_stops.csv if present, else transit.json."""
+    cfg = _load_json("transit.json")
+    if os.path.exists(TRANSIT_STOPS_CSV_PATH):
+        metro_stations: List[dict] = []
+        bus_stops: List[dict] = []
+        try:
+            with open(TRANSIT_STOPS_CSV_PATH, "r", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                for row in reader:
+                    kind = (row.get("type") or row.get("mode") or "").strip().lower()
+                    item = {
+                        "name": (row.get("name") or "").strip(),
+                        "lat": float(row["lat"]),
+                        "lng": float(row["lng"]),
+                        "corridor": (row.get("corridor") or "").strip(),
+                        "line": (row.get("line") or "").strip(),
+                        "source": (row.get("source") or "backend/data/transit_stops.csv").strip(),
+                        "last_verified": row.get("last_verified") or None,
+                    }
+                    if kind == "metro":
+                        metro_stations.append(item)
+                    elif kind == "bus":
+                        bus_stops.append(item)
+            if metro_stations or bus_stops:
+                cfg["metro_stations"] = metro_stations or cfg.get("metro_stations", [])
+                cfg["bus_stops"] = bus_stops or cfg.get("bus_stops", [])
+                cfg["source"] = "Loaded from backend/data/transit_stops.csv"
+                cfg["data_badge"] = "Real data"
+        except Exception:
+            pass
+    return cfg
+
+
+def get_thresholds_config() -> dict:
+    return _load_json("thresholds.json")
+
+
+def get_college(college_id: Optional[str] = None) -> dict:
+    cfg = get_colleges_config()
+    target_id = college_id or cfg.get("default_college_id", "mvit")
+    for item in cfg.get("colleges", []):
+        if item.get("id") == target_id or item.get("name") == target_id:
+            return item
+    return cfg["colleges"][0]
+
+
+def get_config_summary() -> Dict[str, Any]:
+    """Return full transparency metadata (source, badge, last_verified) for the UI."""
+    colleges = get_colleges_config()
+    domains = get_email_domains_config()
+    areas = get_areas_config()
+    fares = get_fares_config()
+    transit = get_transit_config()
+    thresholds = get_thresholds_config()
+    return {
+        "college": get_college(),
+        "colleges": colleges.get("colleges", []),
+        "other_college_label": colleges.get("other_college_label", "Other"),
+        "email_domains": domains,
+        "areas_meta": {
+            "count": len(areas.get("areas", [])),
+            "source": areas.get("source"),
+            "data_badge": areas.get("data_badge"),
+            "last_verified": areas.get("last_verified"),
+        },
+        "fares_meta": {
+            "source": fares.get("source"),
+            "data_badge": fares.get("data_badge"),
+            "last_verified": fares.get("last_verified"),
+            "modes": fares.get("modes", {}),
+        },
+        "transit_meta": {
+            "proximity_km": transit.get("proximity_km", 2.0),
+            "metro_note": transit.get("metro_note"),
+            "source": transit.get("source"),
+            "data_badge": transit.get("data_badge"),
+            "last_verified": transit.get("last_verified"),
+            "corridors": transit.get("corridors", []),
+        },
+        "thresholds": thresholds,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Backwards-compatible module constants loaded from JSON configs
+# ---------------------------------------------------------------------------
+COLLEGE = get_college()
+_THRESHOLDS = get_thresholds_config()
+_FARES = get_fares_config()
+
+FREE_FLOW_SPEED_KMPH = float(_THRESHOLDS["free_flow_speed_kmph"]["value"])
+HOURLY_PROFILE_MIN_LOGS = int(_THRESHOLDS["hourly_profile_min_logs"]["value"])
+ROAD_FACTOR = float(_THRESHOLDS["road_factor"]["value"])
+AVG_WORKING_DAYS = int(_THRESHOLDS["avg_working_days"]["value"])
+CAB_SEATS = int(_THRESHOLDS["carpool_seats"]["value"])
+CARPOOL_SEATS = CAB_SEATS
+
+MODE_PARAMS = _FARES["modes"]
+METRO_SLABS = _FARES["metro_slabs"]
+CO2_PER_KM = _THRESHOLDS["co2_per_km"]["values"]
+MATCHING_CONFIG = _THRESHOLDS["matching"]
+OSRM_CONFIG = _THRESHOLDS["osrm"]
+
+
+def _haversine_km_simple(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    import math
+    dlat = math.radians(lat2 - lat1)
+    dlng = math.radians(lng2 - lng1)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(dlng / 2) ** 2
+    )
+    return 2 * 6371.0 * math.asin(math.sqrt(a))
+
+
+def nearest_transit_stops(lat: float, lng: float) -> Dict[str, Any]:
+    """Find nearest metro station and bus stop within transit proximity_km."""
+    transit = get_transit_config()
+    radius = float(transit.get("proximity_km", 2.0))
+
+    def find_nearest(stops: List[dict]) -> Optional[dict]:
+        best = None
+        best_dist = float("inf")
+        for s in stops:
+            d = _haversine_km_simple(lat, lng, float(s["lat"]), float(s["lng"]))
+            if d < best_dist:
+                best_dist = d
+                best = {**s, "distance_km": round(d, 2)}
+        return best
+
+    metro = find_nearest(transit.get("metro_stations", []))
+    bus = find_nearest(transit.get("bus_stops", []))
+    return {
+        "proximity_km": radius,
+        "nearest_metro": metro,
+        "has_metro_nearby": bool(metro and metro["distance_km"] <= radius),
+        "nearest_bus": bus,
+        "has_bus_nearby": bool(bus and bus["distance_km"] <= radius),
+        "metro_note": transit.get("metro_note"),
+        "source": transit.get("source"),
+        "data_badge": transit.get("data_badge"),
+        "last_verified": transit.get("last_verified"),
+    }
+
+
+METRO_AREAS = {
+    area["name"]
+    for area in get_areas_config().get("areas", [])
+    if nearest_transit_stops(area["lat"], area["lng"])["has_metro_nearby"]
+}

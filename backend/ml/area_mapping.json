@@ -1,0 +1,172 @@
+{
+  "reference_speed_kmph": 50.0,
+  "notes": "Maps CommuteBuddy app areas to the 8 areas in the Kaggle daily traffic dataset. Non-exact matches fall back to the nearest covered area by haversine distance and are flagged in the API/UI.",
+  "kaggle_areas": {
+    "Indiranagar": {
+      "lat": 12.9784,
+      "lng": 77.6408,
+      "roads": [
+        "100 Feet Road",
+        "CMH Road"
+      ]
+    },
+    "M.G. Road": {
+      "lat": 12.9756,
+      "lng": 77.6066,
+      "roads": [
+        "Anil Kumble Circle",
+        "Trinity Circle"
+      ]
+    },
+    "Koramangala": {
+      "lat": 12.9352,
+      "lng": 77.6245,
+      "roads": [
+        "Sarjapur Road",
+        "Sony World Junction"
+      ]
+    },
+    "Jayanagar": {
+      "lat": 12.9308,
+      "lng": 77.5838,
+      "roads": [
+        "Jayanagar 4th Block",
+        "South End Circle"
+      ]
+    },
+    "Hebbal": {
+      "lat": 13.0358,
+      "lng": 77.597,
+      "roads": [
+        "Ballari Road",
+        "Hebbal Flyover"
+      ]
+    },
+    "Whitefield": {
+      "lat": 12.9698,
+      "lng": 77.75,
+      "roads": [
+        "ITPL Main Road",
+        "Marathahalli Bridge"
+      ]
+    },
+    "Yeshwanthpur": {
+      "lat": 13.028,
+      "lng": 77.554,
+      "roads": [
+        "Tumkur Road",
+        "Yeshwanthpur Circle"
+      ]
+    },
+    "Electronic City": {
+      "lat": 12.8452,
+      "lng": 77.6602,
+      "roads": [
+        "Hosur Road",
+        "Silk Board Junction"
+      ]
+    }
+  },
+  "app_areas": {
+    "Sir MVIT Campus (Nellukunte)": {
+      "kaggle_area": "Hebbal",
+      "fallback": true,
+      "distance_km": 12.92
+    },
+    "Yelahanka": {
+      "kaggle_area": "Hebbal",
+      "fallback": true,
+      "distance_km": 7.22
+    },
+    "Hebbal": {
+      "kaggle_area": "Hebbal",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "Jakkur": {
+      "kaggle_area": "Hebbal",
+      "fallback": true,
+      "distance_km": 4.87
+    },
+    "Thanisandra": {
+      "kaggle_area": "Hebbal",
+      "fallback": true,
+      "distance_km": 4.9
+    },
+    "Devanahalli": {
+      "kaggle_area": "Hebbal",
+      "fallback": true,
+      "distance_km": 26.5
+    },
+    "Airport Road (Chikkajala)": {
+      "kaggle_area": "Hebbal",
+      "fallback": true,
+      "distance_km": 15.8
+    },
+    "Yeshwanthpur": {
+      "kaggle_area": "Yeshwanthpur",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "Majestic": {
+      "kaggle_area": "M.G. Road",
+      "fallback": true,
+      "distance_km": 3.83
+    },
+    "Whitefield": {
+      "kaggle_area": "Whitefield",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "Indiranagar": {
+      "kaggle_area": "Indiranagar",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "Malleshwaram": {
+      "kaggle_area": "Yeshwanthpur",
+      "fallback": true,
+      "distance_km": 2.95
+    },
+    "Rajajinagar": {
+      "kaggle_area": "Yeshwanthpur",
+      "fallback": true,
+      "distance_km": 4.06
+    },
+    "Jayanagar": {
+      "kaggle_area": "Jayanagar",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "Koramangala": {
+      "kaggle_area": "Koramangala",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "Electronic City": {
+      "kaggle_area": "Electronic City",
+      "fallback": false,
+      "distance_km": 0.0
+    },
+    "KR Puram": {
+      "kaggle_area": "Indiranagar",
+      "fallback": true,
+      "distance_km": 6.77
+    },
+    "Marathahalli": {
+      "kaggle_area": "Whitefield",
+      "fallback": true,
+      "distance_km": 5.82
+    },
+    "HSR Layout": {
+      "kaggle_area": "Koramangala",
+      "fallback": true,
+      "distance_km": 3.37
+    },
+    "BTM Layout": {
+      "kaggle_area": "Koramangala",
+      "fallback": true,
+      "distance_km": 2.59
+    }
+  }
+}
