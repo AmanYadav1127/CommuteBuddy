@@ -1,6 +1,6 @@
 import {
-  Building2,
   CreditCard,
+  Globe2,
   Languages,
   Radio,
   ShieldCheck,
@@ -20,6 +20,12 @@ import {
 
 const ITEMS = [
   {
+    icon: Globe2,
+    title: "Cross-city expansion",
+    text: "Multi-college support is already live across Bengaluru; expand to Mysuru, Hubballi, Mangaluru and other VTU cities.",
+    tag: "Scale",
+  },
+  {
     icon: Radio,
     title: "Live GPS tracking",
     text: "Share a live ride link so friends or family can follow the cab in real time.",
@@ -34,19 +40,13 @@ const ITEMS = [
   {
     icon: Siren,
     title: "SOS button",
-    text: "One tap to alert your emergency contact and Sir MVIT campus security with your live location.",
+    text: "One tap to alert your emergency contact and campus security with your live location.",
     tag: "Safety",
-  },
-  {
-    icon: Building2,
-    title: "Multi-college support",
-    text: "Add more colleges in backend/config/colleges.json, then match students within each campus.",
-    tag: "Scale",
   },
   {
     icon: Wifi,
     title: "Live BMTC & Metro feeds",
-    text: "Replace placeholder config fares/stops with live BMTC GTFS and Namma Metro Blue Line (Airport line) data.",
+    text: "Replace placeholder config fares/stops with live BMTC GTFS and Namma Metro arrival feeds.",
     tag: "Data",
   },
   {
@@ -74,7 +74,7 @@ export default function FutureScopePage() {
     <>
       <PageHeader
         title="Future Scope"
-        description="CommuteBuddy is a zero-API-key Sir MVIT college mini project. Here is how it can grow into a production campus mobility platform."
+        description="Multi-college support is now live. Here is what comes next to grow CommuteBuddy into a production mobility platform."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -106,9 +106,10 @@ export default function FutureScopePage() {
           <div className="flex gap-3">
             <Badge className="bg-teal-600 text-white">Now</Badge>
             <p>
-              Sir MVIT mini-project: JSON config, USN + demo OTP auth, OSRM road
-              distance cache, Kaggle daily ML + hourly multiplier, DBSCAN
-              pickup/drop matching, commute logging &amp; OpenStreetMap.
+              Multi-college Bengaluru platform: DB Colleges table + admin
+              approval, USN + OTP auth, OSRM road distance cache, Kaggle daily
+              ML × direction-aware hourly curve, DBSCAN pickup/drop matching &amp;
+              OpenStreetMap.
             </p>
           </div>
           <div className="flex gap-3">
@@ -121,8 +122,8 @@ export default function FutureScopePage() {
           <div className="flex gap-3">
             <Badge variant="secondary">Later</Badge>
             <p>
-              Live BMTC / Namma Metro Airport Blue Line feeds, multi-college
-              rollout, Kannada localisation and a native mobile app.
+              Live BMTC / Namma Metro feeds, cross-city rollout, Kannada
+              localisation and a native mobile app.
             </p>
           </div>
         </CardContent>

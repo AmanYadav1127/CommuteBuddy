@@ -19,6 +19,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+const DEMO_PRESETS = [
+  { label: "MVIT Student", email: "1mv23cs001@sirmvit.edu.in", pass: "demo123" },
+  { label: "RVCE Student", email: "1rv23cs001@rvce.edu.in", pass: "demo123" },
+  { label: "BMSCE Student", email: "1bm23cs001@bmsce.ac.in", pass: "demo123" },
+  { label: "Admin", email: "admin@commutebuddy.in", pass: "admin123" },
+];
+
 export default function LoginPage() {
   const { login, user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -43,11 +50,6 @@ export default function LoginPage() {
     }
   }
 
-  function fillDemo() {
-    setEmail("1mv23cs001@sirmvit.edu.in");
-    setPassword("demo123");
-  }
-
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-500/10 via-background to-blue-500/10 px-4 py-10">
       <div className="absolute left-4 top-4">
@@ -68,7 +70,7 @@ export default function LoginPage() {
           </span>
           <CardTitle className="text-xl">Log in to CommuteBuddy</CardTitle>
           <CardDescription>
-            Sir MVIT student commute planner &amp; carpool matcher.
+            Multi-college commute planner &amp; carpool matcher.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -105,17 +107,24 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <div className="mt-4 rounded-lg border border-dashed bg-muted/40 p-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="font-medium">Sir MVIT Demo account</p>
-                <p className="text-muted-foreground">
-                  1mv23cs001@sirmvit.edu.in · demo123
-                </p>
-              </div>
-              <Button variant="outline" size="sm" onClick={fillDemo}>
-                Use demo
-              </Button>
+          <div className="mt-4 space-y-2 rounded-lg border border-dashed bg-muted/40 p-3 text-xs">
+            <p className="font-medium">Quick-fill demo accounts</p>
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_PRESETS.map((p) => (
+                <Button
+                  key={p.email}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => {
+                    setEmail(p.email);
+                    setPassword(p.pass);
+                  }}
+                >
+                  {p.label}
+                </Button>
+              ))}
             </div>
           </div>
 

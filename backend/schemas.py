@@ -8,6 +8,57 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 # ---------------------------------------------------------------------------
+# Colleges & Admin
+# ---------------------------------------------------------------------------
+class CollegeOut(BaseModel):
+    id: int
+    name: str
+    short_name: str
+    city: str
+    area: Optional[str] = None
+    lat: float
+    lng: float
+    email_domains: List[str] = []
+    usn_code: Optional[str] = None
+    usn_pattern: Optional[str] = None
+    logo_url: Optional[str] = None
+    is_active: bool = True
+    source: str
+    last_verified: Optional[str] = None
+    student_count: int = 0
+    common_areas: List[str] = []
+
+
+class AddCollegePayload(BaseModel):
+    name: str = Field(min_length=3, max_length=120)
+    short_name: Optional[str] = Field(default=None, max_length=24)
+    city: str = "Bengaluru"
+    area: Optional[str] = None
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    email_domain: Optional[str] = None
+
+
+class AdminCollegeUpdate(BaseModel):
+    name: Optional[str] = None
+    short_name: Optional[str] = None
+    city: Optional[str] = None
+    area: Optional[str] = None
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    email_domains: Optional[List[str]] = None
+    usn_code: Optional[str] = None
+    usn_pattern: Optional[str] = None
+    is_active: Optional[bool] = None
+    source: Optional[str] = None
+    last_verified: Optional[str] = None
+
+
+class AdminMergePayload(BaseModel):
+    target_college_id: int
+
+
+# ---------------------------------------------------------------------------
 # Auth, OTP & profile
 # ---------------------------------------------------------------------------
 class OtpRequest(BaseModel):
@@ -18,7 +69,7 @@ class OtpResponse(BaseModel):
     email: str
     message: str
     expires_in_minutes: int
-    dev_otp: Optional[str] = None  # Only populated in demo/dev mode
+    dev_otp: Optional[str] = None
     parsed: dict
 
 
@@ -31,7 +82,9 @@ class SignupRequest(BaseModel):
     semester: Optional[int] = Field(default=None, ge=1, le=8)
     home_area: str
     usual_departure: str = "08:30"
+    college_id: Optional[int] = None
     college: Optional[str] = None
+    new_college: Optional[AddCollegePayload] = None
     preferred_gender: Optional[str] = "any"
     phone: Optional[str] = None
     emergency_contact: Optional[str] = None
@@ -60,7 +113,9 @@ class UserOut(BaseModel):
     id: int
     name: str
     email: str
+    college_id: Optional[int] = None
     college: str
+    college_short_name: Optional[str] = None
     usn: Optional[str] = None
     admission_year: Optional[int] = None
     branch: str
@@ -68,11 +123,12 @@ class UserOut(BaseModel):
     home_area: str
     usual_departure: str
     preferred_gender: Optional[str] = None
-    phone: Optional[str] = None          # masked unless accepted or self
+    phone: Optional[str] = None
     phone_visible: bool = False
     emergency_contact: Optional[str] = None
     verified: bool = False
     verification_status: str = "unverified"
+    is_admin: bool = False
     is_demo: bool = False
 
 
@@ -126,6 +182,7 @@ class TripCreate(BaseModel):
 class TripOut(BaseModel):
     id: int
     user_id: int
+    college_id: Optional[int] = None
     pickup_area: str
     pickup_lat: float
     pickup_lng: float
@@ -144,8 +201,9 @@ class TripOut(BaseModel):
 class RouteCompareRequest(BaseModel):
     home_area: str
     destination_area: Optional[str] = None
-    departure_time: str = "08:30"   # "HH:MM"
-    weekday: Optional[int] = None   # 0 = Mon; defaults to today
+    college_id: Optional[int] = None
+    departure_time: str = "08:30"
+    weekday: Optional[int] = None
     rain: bool = False
 
 
@@ -156,7 +214,7 @@ class RouteOption(BaseModel):
     cost: int
     distance_km: float
     available: bool = True
-    best_for: List[str] = []        # cheapest / fastest / balanced
+    best_for: List[str] = []
     notes: str = ""
     data_badge: str = "Estimate"
     source: str = "placeholder estimate - verify"
@@ -165,6 +223,7 @@ class RouteOption(BaseModel):
 class RouteCompareResponse(BaseModel):
     home_area: str
     college: str
+    college_id: Optional[int] = None
     destination_area: str
     departure_time: str
     weekday: int
@@ -187,13 +246,16 @@ class MatchOut(BaseModel):
     user_id: int
     trip_id: Optional[int] = None
     display_name: str
+    college_id: Optional[int] = None
     college: str
+    college_short_name: Optional[str] = None
+    is_other_college: bool = False
     branch: str
     semester: int
     home_area: str
     drop_area: str
     departure_time: str
-    distance_km: float              # pickup distance km
+    distance_km: float
     pickup_km: float
     drop_km: float
     time_diff_min: int
@@ -206,7 +268,7 @@ class MatchOut(BaseModel):
     cab_total: int
     seats: int
     has_pending_request: bool = False
-    request_status: str = "none"    # none | pending | accepted | declined
+    request_status: str = "none"
 
 
 class MatchResponse(BaseModel):
@@ -215,6 +277,7 @@ class MatchResponse(BaseModel):
     time_window_min: int
     pickup_radius_km: float = 2.0
     drop_radius_km: float = 2.0
+    cross_college: bool = False
     cab_total: int
     per_person_cost: int
     seats: int = 1
@@ -229,15 +292,17 @@ class MatchResponse(BaseModel):
 class RequestCreate(BaseModel):
     to_user_id: int
     trip_id: Optional[int] = None
+    allow_cross_college: bool = False
     message: Optional[str] = None
 
 
 class RequestRespond(BaseModel):
-    status: str  # accepted | declined
+    status: str
 
 
 class RequestOut(BaseModel):
     id: int
+    college_id: Optional[int] = None
     from_user_id: int
     to_user_id: int
     trip_id: Optional[int] = None
@@ -245,9 +310,12 @@ class RequestOut(BaseModel):
     to_name: str
     from_area: str
     to_area: str
+    from_college: Optional[str] = None
+    to_college: Optional[str] = None
+    is_other_college: bool = False
     from_verified: bool = False
     to_verified: bool = False
-    partner_phone: Optional[str] = None  # Revealed ONLY when accepted
+    partner_phone: Optional[str] = None
     status: str
     message: Optional[str] = None
     created_at: datetime
@@ -274,6 +342,7 @@ class AreaMappingInfo(BaseModel):
 class BestTimeRequest(BaseModel):
     origin_area: str
     destination_area: Optional[str] = None
+    college_id: Optional[int] = None
     date: Date = Field(default_factory=Date.today)
     rain: bool = False
     usual_departure: str = "08:30"
@@ -285,6 +354,7 @@ class TimeSlot(BaseModel):
     hour: float
     predicted_minutes: int
     is_best: bool = False
+    is_usual: bool = False
     hourly_multiplier: float
     severity: float
     predicted_speed_kmph: float
@@ -300,8 +370,10 @@ class DataSources(BaseModel):
 class BestTimeResponse(BaseModel):
     origin_area: str
     destination_area: str
+    college_id: Optional[int] = None
     date: Date
     weekday: int
+    direction: str = "to_college"
     rain: bool
     distance_km: float
     distance_source: str = "haversine_fallback"
@@ -326,6 +398,7 @@ class BestTimeResponse(BaseModel):
 class CommuteLogRequest(BaseModel):
     origin_area: str
     destination_area: Optional[str] = None
+    college_id: Optional[int] = None
     departure_time: str = "08:30"
     arrival_time: Optional[str] = None
     travel_minutes: Optional[float] = Field(default=None, gt=0, le=300)
@@ -335,6 +408,7 @@ class CommuteLogRequest(BaseModel):
 
 class CommuteLogOut(BaseModel):
     id: int
+    college_id: Optional[int] = None
     origin_area: str
     destination_area: str
     departure_time: str
@@ -355,6 +429,7 @@ class RetrainResponse(BaseModel):
 class MatchRequest(BaseModel):
     window: int = 20
     rain: bool = False
+    cross_college: bool = False
 
 
 class PeakHour(BaseModel):
@@ -387,6 +462,8 @@ class DashboardSummary(BaseModel):
     logged_commutes_count: int = 0
     hourly_profile_source: str = "assumed"
     distance_source: str = "haversine_fallback"
+    college_name: str = ""
+    college_short_name: str = ""
 
 
 class DashboardResponse(BaseModel):

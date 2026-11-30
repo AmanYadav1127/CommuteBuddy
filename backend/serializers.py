@@ -1,10 +1,40 @@
 """Convert database objects into API response models."""
 
-from typing import Optional
+import json
+from typing import List, Optional
 
-from models import CarpoolRequest, CommuteLog, Trip, User
-from schemas import CommuteLogOut, RequestOut, TripOut, UserOut
+from models import CarpoolRequest, College, CommuteLog, Trip, User
+from schemas import CollegeOut, CommuteLogOut, RequestOut, TripOut, UserOut
 from utils import mask_phone
+
+
+def college_to_out(
+    col: College,
+    student_count: int = 0,
+    common_areas: Optional[List[str]] = None,
+) -> CollegeOut:
+    try:
+        domains = json.loads(col.email_domains or "[]")
+    except Exception:
+        domains = []
+    return CollegeOut(
+        id=col.id,
+        name=col.name,
+        short_name=col.short_name,
+        city=col.city,
+        area=col.area,
+        lat=float(col.lat),
+        lng=float(col.lng),
+        email_domains=list(domains),
+        usn_code=col.usn_code,
+        usn_pattern=col.usn_pattern,
+        logo_url=col.logo_url,
+        is_active=bool(col.is_active),
+        source=col.source,
+        last_verified=col.last_verified,
+        student_count=student_count,
+        common_areas=common_areas or [],
+    )
 
 
 def user_to_out(
@@ -12,14 +42,16 @@ def user_to_out(
     is_self: bool = False,
     has_accepted_request: bool = False,
 ) -> UserOut:
-    # Phone stays hidden until a carpool request is accepted (or self).
     show_phone = is_self or has_accepted_request
     phone = user.phone if show_phone else mask_phone(user.phone, False)
+    short_name = user.college_obj.short_name if getattr(user, "college_obj", None) else None
     return UserOut(
         id=user.id,
         name=user.name,
         email=user.email,
+        college_id=user.college_id,
         college=user.college,
+        college_short_name=short_name,
         usn=user.usn,
         admission_year=user.admission_year,
         branch=user.branch,
@@ -34,6 +66,7 @@ def user_to_out(
         verification_status=user.verification_status or (
             "verified_college" if user.verified else "unverified"
         ),
+        is_admin=bool(user.is_admin),
         is_demo=bool(user.is_demo),
     )
 
@@ -41,6 +74,7 @@ def user_to_out(
 def request_to_out(
     req: CarpoolRequest,
     viewer_id: Optional[int] = None,
+    viewer_college_id: Optional[int] = None,
 ) -> RequestOut:
     partner_phone = None
     if req.status == "accepted" and viewer_id is not None:
@@ -48,8 +82,15 @@ def request_to_out(
         if partner and partner.phone:
             partner_phone = partner.phone
 
+    from_cid = req.from_user.college_id if req.from_user else None
+    to_cid = req.to_user.college_id if req.to_user else None
+    is_other = False
+    if viewer_college_id is not None and from_cid is not None and to_cid is not None:
+        is_other = from_cid != to_cid
+
     return RequestOut(
         id=req.id,
+        college_id=req.college_id,
         from_user_id=req.from_user_id,
         to_user_id=req.to_user_id,
         trip_id=req.trip_id,
@@ -57,6 +98,9 @@ def request_to_out(
         to_name=req.to_user.name if req.to_user else "Unknown",
         from_area=req.from_user.home_area if req.from_user else "",
         to_area=req.to_user.home_area if req.to_user else "",
+        from_college=req.from_user.college if req.from_user else None,
+        to_college=req.to_user.college if req.to_user else None,
+        is_other_college=is_other,
         from_verified=bool(req.from_user.verified) if req.from_user else False,
         to_verified=bool(req.to_user.verified) if req.to_user else False,
         partner_phone=partner_phone,
@@ -71,6 +115,7 @@ def trip_to_out(trip: Trip) -> TripOut:
     return TripOut(
         id=trip.id,
         user_id=trip.user_id,
+        college_id=trip.college_id,
         pickup_area=trip.pickup_area,
         pickup_lat=trip.pickup_lat,
         pickup_lng=trip.pickup_lng,
@@ -87,6 +132,7 @@ def trip_to_out(trip: Trip) -> TripOut:
 def commute_log_to_out(log: CommuteLog) -> CommuteLogOut:
     return CommuteLogOut(
         id=log.id,
+        college_id=log.college_id,
         origin_area=log.origin_area,
         destination_area=log.destination_area,
         departure_time=log.departure_time,

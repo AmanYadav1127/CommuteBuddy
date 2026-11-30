@@ -3,13 +3,13 @@
 ## 1. Architecture Diagram
 
 ```
-[Next.js Frontend] ──(JSON + JWT)──► [FastAPI Routers]
+[Next.js Frontend] ──(JSON + JWT)──► [FastAPI Routers (college_id scoped)]
                                            │
      ┌─────────────────┬───────────────────┼───────────────────┐
      ▼                 ▼                   ▼                   ▼
-[config/*.json]  [distance.py]      [ml/predict.py]     [ml/matching.py]
- Single source    OSRM + SQLite     Kaggle Pre-Trip     DBSCAN + 40/40/20
- of truth         cache/fallback    × Hourly Curve      Pickup/Drop/Time
+[Colleges Table] [distance.py]      [ml/predict.py]     [ml/matching.py]
+ 10 campuses +    OSRM + college-    Kaggle Pre-Trip     DBSCAN + 40/40/20
+ admin approval   scoped cache       × Dir/Weekend Curve + cross-college opt
 ```
 
 ---
@@ -18,53 +18,53 @@
 
 | # | Module | Key Files | Purpose |
 |---|---|---|---|
-| 1 | Config (Single Source of Truth) | `backend/config/*.json`, `backend/config/__init__.py` | Centralizes Sir MVIT coordinates, email domains, 20 areas, placeholder fares, transit stops, thresholds with `source` & `last_verified`. |
-| 2 | Auth, USN Parsing & OTP | `backend/routes/auth.py`, `backend/auth.py`, `backend/utils.py`, `frontend/app/signup` | Parses VTU USN (`1MV24IS013`), verifies email OTP (console + dev banner), supports personal email `"Unverified"` mode, PBKDF2 password hashing, JWT. |
-| 3 | OSRM Road Distance | `backend/distance.py`, `models.DistanceCache` | Queries `router.project-osrm.org`, throttles (`>=1s`), caches in SQLite, falls back to `haversine * 1.3`, labels source. |
-| 4 | Traffic ML & Hourly Profile | `backend/ml/train.py`, `predict.py`, `hourly_profile.py`, `area_mapping.py` | Leakage-free daily area-speed model on Kaggle CSV + hourly multiplier (`traffic_real.csv` -> `commute_logs` -> assumed curve) + auto-retrain on `traffic_real.csv` change. |
-| 5 | Route Planner | `backend/services.py`, `backend/routes/route.py`, `frontend/app/(app)/planner` | Compares Bus, Metro (only if <2 km both ends), Auto, Cab, Bike; tags cheapest/fastest/balanced; Airport Road corridor presets; honest MVIT metro note. |
-| 6 | Trips & Carpool Matching | `backend/routes/trips.py`, `backend/ml/matching.py`, `frontend/app/(app)/matches` | Pickup <=2 km, Drop <=2 km, Time ±20 min, same direction, DBSCAN clustering, 40/40/20 score, verification filtering, cost split. |
-| 7 | Requests & Safety | `backend/routes/requests.py`, `backend/routes/safety.py`, `frontend/app/(app)/requests` | Two-sided accept/decline, phone hidden until accepted, share-ride-details, emergency contact, report & block. |
-| 8 | Log My Commute | `backend/routes/ml.py`, `frontend/app/(app)/log-commute` | Records departure, arrival, mode, cost; shows "Data collected so far" counter; retrains hourly curve automatically. |
-| 9 | Map & Dashboard | `frontend/app/(app)/map`, `frontend/app/(app)/dashboard`, `components/map-view.tsx` | OpenStreetMap with MVIT pin, pickup-to-drop lines, DBSCAN cluster colors, savings & CO₂ metrics, peak-hours chart. |
-| 10 | Model Report & Validation | `frontend/app/(app)/model-report`, `backend/validate.py` | Displays dataset/model metrics, leakage exclusions, 6 PNG charts, and validates estimates against Google Maps/actual fares CSV. |
+| 1 | Multi-College Registry & Admin | `models.College`, `migrate_multi_college.py`, `routes/colleges.py`, `frontend/app/(app)/admin` | Stores colleges in DB, supports "Add my college" map pin, admin approve/edit/merge & campus switcher. |
+| 2 | Config & Transparency | `backend/config/*.json`, `backend/config/__init__.py` | Areas, placeholder fares, transit stops, thresholds & free-flow speed (`38 km/h`) with `source` & `last_verified`. |
+| 3 | Auth, USN Parsing & OTP | `backend/routes/auth.py`, `backend/utils.py`, `frontend/app/signup` | Domain + subdomain matching across active colleges, multi-college USN extraction, OTP banner, Unverified flow. |
+| 4 | College-Scoped OSRM Distance | `backend/distance.py`, `models.DistanceCache` | Public OSRM throttled (`>=1s`), cached per `college_id`, falls back to `haversine * 1.3`. |
+| 5 | Best Time to Leave (ML) | `backend/ml/train.py`, `predict.py`, `hourly_profile.py`, `frontend/app/(app)/best-time` | Leakage-free Kaggle daily model × direction/weekend-aware hourly curve (`>= 1.0`), AM/PM chart tabs, dev Sanity Check. |
+| 6 | Route Planner | `backend/services.py`, `backend/routes/route.py`, `frontend/app/(app)/planner` | Compares modes using college coordinates, honest <2 km Metro/Bus availability, dynamic common pickups. |
+| 7 | Trips & Carpool Matching | `backend/routes/trips.py`, `backend/ml/matching.py`, `frontend/app/(app)/matches` | Default college-scoped matching + optional cross-college corridor toggle; 40/40/20 score; DBSCAN. |
+| 8 | Requests & Safety | `backend/routes/requests.py`, `backend/routes/safety.py` | Phone hidden until accepted, report, block, emergency contact. |
+| 9 | Log Commute, Map & Dashboard | `routes/ml.py`, `routes/dashboard.py`, `frontend/app/(app)/*` | Commute logging counter, OpenStreetMap pickup-to-drop lines, college-scoped dashboard metrics. |
 
 ---
 
-## 3. Data Sources
+## 3. Data Sources & Honesty Labels
 
-| Data Item | File / Service | Badge | Notes |
+| Data Item | Badge | Source / Notes |
+|---|---|---|
+| Sir MVIT coordinates (`13.151302, 77.609974`) | **Real data** | User-verified Google Maps pin. |
+| Other 9 Bengaluru colleges (RVCE, BMSCE, etc.) | **Estimate** | `source: "seed estimate - verify"` — verify domains & coordinates before production. |
+| Road distances | **Real data** / **Assumed** | Public OSRM (cached per college); `haversine * 1.3` fallback offline. |
+| Daily area traffic severity | **Real data** | Kaggle `Banglore_traffic_Dataset.csv` (8,936 rows, pre-trip features only). |
+| Hourly curve | **Real** / **Estimate** / **Assumed** | `traffic_real.csv` -> `commute_logs` (>=5) -> Assumed curve (`>= 1.0` off-peak, direction & weekend scaled). |
+| Fares & transit stops | **Estimate** | Placeholder values marked `"placeholder estimate - verify"`. |
+
+---
+
+## 4. Limitations
+
+1. Kaggle dataset is daily-only and partly synthetic (`R² ≈ 0.0385` without leakage); direction, rain (`1.18×`), and weekend relief are explicit heuristic multipliers in `config/thresholds.json`.
+2. Non-covered Kaggle areas map to the nearest covered Kaggle area (`"estimated from nearby area"`).
+3. Coordinates & email domains of the 9 non-MVIT seeded colleges are marked `"seed estimate - verify"`.
+4. Placeholder fares and stops need local verification.
+5. Demo OTP prints to console / dev banner instead of sending real SMTP email.
+
+---
+
+## 5. Test Cases Table (`pytest -v`)
+
+| ID | Test File & Case | Verified Behaviour | Status |
 |---|---|---|---|
-| Sir MVIT Pin & Email Domains | `config/colleges.json`, `config/email_domains.json` | Real data | `13.151302, 77.609974`, `sirmvit.edu.in`, `mvit.com` |
-| Daily Area Traffic | `data/kaggle/Banglore_traffic_Dataset.csv` | Real data | 8,936 rows, 8 areas, `2022-01-01` to `2024-08-09` |
-| Road Distance & Base Time | `router.project-osrm.org` + `distance_cache` | Real data / Assumed | OSRM live when online; `haversine * 1.3` fallback offline |
-| Hourly Curve | `data/traffic_real.csv` / `commute_logs` / curve | Real / Estimate / Assumed | Currently **Assumed** (peaks 8–10 AM, 5–8 PM) until real CSV or ≥5 logs added |
-| Fares & Transit Stops | `config/fares.json`, `config/transit.json` | Estimate | Placeholder values marked `"placeholder estimate - verify"` |
-| Demo Students | `backend/seed.py` | Demo | 25 MVIT students (`is_demo=True`), removable via `scripts/remove_demo_data.py` |
-
----
-
-## 4. Honest Limitations
-
-1. Kaggle dataset is daily-only and partly synthetic; once contemporaneous columns are removed to prevent leakage, holdout `R² ≈ 0.0385`.
-2. Sir MVIT (`Nellukunte`) and North Bengaluru areas fall outside the 8 Kaggle neighbourhoods and map to **Hebbal** (`"estimated from nearby area"`).
-3. Namma Metro is unavailable near Sir MVIT (~15.7 km to Yeshwanthpur Metro); planner honestly omits Metro for campus trips.
-4. Placeholder fares and bus stops need local verification (`fares.json`, `transit.json`).
-5. Email OTP prints to backend console / dev banner instead of sending real SMTP mail (no paid mail provider).
-
----
-
-## 5. Test Cases Table
-
-| ID | Feature | Input / Action | Expected Result | Status |
-|---|---|---|---|---|
-| TC-01 | USN & College Email Parse | `1MV24IS013@mvit.com` | `college=Sir MVIT`, `branch=IS`, `admission_year=2024`, `est_semester=5`, `verified=True` | Pass |
-| TC-02 | Personal Email Signup | `user@gmail.com` + OTP + `MVIT` | Account created with `verified=False` (`Unverified` badge) | Pass |
-| TC-03 | Verification Isolation | Verified user calls `GET /api/matches` | Returns only verified MVIT students; excludes unverified & blocked users | Pass |
-| TC-04 | Phone Privacy | Pending vs Accepted request | Phone masked (`••••••3211`) when pending; full number shown when `accepted` | Pass |
-| TC-05 | OSRM + Fallback Cache | Yelahanka → Sir MVIT | Returns `7.58 km (osrm)` online; falls back to `7.56 km (haversine_fallback)` offline | Pass |
-| TC-06 | Route Planner Metro Check | Yelahanka → Sir MVIT | Omits Metro; displays honest `metro_reason` (`~15.7 km` away) | Pass |
-| TC-07 | Best Time to Leave | `origin_area=Yelahanka`, `rain=True` | Returns 42 slots (6–11 AM, 4–9 PM), `"estimated from nearby area"` warning, savings | Pass |
-| TC-08 | Log Commute & Retrain | Submit 5+ logs via `POST /api/ml/log-commute` | Hourly source transitions from `"assumed"` to `"user-logged"` | Pass |
-| TC-09 | Frontend Build | `tsc --noEmit`, `eslint`, `next build` | Zero errors; all 16 routes built cleanly | Pass |
-| TC-10 | Validation Script | `python validate.py` on template CSV | Prints per-row comparison, Time MAE (16.80 min) and Fare MAE (₹26.60) | Pass |
+| TC-01 | `test_best_time.py::test_output_shape_and_no_nan_or_negative` | 42 slots, `is_best`, `is_usual`, `best >= free_flow`, no NaNs | Pass |
+| TC-02 | `test_best_time.py::test_monotonic_sanity_peak_slower_than_6am` | `08:30` and `18:00` slower than `06:00` | Pass |
+| TC-03 | `test_best_time.py::test_rain_not_faster_than_dry` | Rain strictly increases duration & severity | Pass |
+| TC-04 | `test_best_time.py::test_longer_distance_not_faster` | Whitefield > Yelahanka distance & duration | Pass |
+| TC-05 | `test_best_time.py::test_each_input_changes_output` | Origin, dest, weekend, month, rain, direction all alter predictions | Pass |
+| TC-06 | `test_best_time.py::test_unseen_area_fallback_and_already_best_message` | Unseen area maps to Hebbal (`fallback=True`); 0-min saved message | Pass |
+| TC-07 | `test_multi_college.py::test_domain_detection_exact_uppercase_subdomain_unknown` | Handles uppercase, subdomains (`cs.rvce.edu.in`), and Gmail | Pass |
+| TC-08 | `test_multi_college.py::test_usn_parsing_for_3_colleges` | Parses `1MV24IS013`, `1RV23CS045`, `1BM22EC012` | Pass |
+| TC-09 | `test_multi_college.py::test_college_scoping_isolation` | MVIT, RVCE, and BMSCE students see only same-college matches | Pass |
+| TC-10 | `test_multi_college.py::test_best_time_non_mvit_college_uses_its_drop_coordinates` | RVCE `best-time` uses RVCE coords (`Kengeri->RVCE` < `Kengeri->MVIT`) | Pass |
+| TC-11 | `test_multi_college.py::test_migration_preserves_legacy_data` | Legacy DB migrated safely with backup & MVIT assignment | Pass |

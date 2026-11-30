@@ -1,17 +1,14 @@
 """Hourly traffic profile used to scale the daily Kaggle model across the day.
 
-The Kaggle dataset is DAILY only, so it cannot tell us how traffic changes
-between 8 AM and 8 PM. This module builds a 15-minute multiplier profile from
-the best available source, in this priority order:
-
+Priority order:
 1. ``backend/data/traffic_real.csv`` — real hourly rows added by the user.
-   Expected columns: ``route_id, origin, destination, weekday, hour, travel_minutes``
-   (also supports ``minute``/``time`` and ``multiplier``).
-2. ``commute_logs`` rows in SQLite (user-logged commutes, >= 5 rows).
-3. A clearly labelled ASSUMED default curve (peaks 8–10 AM and 5–8 PM).
+2. ``commute_logs`` rows in SQLite (>= 5 rows).
+3. Clearly labelled ASSUMED default curve (peaks 8–10 AM and 5–8 PM).
 
-Automatically detects changes to ``traffic_real.csv`` via file hash/mtime and
-rebuilds ``backend/data/hourly_profile.csv`` + ``hourly_profile_meta.json``.
+Off-peak baseline is anchored at >= 1.0 so predicted travel time is never
+faster than free-flow time. Supports direction ('to_college', 'from_college',
+'general') and weekend softening so weekday/weekend and AM/PM directions
+behave realistically.
 """
 
 from __future__ import annotations
@@ -27,6 +24,7 @@ import pandas as pd
 from sqlalchemy import inspect, text
 
 from config import (
+    BEST_TIME_FACTORS,
     HOURLY_PROFILE_META_PATH,
     HOURLY_PROFILE_MIN_LOGS,
     HOURLY_PROFILE_PATH,
@@ -38,7 +36,6 @@ SOURCE_ASSUMED = "assumed"
 SOURCE_USER = "user-logged"
 SOURCE_REAL = "real"
 
-# Minutes 06:00–21:00 are used to normalise the profile to a mean of 1.0.
 NORMALISE_START = 6 * 60
 NORMALISE_END = 21 * 60
 
@@ -57,38 +54,44 @@ def _file_sha256(path: str) -> Optional[str]:
 
 
 # ---------------------------------------------------------------------------
-# Assumed curve
+# Assumed curve (anchored at >= 1.0 off-peak baseline)
 # ---------------------------------------------------------------------------
 def _assumed_raw_multiplier(minute: int) -> float:
-    """Smooth default curve: low off-peak, morning peak 8-10 AM, evening peak 5-8 PM."""
+    """Smooth default curve: >= 1.0 off-peak, peaks 8-10 AM and 5-8 PM."""
     hour = minute / 60.0
-    morning = 0.78 * math.exp(-((hour - 8.75) / 1.1) ** 2)
-    evening = 0.84 * math.exp(-((hour - 18.25) / 1.25) ** 2)
-    midday = 0.12 * math.exp(-((hour - 13.0) / 2.8) ** 2)
-    return 0.72 + morning + evening + midday
+    morning = 0.65 * math.exp(-((hour - 8.75) / 1.05) ** 2)
+    evening = 0.72 * math.exp(-((hour - 18.25) / 1.15) ** 2)
+    midday = 0.14 * math.exp(-((hour - 13.0) / 2.5) ** 2)
+    return 1.0 + morning + evening + midday
 
 
 def _all_slots() -> list[int]:
     return list(range(0, 24 * 60, SLOT_STEP_MINUTES))
 
 
-def _normalise(slots: list[int], raw: list[float]) -> list[float]:
-    """Scale values so the mean over 06:00–21:00 is exactly 1.0."""
-    active = [
+def _anchor_offpeak(slots: list[int], raw: list[float], is_multiplier: bool = False) -> list[float]:
+    """Ensure off-peak baseline in 06:00-21:00 is >= 1.0 (never faster than free-flow)."""
+    active = sorted(
         value
         for minute, value in zip(slots, raw)
-        if NORMALISE_START <= minute <= NORMALISE_END
-    ]
-    mean = sum(active) / len(active) if active else 1.0
-    if mean <= 0:
-        mean = 1.0
-    return [max(value / mean, 0.05) for value in raw]
+        if NORMALISE_START <= minute <= NORMALISE_END and value > 0
+    )
+    if not active:
+        return [max(v, 1.0) for v in raw]
+
+    if is_multiplier:
+        return [max(1.0, min(float(v), 2.5)) for v in raw]
+
+    # Use 10th percentile of daytime observations as 1.0x free-flow baseline
+    idx = max(0, int(len(active) * 0.10))
+    baseline = active[idx] or 1.0
+    return [max(1.0, min(value / baseline, 2.5)) for value in raw]
 
 
 def _assumed_profile() -> tuple[list[int], list[float]]:
     slots = _all_slots()
     raw = [_assumed_raw_multiplier(minute) for minute in slots]
-    return slots, _normalise(slots, raw)
+    return slots, [round(max(1.0, v), 4) for v in raw]
 
 
 # ---------------------------------------------------------------------------
@@ -156,10 +159,12 @@ def _read_real_csv(path: str) -> Optional[tuple[list[int], list[float], int]]:
     if working.empty:
         return None
 
-    # Normalise each route by its own mean before aggregating across routes
-    if value_column != columns.get("multiplier"):
-        route_means = working.groupby("route_key")["value"].transform("mean")
-        working["value"] = working["value"] / route_means.replace(0, 1.0)
+    is_mult = value_column == columns.get("multiplier")
+    if not is_mult:
+        route_base = working.groupby("route_key")["value"].transform(
+            lambda s: max(float(s.quantile(0.10)), 1.0)
+        )
+        working["value"] = working["value"] / route_base
 
     working["minute"] = (
         (working["minute"] / SLOT_STEP_MINUTES).round() * SLOT_STEP_MINUTES
@@ -174,7 +179,7 @@ def _read_real_csv(path: str) -> Optional[tuple[list[int], list[float], int]]:
         return None
 
     slots = _all_slots()
-    return slots, _normalise(slots, values), n_rows
+    return slots, _anchor_offpeak(slots, values, is_multiplier=True), n_rows
 
 
 # ---------------------------------------------------------------------------
@@ -234,8 +239,10 @@ def _read_db_logs(db=None) -> Optional[tuple[list[int], list[float], int]]:
         return None
 
     working = pd.DataFrame(records)
-    route_means = working.groupby("route_key")["value"].transform("mean")
-    working["value"] = working["value"] / route_means.replace(0, 1.0)
+    route_base = working.groupby("route_key")["value"].transform(
+        lambda s: max(float(s.quantile(0.10)), 1.0)
+    )
+    working["value"] = working["value"] / route_base
     working["minute"] = (
         (working["minute"] / SLOT_STEP_MINUTES).round() * SLOT_STEP_MINUTES
     ).astype(int) % (24 * 60)
@@ -246,7 +253,7 @@ def _read_db_logs(db=None) -> Optional[tuple[list[int], list[float], int]]:
     grouped["value"] = grouped["value"].interpolate(limit_direction="both")
     values = grouped["value"].tolist()
     slots = _all_slots()
-    return slots, _normalise(slots, values), n_rows
+    return slots, _anchor_offpeak(slots, values, is_multiplier=True), n_rows
 
 
 # ---------------------------------------------------------------------------
@@ -281,7 +288,7 @@ def _write_profile(
         "step_minutes": SLOT_STEP_MINUTES,
         "min_multiplier": round(min(multipliers), 4),
         "max_multiplier": round(max(multipliers), 4),
-        "normalised_window": "06:00-21:00 mean = 1.0",
+        "baseline": "off-peak >= 1.0",
         "generated_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
     }
     with open(HOURLY_PROFILE_META_PATH, "w", encoding="utf-8") as handle:
@@ -321,7 +328,7 @@ def build_and_save(db=None) -> dict:
                 values,
                 SOURCE_ASSUMED,
                 (
-                    "ASSUMED default curve: peaks 8-10 AM and 5-8 PM. "
+                    "ASSUMED default curve: off-peak baseline >= 1.0, peaks 8-10 AM and 5-8 PM. "
                     "No traffic_real.csv and fewer than "
                     f"{HOURLY_PROFILE_MIN_LOGS} user-logged commutes."
                 ),
@@ -334,7 +341,6 @@ def build_and_save(db=None) -> dict:
 
 
 def sync_if_real_csv_changed(db=None) -> bool:
-    """Automatically rebuild if traffic_real.csv appeared, changed, or was removed."""
     current_hash = _file_sha256(TRAFFIC_REAL_PATH)
     if not os.path.exists(HOURLY_PROFILE_META_PATH):
         build_and_save(db)
@@ -360,7 +366,6 @@ def _read_profile_file() -> list[dict]:
 
 
 def load_profile() -> list[dict]:
-    """Load the saved profile, rebuilding if missing or traffic_real.csv changed."""
     global _PROFILE_CACHE, _PROFILE_MTIME
 
     sync_if_real_csv_changed()
@@ -381,16 +386,49 @@ def invalidate_cache() -> None:
 
 
 def multiplier_for_minute(minute: int) -> float:
-    """Return the multiplier for the nearest 15-minute slot."""
+    """Return base hourly multiplier (>= 1.0) for the nearest 15-minute slot."""
     minute = int(minute) % (24 * 60)
     snapped = int(round(minute / SLOT_STEP_MINUTES)) * SLOT_STEP_MINUTES
     snapped %= 24 * 60
     profile = load_profile()
     for row in profile:
         if int(row["minute"]) == snapped:
-            return float(row["multiplier"])
+            return max(1.0, float(row["multiplier"]))
     closest = min(profile, key=lambda r: abs(int(r["minute"]) - snapped))
-    return float(closest["multiplier"])
+    return max(1.0, float(closest["multiplier"]))
+
+
+def multiplier_for_slot(
+    minute: int,
+    is_weekend: bool = False,
+    direction: str = "general",
+) -> float:
+    """Apply direction (to_college / from_college) and weekend peak scaling."""
+    base = multiplier_for_minute(minute)
+    bump = max(0.0, base - 1.0)
+
+    if is_weekend:
+        bump *= float(BEST_TIME_FACTORS.get("weekend_peak_scale", 0.45))
+
+    is_morning = (minute % (24 * 60)) < 12 * 60
+    if direction == "to_college":
+        factor = float(
+            BEST_TIME_FACTORS.get(
+                "direction_am_inbound_boost" if is_morning else "direction_pm_inbound_relief",
+                1.12 if is_morning else 0.85,
+            )
+        )
+        bump *= factor
+    elif direction == "from_college":
+        factor = float(
+            BEST_TIME_FACTORS.get(
+                "direction_am_outbound_relief" if is_morning else "direction_pm_outbound_boost",
+                0.85 if is_morning else 1.15,
+            )
+        )
+        bump *= factor
+
+    return round(max(1.0, min(1.0 + bump, 2.5)), 4)
 
 
 def profile_metadata() -> dict:
@@ -408,10 +446,10 @@ def profile_source() -> str:
 def profile_source_label(source: Optional[str] = None) -> str:
     source = source or profile_source()
     if source == SOURCE_REAL:
-        return "Real data (traffic_real.csv)"
+        return "real hourly data"
     if source == SOURCE_USER:
-        return "User-logged commutes"
-    return "Assumed curve"
+        return "user-logged"
+    return "assumed"
 
 
 def profile_badge(source: Optional[str] = None) -> str:
@@ -424,7 +462,6 @@ def profile_badge(source: Optional[str] = None) -> str:
 
 
 def hourly_average_multiplier(hour: int) -> float:
-    """Average multiplier across the four 15-minute slots in an hour."""
     values = [
         multiplier_for_minute(hour * 60 + offset)
         for offset in (0, 15, 30, 45)

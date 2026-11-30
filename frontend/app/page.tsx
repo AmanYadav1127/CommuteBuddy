@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { CollegeDirectory } from "@/components/college-directory";
 import { DataBadge } from "@/components/data-badge";
 import { DemoButton } from "@/components/demo-button";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -31,32 +32,32 @@ const FEATURES = [
   {
     icon: Route,
     title: "Compare commute modes",
-    text: "BMTC bus, auto, cab, bike and Namma Metro (only when within 2 km of a station) with Airport Road corridor support.",
+    text: "BMTC bus, auto, cab, bike and Namma Metro (shown only when within 2 km of a station) for your campus.",
   },
   {
     icon: Users,
-    title: "Trip & carpool matching",
-    text: "Matches pickup <= 2 km, drop <= 2 km, departure within ±20 min & same direction with DBSCAN clustering and 40/40/20 scoring.",
+    title: "Multi-college carpool matching",
+    text: "College-scoped by default (pickup <= 2 km, drop <= 2 km, ±20 min, same direction) with optional corridor sharing.",
   },
   {
     icon: Brain,
     title: "ML best time to leave",
-    text: "Kaggle daily area-severity model + hourly multiplier predicts every 15-min slot (6–11 AM, 4–9 PM) with rain toggle.",
+    text: "Kaggle daily area-severity model × direction-aware hourly curve predicts 15-min slots (6–11 AM, 4–9 PM).",
   },
   {
     icon: Map,
     title: "OpenStreetMap + OSRM",
-    text: "Real road distances cached in SQLite (with haversine fallback), MVIT pin, pickup-to-drop lines and cluster colours.",
+    text: "Real road distances cached per college in SQLite (with haversine fallback), campus pin and cluster colours.",
   },
   {
     icon: ShieldCheck,
-    title: "Verification & safety",
-    text: "MVIT email USN parsing + OTP verification, Unverified mode for Gmail users, phone hidden until accepted, report & block.",
+    title: "USN detection & safety",
+    text: "Auto-detects your college from email domain & VTU USN, hides phone until accepted, plus report & block.",
   },
   {
     icon: Leaf,
     title: "Log commutes & impact",
-    text: "Log real arrival times & fares to improve the hourly profile, plus track monthly savings and CO₂ avoided.",
+    text: "Log real arrival times & fares to improve the hourly curve and track savings and CO₂ avoided.",
   },
 ];
 
@@ -67,28 +68,9 @@ const MODES = [
   { icon: Bike, label: "Bike" },
 ];
 
-const STEPS = [
-  {
-    step: "1",
-    title: "Verify with MVIT email or Gmail",
-    text: "Enter 1MV24IS013@mvit.com to auto-fill branch & semester via USN, or use Gmail with an Unverified badge.",
-  },
-  {
-    step: "2",
-    title: "Compare routes & match trips",
-    text: "Compare Airport Road / city routes with OSRM distances, then match classmates within 2 km pickup & drop.",
-  },
-  {
-    step: "3",
-    title: "Beat peak traffic & log trips",
-    text: "Pick the lowest-traffic 15-minute departure slot and log your real commute to train the hourly profile.",
-  },
-];
-
 export default function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col">
-      {/* Nav */}
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -98,7 +80,7 @@ export default function LandingPage() {
             <div className="leading-tight">
               <p className="text-sm font-bold tracking-tight">CommuteBuddy</p>
               <p className="text-[11px] text-muted-foreground">
-                Sir MVIT · Nellukunte, Bengaluru
+                Supports any Bengaluru college
               </p>
             </div>
           </div>
@@ -114,32 +96,25 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Hero */}
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-teal-500/10 via-transparent to-blue-500/10" />
-        <div className="pointer-events-none absolute -top-24 right-0 size-96 rounded-full bg-teal-500/10 blur-3xl" />
         <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:items-center lg:py-20">
           <div>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="gap-1.5">
-                <GraduationCap className="size-3.5" />
-                Sir M Visvesvaraya Institute of Technology (Sir MVIT)
-              </Badge>
-              <Badge variant="outline" className="text-[10px]">
-                MVIT Campus Logo Placeholder
-              </Badge>
-            </div>
+            <Badge variant="secondary" className="mb-4 gap-1.5">
+              <GraduationCap className="size-3.5" />
+              Supports any Bengaluru college (Sir MVIT, RVCE, BMSCE &amp; more)
+            </Badge>
             <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
               Beat the traffic.
               <br />
               <span className="bg-gradient-to-r from-teal-600 to-blue-600 bg-clip-text text-transparent">
-                Share the ride to MVIT.
+                Share the ride to campus.
               </span>
             </h1>
             <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
-              Built for Sir MVIT students commuting along the Airport Road
-              corridor and across Bengaluru. Compare fares, match verified
-              classmates, and pick the best departure slot with zero paid APIs.
+              Built for Bengaluru college students. Auto-detects your college
+              from your email domain &amp; USN, compares commute modes honestly,
+              predicts the best departure slot, and matches carpools safely.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <DemoButton />
@@ -149,9 +124,9 @@ export default function LandingPage() {
             </div>
             <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-sm">
               {[
-                ["20", "Bengaluru areas"],
-                ["25", "MVIT demo students"],
-                ["8,936", "Kaggle daily rows"],
+                ["10", "Bengaluru colleges"],
+                ["25", "Bengaluru areas"],
+                ["30", "demo students (3 campuses)"],
               ].map(([value, label]) => (
                 <div key={label}>
                   <p className="text-xl font-bold text-teal-600 dark:text-teal-300">
@@ -163,13 +138,12 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Hero preview card */}
           <Card className="border-teal-500/20 shadow-xl">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <CardTitle className="text-base">
-                    Yelahanka → Sir MVIT (Nellukunte)
+                    Yelahanka → Sir MVIT (Default Campus)
                   </CardTitle>
                   <CardDescription>
                     Airport Road Corridor · 7.6 km road distance
@@ -180,7 +154,7 @@ export default function LandingPage() {
             </CardHeader>
             <CardContent className="space-y-2.5">
               {[
-                { icon: Bus, label: "BMTC Bus", time: "44 min", cost: "₹25", tag: "Cheapest" },
+                { icon: Bus, label: "BMTC Bus", time: "42 min", cost: "₹25", tag: "Cheapest" },
                 { icon: Bike, label: "Two-Wheeler / Bike", time: "22 min", cost: "₹24", tag: "Fastest" },
                 { icon: Car, label: "Cab (split 4 ways)", time: "28 min", cost: "₹49", tag: "Carpool" },
               ].map((row) => (
@@ -200,7 +174,7 @@ export default function LandingPage() {
                 </div>
               ))}
               <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-                No Namma Metro within 2 km of Sir MVIT (nearest station is ~15.7 km away).
+                No Namma Metro within 2 km of Sir MVIT — RVCE/BMSCE campuses show Metro when stations are within 2 km.
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-500/10 px-3 py-2 text-xs text-blue-700 dark:text-blue-300">
                 <span className="flex items-center gap-1.5">
@@ -218,8 +192,23 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Modes strip */}
+      {/* Searchable College Directory */}
       <section className="border-y bg-muted/30">
+        <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-14 sm:px-6">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              Supported Bengaluru Colleges
+            </h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
+              Search active campuses and see student counts. Your college missing?
+              Submit it during signup with a map pin!
+            </p>
+          </div>
+          <CollegeDirectory />
+        </div>
+      </section>
+
+      <section className="border-b bg-background">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-4 px-4 py-6 sm:px-6">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Honest mode availability
@@ -235,11 +224,10 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Features */}
       <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
         <div className="mb-10 text-center">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Everything a Sir MVIT commute needs
+            Everything a Bengaluru student commute needs
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground">
             Zero paid APIs, zero API keys. Uses local Kaggle traffic data,
@@ -263,46 +251,9 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Steps */}
-      <section className="border-y bg-muted/30">
-        <div className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
-          <div className="grid gap-6 md:grid-cols-3">
-            {STEPS.map((step) => (
-              <div key={step.step} className="flex gap-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-blue-600 text-sm font-bold text-white">
-                  {step.step}
-                </span>
-                <div>
-                  <h3 className="font-semibold">{step.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {step.text}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6">
-        <Card className="overflow-hidden border-teal-500/20 bg-gradient-to-br from-teal-500/10 via-background to-blue-500/10">
-          <CardContent className="flex flex-col items-center gap-4 px-6 py-12 text-center">
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Ready to try the Sir MVIT demo?
-            </h2>
-            <p className="max-w-xl text-sm text-muted-foreground">
-              One click logs you in as Aarav Sharma (<code>1mv23cs001@sirmvit.edu.in</code>),
-              commuting from Yelahanka to Sir MVIT at 8:15 AM.
-            </p>
-            <DemoButton />
-          </CardContent>
-        </Card>
-      </section>
-
       <footer className="mt-auto border-t">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <p>CommuteBuddy · Sir MVIT Bengaluru mini project</p>
+          <p>CommuteBuddy · Multi-college Bengaluru mini project</p>
           <p>Next.js + FastAPI + scikit-learn + OSRM + OpenStreetMap</p>
         </div>
       </footer>

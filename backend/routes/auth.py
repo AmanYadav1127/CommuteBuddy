@@ -1,5 +1,6 @@
-"""Authentication, OTP verification, USN parsing, and profile endpoints."""
+"""Authentication, multi-college email/USN parsing, OTP verification, and profile endpoints."""
 
+import json
 import secrets
 from datetime import datetime, timedelta
 
@@ -7,9 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from auth import create_access_token, get_current_user, hash_password, verify_password
-from config import COLLEGE, DEMO_MODE_OTP_BANNER, get_college
+from config import DEMO_MODE_OTP_BANNER
 from database import get_db
-from models import Area, OtpCode, Trip, User
+from models import Area, College, OtpCode, Trip, User
 from schemas import (
     LoginRequest,
     OtpRequest,
@@ -32,10 +33,24 @@ def _token_response(user: User) -> TokenResponse:
     )
 
 
+def _default_college(db: Session) -> College:
+    col = (
+        db.query(College)
+        .filter(College.short_name == "MVIT")
+        .first()
+    )
+    if col:
+        return col
+    col = db.query(College).filter(College.is_active == True).order_by(College.id.asc()).first()
+    if col is None:
+        raise HTTPException(status_code=500, detail="No colleges configured in database")
+    return col
+
+
 @router.get("/parse-email")
-def parse_email(email: str = Query(..., min_length=3)):
-    """Inspect email domain and parse VTU USN (case-insensitive) for auto-fill."""
-    return parse_email_and_usn(email)
+def parse_email(email: str = Query(..., min_length=3), db: Session = Depends(get_db)):
+    """Inspect email domain against active colleges & parse USN (case-insensitive)."""
+    return parse_email_and_usn(email, db=db)
 
 
 @router.post("/request-otp", response_model=OtpResponse)
@@ -45,7 +60,6 @@ def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     code = f"{secrets.randbelow(900000) + 100000}"
     expires_at = datetime.utcnow() + timedelta(minutes=10)
 
-    # Invalidate older unused codes for this email
     db.query(OtpCode).filter(OtpCode.email == email, OtpCode.used == False).update(
         {"used": True}
     )
@@ -53,7 +67,7 @@ def request_otp(payload: OtpRequest, db: Session = Depends(get_db)):
     db.commit()
 
     print(f"[DEV OTP] Email: {email} -> OTP code: {code} (expires in 10 min)")
-    parsed = parse_email_and_usn(email)
+    parsed = parse_email_and_usn(email, db=db)
 
     return OtpResponse(
         email=email,
@@ -71,7 +85,6 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    # Verify OTP
     otp_row = (
         db.query(OtpCode)
         .filter(OtpCode.email == email, OtpCode.used == False)
@@ -87,21 +100,65 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
 
     otp_row.used = True
 
-    parsed = parse_email_and_usn(email)
+    parsed = parse_email_and_usn(email, db=db)
     is_college_email = bool(parsed["is_college_email"])
 
-    if is_college_email:
-        college_name = get_college()["name"]
+    if is_college_email and parsed.get("college_id"):
+        college_obj = db.get(College, parsed["college_id"])
         verified = True
         verification_status = "verified_college"
         branch = (payload.branch or parsed.get("branch") or "CS").strip().upper()
         semester = payload.semester or parsed.get("estimated_semester") or 1
-    else:
-        chosen = (payload.college or "Other").strip()
-        if chosen.lower() in ("mvit", "sir mvit", get_college()["name"].lower()):
-            college_name = get_college()["name"]
+    elif payload.new_college is not None:
+        # "Add my college" flow: create inactive college pending admin approval
+        nc = payload.new_college
+        existing_col = (
+            db.query(College)
+            .filter(College.name.ilike(nc.name.strip()))
+            .first()
+        )
+        if existing_col:
+            college_obj = existing_col
         else:
-            college_name = chosen or "Other"
+            short = (nc.short_name or "").strip() or "".join(
+                w[0] for w in nc.name.split()[:4] if w[0].isalnum()
+            ).upper() or "COL"
+            domains = [nc.email_domain.strip().lower()] if nc.email_domain else []
+            college_obj = College(
+                name=nc.name.strip(),
+                short_name=short[:16],
+                city=nc.city.strip() or "Bengaluru",
+                area=nc.area or nc.city,
+                lat=float(nc.lat),
+                lng=float(nc.lng),
+                email_domains=json.dumps(domains),
+                is_active=False,
+                source="user submitted - pending admin approval",
+                last_verified=None,
+            )
+            db.add(college_obj)
+            db.flush()
+        verified = False
+        verification_status = (
+            "unverified" if college_obj.is_active else "unverified_pending_college"
+        )
+        branch = (payload.branch or "CS").strip().upper()
+        semester = payload.semester or 1
+    else:
+        college_obj = None
+        if payload.college_id is not None:
+            college_obj = db.get(College, payload.college_id)
+        elif payload.college:
+            cname = payload.college.strip().lower()
+            college_obj = (
+                db.query(College)
+                .filter(
+                    (College.name.ilike(cname)) | (College.short_name.ilike(cname))
+                )
+                .first()
+            )
+        if college_obj is None:
+            college_obj = _default_college(db)
         verified = False
         verification_status = "unverified"
         branch = (payload.branch or "CS").strip().upper()
@@ -115,7 +172,8 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
         name=payload.name.strip(),
         email=email,
         password_hash=hash_password(payload.password),
-        college=college_name,
+        college_id=college_obj.id,
+        college=college_obj.name,
         usn=parsed.get("usn"),
         admission_year=parsed.get("admission_year"),
         branch=branch,
@@ -128,21 +186,23 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)):
         emergency_contact=payload.emergency_contact,
         verified=verified,
         verification_status=verification_status,
+        is_admin=False,
         is_demo=False,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    # Create default active trip from home_area -> college
+    # Default trip drops at the user's chosen college coordinates
     default_trip = Trip(
         user_id=user.id,
+        college_id=college_obj.id,
         pickup_area=home_area_obj.name,
-        pickup_lat=home_area_obj.lat,
-        pickup_lng=home_area_obj.lng,
-        drop_area=COLLEGE["short_name"],
-        drop_lat=COLLEGE["lat"],
-        drop_lng=COLLEGE["lng"],
+        pickup_lat=float(home_area_obj.lat),
+        pickup_lng=float(home_area_obj.lng),
+        drop_area=college_obj.short_name,
+        drop_lat=float(college_obj.lat),
+        drop_lng=float(college_obj.lng),
         departure_time=user.usual_departure,
         days_of_week="Mon,Tue,Wed,Thu,Fri",
         is_active=True,
@@ -163,7 +223,6 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 @router.post("/logout")
 def logout():
-    # JWT is stateless: the client simply discards the token.
     return {"message": "Logged out"}
 
 
@@ -189,7 +248,6 @@ def update_me(
         if value is not None:
             setattr(current_user, field, value)
 
-    # Keep user's default trip synced if home_area or usual_departure changed
     if "home_area" in data or "usual_departure" in data:
         trip = (
             db.query(Trip)

@@ -1,10 +1,31 @@
-// TypeScript mirrors of the FastAPI response schemas.
+// TypeScript mirrors of the FastAPI response schemas (multi-college enabled).
+
+export interface CollegeItem {
+  id: number;
+  name: string;
+  short_name: string;
+  city: string;
+  area: string | null;
+  lat: number;
+  lng: number;
+  email_domains: string[];
+  usn_code: string | null;
+  usn_pattern: string | null;
+  logo_url: string | null;
+  is_active: boolean;
+  source: string;
+  last_verified: string | null;
+  student_count: number;
+  common_areas: string[];
+}
 
 export interface User {
   id: number;
   name: string;
   email: string;
+  college_id: number | null;
   college: string;
+  college_short_name: string | null;
   usn: string | null;
   admission_year: number | null;
   branch: string;
@@ -17,6 +38,7 @@ export interface User {
   emergency_contact: string | null;
   verified: boolean;
   verification_status: string;
+  is_admin: boolean;
   is_demo: boolean;
 }
 
@@ -30,7 +52,9 @@ export interface ParsedEmailInfo {
   email: string;
   domain: string;
   is_college_email: boolean;
+  college_id: number | null;
   college: string | null;
+  college_short_name: string | null;
   usn: string | null;
   college_code: string | null;
   admission_year: number | null;
@@ -57,23 +81,22 @@ export interface Area {
 }
 
 export interface College {
-  id?: string;
+  id?: number;
   name: string;
   short_name: string;
   area: string;
   lat: number;
   lng: number;
   city: string;
-  usn_college_code?: string;
-  branches?: string[];
+  common_areas?: string[];
   source?: string;
-  data_badge?: string;
   last_verified?: string | null;
 }
 
 export interface Trip {
   id: number;
   user_id: number;
+  college_id: number | null;
   pickup_area: string;
   pickup_lat: number;
   pickup_lng: number;
@@ -111,6 +134,7 @@ export interface TransitStop {
 export interface RouteCompareResponse {
   home_area: string;
   college: string;
+  college_id: number | null;
   destination_area: string;
   departure_time: string;
   weekday: number;
@@ -146,7 +170,10 @@ export interface Match {
   user_id: number;
   trip_id: number | null;
   display_name: string;
+  college_id: number | null;
   college: string;
+  college_short_name: string | null;
+  is_other_college: boolean;
   branch: string;
   semester: number;
   home_area: string;
@@ -174,6 +201,7 @@ export interface MatchResponse {
   time_window_min: number;
   pickup_radius_km: number;
   drop_radius_km: number;
+  cross_college: boolean;
   cab_total: number;
   per_person_cost: number;
   seats: number;
@@ -184,6 +212,7 @@ export interface MatchResponse {
 
 export interface RequestItem {
   id: number;
+  college_id: number | null;
   from_user_id: number;
   to_user_id: number;
   trip_id: number | null;
@@ -191,6 +220,9 @@ export interface RequestItem {
   to_name: string;
   from_area: string;
   to_area: string;
+  from_college: string | null;
+  to_college: string | null;
+  is_other_college: boolean;
   from_verified: boolean;
   to_verified: boolean;
   partner_phone: string | null;
@@ -210,6 +242,7 @@ export interface TimeSlot {
   hour: number;
   predicted_minutes: number;
   is_best: boolean;
+  is_usual: boolean;
   hourly_multiplier: number;
   severity: number;
   predicted_speed_kmph: number;
@@ -235,17 +268,17 @@ export interface AreaMappingInfo {
   fallback: boolean;
   fallback_distance_km: number;
   roads: string[];
-  predicted_speed_kmph: floatOrNumber;
-  severity: floatOrNumber;
+  predicted_speed_kmph: number;
+  severity: number;
 }
-
-type floatOrNumber = number;
 
 export interface BestTimeResponse {
   origin_area: string;
   destination_area: string;
+  college_id: number | null;
   date: string;
   weekday: number;
+  direction: string;
   rain: boolean;
   distance_km: number;
   distance_source: string;
@@ -299,6 +332,8 @@ export interface DashboardSummary {
   logged_commutes_count: number;
   hourly_profile_source: string;
   distance_source: string;
+  college_name: string;
+  college_short_name: string;
 }
 
 export interface DashboardResponse {
@@ -309,6 +344,7 @@ export interface DashboardResponse {
 
 export interface CommuteLogItem {
   id: number;
+  college_id: number | null;
   origin_area: string;
   destination_area: string;
   departure_time: string;

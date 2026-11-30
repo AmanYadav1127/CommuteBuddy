@@ -53,7 +53,7 @@ export default function LogCommutePage() {
 
   const [form, setForm] = useState({
     origin_area: "",
-    destination_area: "Sir MVIT Campus (Nellukunte)",
+    destination_area: "",
     departure_time: "08:15",
     arrival_time: "08:50",
     mode: "bus",
@@ -78,6 +78,7 @@ export default function LogCommutePage() {
       setForm((f) => ({
         ...f,
         origin_area: user.home_area,
+        destination_area: f.destination_area || user.college,
         departure_time: user.usual_departure,
       }));
     }
@@ -205,6 +206,11 @@ export default function LogCommutePage() {
                     <SelectValue placeholder="Choose origin" />
                   </SelectTrigger>
                   <SelectContent>
+                    {user && (
+                      <SelectItem value={user.college}>
+                        {user.college} ({user.college_short_name || "Campus"})
+                      </SelectItem>
+                    )}
                     {areas.map((a) => (
                       <SelectItem key={a.id} value={a.name}>
                         {a.name}
@@ -225,6 +231,11 @@ export default function LogCommutePage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    {user && (
+                      <SelectItem value={user.college}>
+                        {user.college} ({user.college_short_name || "Campus"})
+                      </SelectItem>
+                    )}
                     {areas.map((a) => (
                       <SelectItem key={a.id} value={a.name}>
                         {a.name}

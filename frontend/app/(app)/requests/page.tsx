@@ -204,6 +204,14 @@ function RequestRow({
                 Unverified
               </Badge>
             )}
+            {request.is_other_college && (
+              <Badge
+                variant="secondary"
+                className="bg-blue-500/15 text-[10px] text-blue-700 dark:text-blue-300"
+              >
+                Other college
+              </Badge>
+            )}
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${statusBadge(request.status)}`}
             >

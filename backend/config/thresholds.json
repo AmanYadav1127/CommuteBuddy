@@ -18,10 +18,24 @@
     "last_verified": null
   },
   "free_flow_speed_kmph": {
-    "value": 50.0,
-    "source": "90th percentile reference speed from Kaggle dataset (~53.4 km/h)",
-    "data_badge": "Real data",
+    "value": 38.0,
+    "source": "Realistic Bengaluru arterial free-flow speed (off-peak city highway/corridor)",
+    "data_badge": "Estimate",
     "last_verified": "2026-12-01"
+  },
+  "best_time_factors": {
+    "severity_min": 1.0,
+    "severity_max": 4.0,
+    "rain_multiplier": 1.18,
+    "weekend_peak_scale": 0.45,
+    "direction_am_inbound_boost": 1.12,
+    "direction_am_outbound_relief": 0.85,
+    "direction_pm_outbound_boost": 1.15,
+    "direction_pm_inbound_relief": 0.85,
+    "max_minutes_cap": 300,
+    "source": "Explicit pre-trip adjustments for rain, weekends, and commute direction",
+    "data_badge": "Assumed",
+    "last_verified": null
   },
   "hourly_profile_min_logs": {
     "value": 5,

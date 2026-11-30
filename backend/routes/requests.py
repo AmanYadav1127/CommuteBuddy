@@ -1,4 +1,4 @@
-"""Carpool join requests: create, list and respond."""
+"""Carpool join requests: create, list and respond (college-scoped)."""
 
 from datetime import datetime
 
@@ -38,7 +38,13 @@ def create_request(
     target = db.get(User, payload.to_user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Student not found")
-    if target.college != current_user.college:
+
+    same_college = (
+        target.college_id == current_user.college_id
+        if (target.college_id is not None and current_user.college_id is not None)
+        else target.college == current_user.college
+    )
+    if not same_college and not payload.allow_cross_college:
         raise HTTPException(status_code=400, detail="Only same-college students can carpool")
     if current_user.verified and not target.verified:
         raise HTTPException(status_code=400, detail="Verified students can only carpool with verified students")
@@ -58,6 +64,7 @@ def create_request(
         raise HTTPException(status_code=400, detail="A pending request already exists")
 
     request = CarpoolRequest(
+        college_id=current_user.college_id,
         from_user_id=current_user.id,
         to_user_id=target.id,
         trip_id=payload.trip_id,
@@ -67,7 +74,7 @@ def create_request(
     db.add(request)
     db.commit()
     db.refresh(request)
-    return request_to_out(request, viewer_id=current_user.id)
+    return request_to_out(request, viewer_id=current_user.id, viewer_college_id=current_user.college_id)
 
 
 @router.get("", response_model=RequestsList)
@@ -88,8 +95,14 @@ def list_requests(
         .all()
     )
     return RequestsList(
-        incoming=[request_to_out(r, viewer_id=current_user.id) for r in incoming],
-        outgoing=[request_to_out(r, viewer_id=current_user.id) for r in outgoing],
+        incoming=[
+            request_to_out(r, viewer_id=current_user.id, viewer_college_id=current_user.college_id)
+            for r in incoming
+        ],
+        outgoing=[
+            request_to_out(r, viewer_id=current_user.id, viewer_college_id=current_user.college_id)
+            for r in outgoing
+        ],
     )
 
 
@@ -115,4 +128,4 @@ def respond_request(
     request.responded_at = datetime.utcnow()
     db.commit()
     db.refresh(request)
-    return request_to_out(request, viewer_id=current_user.id)
+    return request_to_out(request, viewer_id=current_user.id, viewer_college_id=current_user.college_id)

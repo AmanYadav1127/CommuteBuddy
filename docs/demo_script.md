@@ -1,51 +1,32 @@
-# CommuteBuddy — 5-Minute Presentation & Demo Script
+# CommuteBuddy — 5-Minute Presentation & Demo Script (Multi-College + Best Time)
 
-**Goal:** Show a smooth, honest, technically strong Sir MVIT mini-project demo in 5 minutes.
-
----
-
-### Minute 0:00 – 0:45 | Landing Page & Problem Statement
+### Minute 0:00 – 0:45 | Landing Page & Multi-College Directory
 - **Click:** Open `http://localhost:3000`
 - **Say:**
-  > "Sir MVIT is located at Nellukunte near Yelahanka / Airport Road, far from Namma Metro. Students either pay high solo auto/cab fares or get stuck in peak Airport Road traffic. CommuteBuddy solves this with zero paid APIs: it compares commute modes honestly, predicts the best time to leave using ML, and matches verified MVIT classmates for carpooling."
-- **Click:** Point to the Sir MVIT hero card and click **Try demo (Sir MVIT)** (logs in as `1mv23cs001@sirmvit.edu.in`).
+  > "CommuteBuddy is a multi-college Bengaluru commute planner, ML departure-time advisor, and carpool matcher built with zero paid APIs. Notice our searchable college directory supports 10 Bengaluru campuses—Sir MVIT, RVCE, BMSCE, PESU, MSRIT, and more—with live student counts."
+- **Demo:** Type `RVCE` or `MVIT` in the college search box, then click **Try demo (Sir MVIT)** (`1mv23cs001@sirmvit.edu.in`).
 
----
-
-### Minute 0:45 – 1:30 | Dashboard & Data Honesty
-- **Screen:** `/dashboard`
+### Minute 0:45 – 1:45 | Best Time to Leave (Direction, Rain, Weekend & Sanity Check)
+- **Click:** **Best Time to Leave** in sidebar.
 - **Say:**
-  > "Here is Aarav's dashboard from Yelahanka to Sir MVIT: monthly cost by mode, money saved by carpooling, minutes saved by leaving before peak, and approximate CO₂ avoided. Notice every data source is honestly tagged — Real data for Kaggle and OSRM, Estimate for placeholder fares, and Assumed for the default hourly curve until students log commutes."
+  > "Because the Kaggle dataset is daily-only, we combine `free_flow_time (38 km/h)` × `Kaggle area severity` × `direction- and weekend-aware hourly multiplier`. Morning inbound (`to_college`) peaks at 8–10 AM; switching origin and destination flips to outbound (`from_college`), boosting the evening rush."
+- **Click:** Toggle **Morning (6–11 AM)** / **Evening (4–9 PM)** tabs, toggle **Rainy day** (auto-refetches showing +18% rain impact), change **Date** to Saturday (shows weekend relief), and scroll to the **Dev Sanity Check** panel comparing predictions against `validation_template.csv`.
 
----
-
-### Minute 1:30 – 2:20 | Route Planner (Airport Road Corridor + Metro Honesty)
-- **Click:** **Route Planner** in sidebar. Click the **Yelahanka** Airport Road quick pick, then toggle **Rainy day** and click **Compare routes**.
+### Minute 1:45 – 2:45 | Multi-College Scoping & Cross-College Corridor
+- **Click:** **Carpool Matches** in sidebar -> notice Aarav (MVIT) sees only MVIT students in Yelahanka/Jakkur.
+- **Click:** Toggle **Cross-college corridor** -> explain `"Other college"` badges when enabled and why it's OFF by default for campus safety.
+- **Click:** Log out -> **Log in** -> click **RVCE Student** (`1rv23cs001@rvce.edu.in`) -> open **Carpool Matches** and **Route Planner**.
 - **Say:**
-  > "Distance comes from the free public OSRM server cached in SQLite (with a haversine × 1.3 fallback). Notice Namma Metro is NOT shown here — and the amber notice honestly explains why: Sir MVIT is ~15.7 km from the nearest Metro station. We compare BMTC Bus (Cheapest), Bike (Fastest), Auto, and Cab (split across carpoolers)."
+  > "Now we're logged in as an RVCE student from Kengeri. Every query—matches, default trip drop, dashboard, and Route Planner—is scoped to RVCE's coordinates, never MVIT's."
 
----
+### Minute 2:45 – 3:45 | Signup USN Auto-Detection & "Add My College" Map Pin
+- **Click:** Log out -> **Sign up**.
+- **Demo 1:** Type `1RV23CS045@rvce.edu.in` -> show live detection: `"Detected college: RV College of Engineering! USN 1RV23CS045, Branch CS, Sem 7"`.
+- **Demo 2:** Type `rahul@gmail.com` -> show searchable college dropdown + click **Add my college** to show the react-leaflet map pin picker (pending admin approval).
 
-### Minute 2:20 – 3:15 | Trips, DBSCAN Carpool Matching & Safety
-- **Click:** **Carpool Matches** in sidebar.
-- **Say:**
-  > "Students create a trip with pickup, drop (defaulting to Sir MVIT), time, and weekdays. Our matching engine filters by pickup <= 2 km, drop <= 2 km, departure within ±20 minutes, and same travel direction. It clusters pickups with DBSCAN and scores matches 40% pickup + 40% drop + 20% time."
-- **Point out:**
-  > "Notice Sneha's phone is masked (`••••••3211`) until a request is accepted, whereas Rohan's accepted request reveals his contact. We also have Share Ride Details, Report, and Block buttons."
-- **Click:** **Map** in sidebar to show the Sir MVIT pin, pickup-to-drop lines, and DBSCAN cluster colors on OpenStreetMap.
+### Minute 3:45 – 4:40 | Admin Panel & Campus Switcher
+- **Click:** **Log in** -> click **Admin** (`admin@commutebuddy.in` / `admin123`).
+- **Click:** **Admin Colleges** in sidebar -> show **Approve**, **Edit**, and **Merge** actions, plus the **Admin college switcher** in the sidebar.
 
----
-
-### Minute 3:15 – 4:15 | Best Time to Leave, Model Report & Log Commute
-- **Click:** **Best Time to Leave** in sidebar. Toggle **Rainy day** -> click **Predict best time**.
-- **Say:**
-  > "Because the Kaggle dataset is daily-only, we predict daily area severity with strictly pre-trip features (zero leakage) and multiply by an hourly curve across 15-minute slots from 6–11 AM and 4–9 PM. Since Yelahanka isn't in the 8 Kaggle areas, the UI transparently flags 'Estimated from nearby area: Hebbal'."
-- **Click:** **Model Report** to briefly show the 5-model comparison table, excluded leakage columns, and matplotlib charts.
-- **Click:** **Log My Commute** to show the "Data collected so far" counter and explain that 5+ logged trips (or `traffic_real.csv`) automatically replace the assumed hourly curve.
-
----
-
-### Minute 4:15 – 5:00 | Signup USN Demo & Wrap-up
-- **Click:** Log out -> **Sign up**. Type `1MV24IS013@mvit.com` to show live USN parsing (`Branch IS`, `Adm 2024`, `Est. Sem 5`, `Sir MVIT`) and click **Send OTP** to show the dev-only OTP banner + backend console log.
-- **Say:**
-  > "College domain + OTP earns a Verified badge; Gmail users can still join with an Unverified badge. Everything runs with one command (`./run.sh`) and is ready for free Render + Vercel deployment."
+### Minute 4:40 – 5:00 | Wrap-up (Log Commute, Model Report & Future Scope)
+- **Click:** Mention **Model Report** (honest R² `0.0385` with zero leakage), **Log My Commute** (`>= 5` trips upgrade the hourly profile), and **Future Scope** (multi-college is now live; next is cross-city, GPS, UPI, SOS, Kannada).

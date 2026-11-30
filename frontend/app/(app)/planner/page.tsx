@@ -54,9 +54,10 @@ const AIRPORT_PRESETS = ["Yelahanka", "Jakkur", "Hebbal", "Devanahalli"];
 export default function PlannerPage() {
   const { user } = useAuth();
   const [areas, setAreas] = useState<Area[]>([]);
+  const [commonAreas, setCommonAreas] = useState<string[]>([]);
   const [form, setForm] = useState({
     home_area: "",
-    destination_area: "Sir MVIT Campus (Nellukunte)",
+    destination_area: "",
     departure_time: "08:15",
     rain: false,
   });
@@ -70,6 +71,10 @@ export default function PlannerPage() {
       .get<Area[]>("/api/areas")
       .then(setAreas)
       .catch(() => toast.error("Could not load areas. Is the backend running?"));
+    api
+      .get<{ common_areas?: string[] }>("/api/college")
+      .then((c) => setCommonAreas(c.common_areas ?? []))
+      .catch(() => undefined);
   }, []);
 
   const runCompare = useCallback(
@@ -105,7 +110,7 @@ export default function PlannerPage() {
       autoRan.current = true;
       const initial = {
         home_area: user.home_area,
-        destination_area: "Sir MVIT Campus (Nellukunte)",
+        destination_area: user.college,
         departure_time: user.usual_departure,
         rain: false,
       };
@@ -160,9 +165,14 @@ export default function PlannerPage() {
                 }
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Choose destination" />
+                  <SelectValue placeholder={user?.college_short_name || "Choose destination"} />
                 </SelectTrigger>
                 <SelectContent>
+                  {user && (
+                    <SelectItem value={user.college}>
+                      {user.college} ({user.college_short_name || "Campus"})
+                    </SelectItem>
+                  )}
                   {areas.map((area) => (
                     <SelectItem key={area.id} value={area.name}>
                       {area.name}
@@ -207,9 +217,9 @@ export default function PlannerPage() {
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-medium text-muted-foreground">
-              Airport Road corridor quick picks → MVIT:
+              Common pickups → {user?.college_short_name || "campus"}:
             </span>
-            {AIRPORT_PRESETS.map((preset) => (
+            {(commonAreas.length > 0 ? commonAreas : AIRPORT_PRESETS).map((preset) => (
               <Button
                 key={preset}
                 type="button"
@@ -220,7 +230,7 @@ export default function PlannerPage() {
                   const next = {
                     ...form,
                     home_area: preset,
-                    destination_area: "Sir MVIT Campus (Nellukunte)",
+                    destination_area: user?.college || form.destination_area,
                   };
                   setForm(next);
                   runCompare(next);

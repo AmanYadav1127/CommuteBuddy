@@ -1,4 +1,4 @@
-"""Business logic for the route planner and dashboard estimates."""
+"""Business logic for the multi-college route planner and dashboard estimates."""
 
 from datetime import date, timedelta
 from typing import Dict, Optional
@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session
 from config import (
     AVG_WORKING_DAYS,
     CO2_PER_KM,
-    COLLEGE,
     METRO_SLABS,
     MODE_PARAMS,
     get_fares_config,
@@ -18,7 +17,7 @@ from config import (
 from distance import get_road_distance
 from ml.hourly_profile import profile_badge, profile_source_label
 from ml.predict import traffic_multiplier
-from models import Area
+from models import Area, College
 from utils import minutes_since_midnight
 
 
@@ -26,33 +25,60 @@ def get_area(db: Session, name: str) -> Optional[Area]:
     return db.query(Area).filter(Area.name == name).first()
 
 
-def _resolve_endpoint(db: Session, name: Optional[str]) -> tuple[str, float, float]:
+def resolve_college(db: Session, college_id: Optional[int] = None) -> College:
+    if college_id is not None:
+        col = db.get(College, college_id)
+        if col is not None:
+            return col
+    col = db.query(College).filter(College.short_name == "MVIT").first()
+    if col is not None:
+        return col
+    col = db.query(College).order_by(College.id.asc()).first()
+    if col is None:
+        raise ValueError("No colleges exist in database")
+    return col
+
+
+def _resolve_endpoint(
+    db: Session,
+    name: Optional[str],
+    college: College,
+) -> tuple[str, float, float, bool]:
     if not name or name.strip().lower() in (
-        COLLEGE["name"].lower(),
-        COLLEGE["short_name"].lower(),
-        "mvit",
-        "sir mvit campus (nellukunte)",
+        college.name.lower(),
+        college.short_name.lower(),
+        "my college",
+        "college",
     ):
-        return (
-            "Sir MVIT Campus (Nellukunte)",
-            float(COLLEGE["lat"]),
-            float(COLLEGE["lng"]),
-        )
+        return college.name, float(college.lat), float(college.lng), True
+
+    matched_col = (
+        db.query(College)
+        .filter((College.name.ilike(name.strip())) | (College.short_name.ilike(name.strip())))
+        .first()
+    )
+    if matched_col:
+        return matched_col.name, float(matched_col.lat), float(matched_col.lng), True
+
     area = get_area(db, name)
     if area is None:
         raise ValueError(f"Unknown area: {name}")
-    return area.name, float(area.lat), float(area.lng)
+    return area.name, float(area.lat), float(area.lng), False
 
 
-def distance_to_college(area: Area, db: Optional[Session] = None) -> float:
+def distance_to_college(area: Area, college: College, db: Optional[Session] = None) -> float:
     res = get_road_distance(
-        area.lat, area.lng, COLLEGE["lat"], COLLEGE["lng"], db=db
+        area.lat,
+        area.lng,
+        float(college.lat),
+        float(college.lng),
+        db=db,
+        college_id=college.id,
     )
     return float(res["distance_km"])
 
 
 def metro_fare(distance_km: float) -> int:
-    """Slab fare loaded from config/fares.json (placeholder estimate - verify)."""
     for slab in METRO_SLABS:
         if distance_km <= float(slab["max_km"]):
             return int(slab["fare"])
@@ -82,12 +108,23 @@ def build_route_options(
     weekday: int,
     rain: bool,
     destination_area_name: Optional[str] = None,
+    college_id: Optional[int] = None,
 ) -> dict:
-    origin_name, origin_lat, origin_lng = _resolve_endpoint(db, home_area_name)
-    dest_name, dest_lat, dest_lng = _resolve_endpoint(db, destination_area_name)
+    college = resolve_college(db, college_id)
+    origin_name, origin_lat, origin_lng, origin_is_col = _resolve_endpoint(
+        db, home_area_name, college
+    )
+    dest_name, dest_lat, dest_lng, dest_is_col = _resolve_endpoint(
+        db, destination_area_name, college
+    )
 
     dist_info = get_road_distance(
-        origin_lat, origin_lng, dest_lat, dest_lng, db=db
+        origin_lat,
+        origin_lng,
+        dest_lat,
+        dest_lng,
+        db=db,
+        college_id=college.id,
     )
     distance_km = float(dist_info["distance_km"])
     distance_source = dist_info["source"]
@@ -97,8 +134,18 @@ def build_route_options(
     trip_date = date.today() + timedelta(
         days=(weekday - date.today().weekday()) % 7
     )
-    origin_point = {"name": origin_name, "lat": origin_lat, "lng": origin_lng}
-    dest_point = {"name": dest_name, "lat": dest_lat, "lng": dest_lng}
+    origin_point = {
+        "name": origin_name,
+        "lat": origin_lat,
+        "lng": origin_lng,
+        "is_college": origin_is_col,
+    }
+    dest_point = {
+        "name": dest_name,
+        "lat": dest_lat,
+        "lng": dest_lng,
+        "is_college": dest_is_col,
+    }
 
     multiplier = traffic_multiplier(
         origin_point,
@@ -108,6 +155,8 @@ def build_route_options(
         rain,
         distance_km,
         db=db,
+        college_id=college.id,
+        college_coords=(float(college.lat), float(college.lng)),
     )
 
     origin_transit = nearest_transit_stops(origin_lat, origin_lng)
@@ -161,7 +210,6 @@ def build_route_options(
     fastest["best_for"].append("fastest")
     balanced["best_for"].append("balanced")
 
-    # Honest transit message
     metro_reason = None
     if not metro_available:
         o_m = origin_transit.get("nearest_metro")
@@ -169,9 +217,8 @@ def build_route_options(
         if not dest_transit["has_metro_nearby"] and d_m:
             metro_reason = (
                 f"No Namma Metro within 2 km of {dest_name} "
-                f"(nearest: {d_m['name']}, {d_m['distance_km']} km away). "
-                f"{transit_cfg.get('metro_note', '')}"
-            ).strip()
+                f"(nearest: {d_m['name']}, {d_m['distance_km']} km away)."
+            )
         elif o_m:
             metro_reason = (
                 f"No Namma Metro within 2 km of {origin_name} "
@@ -182,12 +229,14 @@ def build_route_options(
     corridors = transit_cfg.get("corridors", [])
     if corridors:
         c = corridors[0]
-        if origin_name in c.get("stops", []) or dest_name in c.get("stops", []):
-            airport_corridor = c
+        if origin_name in c.get("stops", []) or college.short_name == "MVIT":
+            if origin_name in c.get("stops", []) or dest_name in c.get("stops", []):
+                airport_corridor = c
 
     return {
         "home_area": origin_name,
-        "college": COLLEGE["name"],
+        "college": college.name,
+        "college_id": college.id,
         "destination_area": dest_name,
         "departure_time": departure_time,
         "weekday": weekday,
@@ -226,10 +275,17 @@ def build_route_options(
 
 
 def monthly_cost_for_mode(
-    db: Session, area_name: str, departure_time: str, mode: str, weekday: int = 0
+    db: Session,
+    area_name: str,
+    departure_time: str,
+    mode: str,
+    weekday: int = 0,
+    college_id: Optional[int] = None,
 ) -> int:
     try:
-        result = build_route_options(db, area_name, departure_time, weekday, False)
+        result = build_route_options(
+            db, area_name, departure_time, weekday, False, college_id=college_id
+        )
     except ValueError:
         return 0
     option = next((o for o in result["options"] if o["mode"] == mode), None)

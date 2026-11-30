@@ -167,6 +167,31 @@
       "kaggle_area": "Koramangala",
       "fallback": true,
       "distance_km": 2.59
+    },
+    "Kengeri": {
+      "kaggle_area": "Jayanagar",
+      "fallback": true,
+      "distance_km": 10.82
+    },
+    "Basavanagudi": {
+      "kaggle_area": "Jayanagar",
+      "fallback": true,
+      "distance_km": 1.71
+    },
+    "Banashankari": {
+      "kaggle_area": "Jayanagar",
+      "fallback": true,
+      "distance_km": 4.05
+    },
+    "JP Nagar": {
+      "kaggle_area": "Jayanagar",
+      "fallback": true,
+      "distance_km": 2.57
+    },
+    "Vijayanagar": {
+      "kaggle_area": "Yeshwanthpur",
+      "fallback": true,
+      "distance_km": 6.64
     }
   }
 }

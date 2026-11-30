@@ -1,13 +1,9 @@
-"""Load the Kaggle-trained area model and expose prediction helpers.
-
-The model predicts daily **average speed (km/h)** from strictly pre-trip features.
-We convert speed to a traffic severity multiplier and scale across the day
-with the hourly multiplier profile (traffic_real.csv -> user-logged -> assumed).
-"""
+"""Load the Kaggle-trained area model and expose prediction helpers (multi-college aware)."""
 
 from __future__ import annotations
 
 import json
+import math
 import os
 from datetime import date as Date
 from datetime import datetime
@@ -17,7 +13,9 @@ import joblib
 import pandas as pd
 
 from config import (
+    BEST_TIME_FACTORS,
     BEST_TIME_WINDOWS,
+    FEATURE_LIST_PATH,
     FREE_FLOW_SPEED_KMPH,
     METADATA_PATH,
     MODEL_PATH,
@@ -28,25 +26,23 @@ from ml.area_mapping import reference_speed_kmph, resolve_area
 from ml.hourly_profile import (
     hourly_average_multiplier,
     load_profile,
-    multiplier_for_minute,
+    multiplier_for_slot,
     profile_metadata,
     profile_source,
     profile_source_label,
 )
 from utils import minutes_since_midnight, minutes_to_hhmm
 
-CATEGORICAL_FEATURES = ["area", "road", "weather", "roadwork"]
-NUMERIC_FEATURES = ["weekday", "month", "is_weekend"]
-FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES
-
 _MODEL = None
 _METADATA: Optional[dict] = None
+_FEATURE_LIST: Optional[List[str]] = None
 
 
 def invalidate_model_cache() -> None:
-    global _MODEL, _METADATA
+    global _MODEL, _METADATA, _FEATURE_LIST
     _MODEL = None
     _METADATA = None
+    _FEATURE_LIST = None
 
 
 def get_model():
@@ -72,6 +68,18 @@ def get_metadata() -> dict:
     return _METADATA
 
 
+def get_feature_list() -> List[str]:
+    global _FEATURE_LIST
+    if _FEATURE_LIST is None:
+        if os.path.exists(FEATURE_LIST_PATH):
+            with open(FEATURE_LIST_PATH, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+                _FEATURE_LIST = list(data["all"])
+        else:
+            _FEATURE_LIST = list(get_metadata()["features"]["all"])
+    return _FEATURE_LIST
+
+
 def model_metrics() -> dict:
     metadata = get_metadata()
     best = metadata["best_model"]
@@ -84,10 +92,8 @@ def model_metrics() -> dict:
         "r2": best["r2"],
         "cv_mae_kmph": best["cv_mae"],
         "n_samples": metadata["dataset"]["rows"],
-        "n_features": len(metadata["features"]["all"]),
-        "reference_speed_kmph": metadata.get(
-            "reference_speed_kmph", FREE_FLOW_SPEED_KMPH
-        ),
+        "n_features": len(get_feature_list()),
+        "reference_speed_kmph": FREE_FLOW_SPEED_KMPH,
         "hourly_profile_source": profile_source(),
     }
 
@@ -107,6 +113,35 @@ def model_report() -> dict:
     }
 
 
+def _is_college_point(point: dict, college_coords: Optional[tuple[float, float]] = None) -> bool:
+    if point.get("is_college"):
+        return True
+    name = (point.get("name") or "").lower()
+    if any(tok in name for tok in ("mvit", "rvce", "bmsce", "pes", "dsce", "msrit", "bnmit", "campus", "college", "university", "institute")):
+        return True
+    if college_coords is not None:
+        dist = math.hypot(
+            float(point["lat"]) - float(college_coords[0]),
+            float(point["lng"]) - float(college_coords[1]),
+        )
+        return dist < 0.015
+    return False
+
+
+def detect_direction(
+    origin: dict,
+    destination: dict,
+    college_coords: Optional[tuple[float, float]] = None,
+) -> str:
+    dest_is_college = _is_college_point(destination, college_coords)
+    orig_is_college = _is_college_point(origin, college_coords)
+    if dest_is_college and not orig_is_college:
+        return "to_college"
+    if orig_is_college and not dest_is_college:
+        return "from_college"
+    return "general"
+
+
 def _predict_area_speed(
     app_area: str,
     lat: float,
@@ -118,6 +153,7 @@ def _predict_area_speed(
     weekday = trip_date.weekday()
     month = trip_date.month
     weather = "Rain" if rain else "Clear"
+    features = get_feature_list()
 
     rows = [
         {
@@ -132,13 +168,17 @@ def _predict_area_speed(
         for road in mapping["roads"]
     ]
 
-    frame = pd.DataFrame(rows)[FEATURES]
+    frame = pd.DataFrame(rows)[features]
     predictions = get_model().predict(frame)
     speed = float(sum(float(v) for v in predictions) / len(predictions))
-    speed = max(5.0, min(speed, 100.0))
+    if not math.isfinite(speed):
+        speed = 38.0
+    speed = max(8.0, min(speed, 100.0))
 
-    reference = reference_speed_kmph()
-    severity = max(1.0, min(reference / speed, 3.0))
+    kaggle_ref = reference_speed_kmph()
+    sev_min = float(BEST_TIME_FACTORS.get("severity_min", 1.0))
+    sev_max = float(BEST_TIME_FACTORS.get("severity_max", 4.0))
+    severity = max(sev_min, min(kaggle_ref / speed, sev_max))
 
     return {
         "app_area": app_area,
@@ -157,6 +197,8 @@ def predict_trip(
     trip_date: Date,
     rain: bool,
     db=None,
+    college_id: Optional[int] = None,
+    college_coords: Optional[tuple[float, float]] = None,
 ) -> dict:
     origin_info = _predict_area_speed(
         origin["name"], origin["lat"], origin["lng"], trip_date, rain
@@ -170,30 +212,48 @@ def predict_trip(
     )
 
     dist_info = get_road_distance(
-        origin["lat"], origin["lng"], destination["lat"], destination["lng"], db=db
+        origin["lat"],
+        origin["lng"],
+        destination["lat"],
+        destination["lng"],
+        db=db,
+        college_id=college_id,
     )
-    distance_km = dist_info["distance_km"]
-    reference = reference_speed_kmph()
-    free_flow_minutes = max(distance_km / reference * 60.0, 1.0)
+    distance_km = float(dist_info["distance_km"])
+    free_flow_speed = float(FREE_FLOW_SPEED_KMPH)
+    free_flow_minutes = max(distance_km / free_flow_speed * 60.0, 2.0)
 
-    severity = (origin_info["severity"] + destination_info["severity"]) / 2.0
-    severity = max(1.0, min(severity, 3.0))
+    direction = detect_direction(origin, destination, college_coords=college_coords)
+    is_weekend = trip_date.weekday() >= 5
+
+    severity = 0.6 * origin_info["severity"] + 0.4 * destination_info["severity"]
+    if rain:
+        severity *= float(BEST_TIME_FACTORS.get("rain_multiplier", 1.18))
+    if is_weekend:
+        severity = 1.0 + (severity - 1.0) * 0.75
+
+    sev_min = float(BEST_TIME_FACTORS.get("severity_min", 1.0))
+    sev_max = float(BEST_TIME_FACTORS.get("severity_max", 4.0))
+    severity = max(sev_min, min(severity, sev_max))
     base_minutes = free_flow_minutes * severity
 
     return {
         "origin": origin_info,
         "destination": destination_info,
+        "direction": direction,
+        "is_weekend": is_weekend,
         "distance_km": distance_km,
         "distance_source": dist_info["source"],
-        "reference_speed_kmph": reference,
+        "reference_speed_kmph": free_flow_speed,
         "free_flow_minutes": round(free_flow_minutes, 1),
         "severity": round(severity, 3),
         "base_minutes": round(base_minutes, 1),
-        "predicted_speed_kmph": round(reference / severity, 1),
+        "predicted_speed_kmph": round(free_flow_speed / severity, 1),
         "assumptions": [
-            "Weather is 'Rain' when the rain toggle is on, otherwise 'Clear'.",
-            "Scheduled roadwork is assumed 'No' (not supplied in request).",
-            "Strictly pre-trip features used (no contemporaneous leakage).",
+            f"Free-flow baseline speed: {free_flow_speed} km/h (Bengaluru arterial estimate).",
+            "Rain toggle applies a 1.18x congestion slowdown on top of the Kaggle weather feature.",
+            f"Direction detected: {direction} (AM peak stronger inbound, PM peak stronger outbound).",
+            "Weekends apply reduced peak congestion compared to Mon-Fri.",
         ],
     }
 
@@ -205,6 +265,13 @@ def _slot_minutes(windows=BEST_TIME_WINDOWS, step: int = SLOT_STEP_MINUTES) -> L
     return minutes
 
 
+def _clamp_minutes(raw_minutes: float, free_flow_minutes: float) -> int:
+    max_cap = int(BEST_TIME_FACTORS.get("max_minutes_cap", 300))
+    floor_min = int(math.ceil(free_flow_minutes))
+    val = int(round(raw_minutes))
+    return max(floor_min, min(val, max_cap))
+
+
 def best_time_slots(
     origin: dict,
     destination: dict,
@@ -213,23 +280,41 @@ def best_time_slots(
     windows=BEST_TIME_WINDOWS,
     step: int = SLOT_STEP_MINUTES,
     db=None,
+    college_id: Optional[int] = None,
+    college_coords: Optional[tuple[float, float]] = None,
 ) -> Tuple[List[dict], dict]:
-    """Return 15-minute slots for 06:00-11:00 and 16:00-21:00."""
-    context = predict_trip(origin, destination, trip_date, rain, db=db)
+    context = predict_trip(
+        origin,
+        destination,
+        trip_date,
+        rain,
+        db=db,
+        college_id=college_id,
+        college_coords=college_coords,
+    )
     slots = []
     for minute in _slot_minutes(windows, step):
-        multiplier = multiplier_for_minute(minute)
-        predicted = context["base_minutes"] * multiplier
+        multiplier = multiplier_for_slot(
+            minute,
+            is_weekend=context["is_weekend"],
+            direction=context["direction"],
+        )
+        predicted = _clamp_minutes(
+            context["base_minutes"] * multiplier, context["free_flow_minutes"]
+        )
         slots.append(
             {
                 "minute": minute,
                 "time": minutes_to_hhmm(minute),
                 "hour": round(minute / 60.0, 2),
-                "predicted_minutes": int(round(predicted)),
+                "predicted_minutes": predicted,
                 "hourly_multiplier": round(multiplier, 3),
                 "severity": context["severity"],
-                "predicted_speed_kmph": context["predicted_speed_kmph"],
+                "predicted_speed_kmph": round(
+                    context["distance_km"] / max(predicted / 60.0, 0.02), 1
+                ),
                 "is_best": False,
+                "is_usual": False,
             }
         )
 
@@ -248,15 +333,32 @@ def predict_at_time(
     rain: bool,
     departure_time: str,
     db=None,
+    college_id: Optional[int] = None,
+    college_coords: Optional[tuple[float, float]] = None,
 ) -> dict:
-    context = predict_trip(origin, destination, trip_date, rain, db=db)
+    context = predict_trip(
+        origin,
+        destination,
+        trip_date,
+        rain,
+        db=db,
+        college_id=college_id,
+        college_coords=college_coords,
+    )
     minute = minutes_since_midnight(departure_time)
-    multiplier = multiplier_for_minute(minute)
+    multiplier = multiplier_for_slot(
+        minute,
+        is_weekend=context["is_weekend"],
+        direction=context["direction"],
+    )
+    predicted = _clamp_minutes(
+        context["base_minutes"] * multiplier, context["free_flow_minutes"]
+    )
     return {
         "minute": minute,
         "time": minutes_to_hhmm(minute),
         "hourly_multiplier": round(multiplier, 3),
-        "predicted_minutes": int(round(context["base_minutes"] * multiplier)),
+        "predicted_minutes": predicted,
         "context": context,
     }
 
@@ -269,11 +371,26 @@ def traffic_multiplier(
     rain: bool,
     distance_km: float,
     db=None,
+    college_id: Optional[int] = None,
+    college_coords: Optional[tuple[float, float]] = None,
 ) -> float:
-    context = predict_trip(origin, destination, trip_date, rain, db=db)
+    context = predict_trip(
+        origin,
+        destination,
+        trip_date,
+        rain,
+        db=db,
+        college_id=college_id,
+        college_coords=college_coords,
+    )
     minute = int(round(hour * 60))
-    multiplier = context["severity"] * multiplier_for_minute(minute)
-    return float(round(min(3.0, max(1.0, multiplier)), 2))
+    hourly_m = multiplier_for_slot(
+        minute,
+        is_weekend=context["is_weekend"],
+        direction=context["direction"],
+    )
+    multiplier = context["severity"] * hourly_m
+    return float(round(min(4.0, max(1.0, multiplier)), 2))
 
 
 def peak_hours(db=None) -> List[dict]:
@@ -285,9 +402,9 @@ def peak_hours(db=None) -> List[dict]:
             {
                 "hour": hour,
                 "label": label,
-                "avg_minutes": round(multiplier * 30.0, 1),
+                "avg_minutes": round(multiplier * 25.0, 1),
                 "avg_multiplier": round(multiplier, 3),
-                "is_peak": multiplier >= 1.15,
+                "is_peak": multiplier >= 1.28,
             }
         )
     return results

@@ -183,6 +183,51 @@
       "source": "Approximate neighbourhood centre estimate",
       "data_badge": "Estimate",
       "last_verified": null
+    },
+    {
+      "name": "Kengeri",
+      "lat": 12.9170,
+      "lng": 77.4850,
+      "corridor": "Mysore Road",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Basavanagudi",
+      "lat": 12.9420,
+      "lng": 77.5730,
+      "corridor": "South Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Banashankari",
+      "lat": 12.9255,
+      "lng": 77.5468,
+      "corridor": "South Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "JP Nagar",
+      "lat": 12.9077,
+      "lng": 77.5851,
+      "corridor": "South Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "name": "Vijayanagar",
+      "lat": 12.9719,
+      "lng": 77.5330,
+      "corridor": "West Bengaluru",
+      "source": "Approximate neighbourhood centre estimate",
+      "data_badge": "Estimate",
+      "last_verified": null
     }
   ]
 }

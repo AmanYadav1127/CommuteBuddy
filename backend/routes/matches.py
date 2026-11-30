@@ -16,7 +16,14 @@ router = APIRouter(prefix="/api", tags=["matches"])
 def get_matches(
     window: int = Query(default=20, ge=5, le=60),
     rain: bool = False,
+    cross_college: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return find_matches(current_user, db, window_min=window, rain=rain)
+    return find_matches(
+        current_user,
+        db,
+        window_min=window,
+        rain=rain,
+        cross_college=cross_college,
+    )

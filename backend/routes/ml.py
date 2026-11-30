@@ -1,15 +1,16 @@
-"""ML-powered endpoints: best time to leave, model report, retrain, commute logs."""
+"""ML-powered endpoints: best time to leave, model report, retrain, commute logs (multi-college aware)."""
 
 from __future__ import annotations
 
 import os
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from auth import get_current_user
-from config import COLLEGE, HOURLY_PROFILE_MIN_LOGS, REPORTS_DIR
+from auth import get_current_user, get_optional_current_user
+from config import DATA_DIR, DEMO_MODE_OTP_BANNER, HOURLY_PROFILE_MIN_LOGS, REPORTS_DIR
 from database import get_db
 from ml.hourly_profile import (
     build_and_save as build_hourly_profile,
@@ -29,7 +30,7 @@ from ml.predict import (
     peak_windows,
     predict_at_time,
 )
-from models import CommuteLog, User
+from models import College, CommuteLog, User
 from schemas import (
     AreaMappingInfo,
     BestTimeRequest,
@@ -43,34 +44,60 @@ from schemas import (
     RetrainResponse,
 )
 from serializers import commute_log_to_out
-from services import get_area
+from services import get_area, resolve_college
 from utils import minutes_since_midnight
 
 router = APIRouter(prefix="/api/ml", tags=["ml"])
 
 
-def _area_point(db: Session, name: str | None) -> dict:
+def _area_or_college_point(db: Session, name: Optional[str], college: College) -> dict:
     if not name or name.strip().lower() in (
-        COLLEGE["name"].lower(),
-        COLLEGE["short_name"].lower(),
-        "mvit",
+        college.name.lower(),
+        college.short_name.lower(),
+        "my college",
         "college",
     ):
         return {
-            "name": "Sir MVIT Campus (Nellukunte)",
-            "lat": float(COLLEGE["lat"]),
-            "lng": float(COLLEGE["lng"]),
+            "name": college.name,
+            "lat": float(college.lat),
+            "lng": float(college.lng),
+            "is_college": True,
         }
+
+    matched_col = (
+        db.query(College)
+        .filter(
+            (College.name.ilike(name.strip()))
+            | (College.short_name.ilike(name.strip()))
+        )
+        .first()
+    )
+    if matched_col:
+        return {
+            "name": matched_col.name,
+            "lat": float(matched_col.lat),
+            "lng": float(matched_col.lng),
+            "is_college": True,
+        }
+
     area = get_area(db, name)
     if area is None:
         raise HTTPException(status_code=404, detail=f"Unknown area: {name}")
-    return {"name": area.name, "lat": area.lat, "lng": area.lng}
+    return {"name": area.name, "lat": area.lat, "lng": area.lng, "is_college": False}
 
 
 @router.post("/best-time", response_model=BestTimeResponse)
-def best_time(payload: BestTimeRequest, db: Session = Depends(get_db)):
-    origin = _area_point(db, payload.origin_area)
-    destination = _area_point(db, payload.destination_area)
+def best_time(
+    payload: BestTimeRequest,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    college_id = payload.college_id or (current_user.college_id if current_user else None)
+    college = resolve_college(db, college_id)
+    college_coords = (float(college.lat), float(college.lng))
+
+    origin = _area_or_college_point(db, payload.origin_area, college)
+    destination = _area_or_college_point(db, payload.destination_area, college)
 
     slots, context = best_time_slots(
         origin,
@@ -78,11 +105,14 @@ def best_time(payload: BestTimeRequest, db: Session = Depends(get_db)):
         trip_date=payload.date,
         rain=payload.rain,
         db=db,
+        college_id=college.id,
+        college_coords=college_coords,
     )
     if not slots:
         raise HTTPException(status_code=500, detail="Model produced no slots")
 
     usual_minute = minutes_since_midnight(payload.usual_departure)
+    snapped_usual = (int(round(usual_minute / 15.0)) * 15) % (24 * 60)
     morning = usual_minute < 12 * 60
     candidate_slots = [
         slot
@@ -93,6 +123,7 @@ def best_time(payload: BestTimeRequest, db: Session = Depends(get_db)):
     worst = max(candidate_slots, key=lambda slot: slot["predicted_minutes"])
     for slot in slots:
         slot["is_best"] = slot["minute"] == best["minute"]
+        slot["is_usual"] = slot["minute"] == snapped_usual
 
     usual = predict_at_time(
         origin,
@@ -101,6 +132,8 @@ def best_time(payload: BestTimeRequest, db: Session = Depends(get_db)):
         rain=payload.rain,
         departure_time=payload.usual_departure,
         db=db,
+        college_id=college.id,
+        college_coords=college_coords,
     )
     savings = max(usual["predicted_minutes"] - best["predicted_minutes"], 0)
 
@@ -108,20 +141,22 @@ def best_time(payload: BestTimeRequest, db: Session = Depends(get_db)):
     if savings > 0:
         explanation = (
             f"Leave at {best['time']} instead of {payload.usual_departure} "
-            f"to save about {savings} min. Area severity uses the Kaggle daily model; "
-            f"hourly shape is {hourly_label}."
+            f"to save about {savings} min ({context['direction'].replace('_', ' ')}). "
+            f"Area severity uses the Kaggle daily model; hourly shape is {hourly_label}."
         )
     else:
         explanation = (
-            f"Your usual departure {payload.usual_departure} is already close "
-            f"to the best slot ({best['time']}). Hourly shape is {hourly_label}."
+            f"Your usual departure ({payload.usual_departure}) is already the best slot "
+            f"in this window ({best['predicted_minutes']} min). Hourly shape is {hourly_label}."
         )
 
     return BestTimeResponse(
         origin_area=origin["name"],
         destination_area=destination["name"],
+        college_id=college.id,
         date=payload.date,
         weekday=payload.date.weekday(),
+        direction=context["direction"],
         rain=payload.rain,
         distance_km=context["distance_km"],
         distance_source=context.get("distance_source", "haversine_fallback"),
@@ -156,7 +191,13 @@ def ml_matches(
     db: Session = Depends(get_db),
 ):
     window = max(5, min(payload.window, 60))
-    return find_matches(current_user, db, window_min=window, rain=payload.rain)
+    return find_matches(
+        current_user,
+        db,
+        window_min=window,
+        rain=payload.rain,
+        cross_college=payload.cross_college,
+    )
 
 
 @router.get("/peak-hours", response_model=PeakHoursResponse)
@@ -189,7 +230,6 @@ def retrain(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Retrain the Kaggle model and rebuild the hourly profile (including logs)."""
     from ml.train import train_model
 
     metadata = train_model()
@@ -207,7 +247,6 @@ def retrain(
 
 @router.get("/reports/{filename}")
 def get_report_file(filename: str):
-    """Serve the PNG charts saved by ml/train.py."""
     safe_name = os.path.basename(filename)
     path = os.path.join(REPORTS_DIR, safe_name)
     if not os.path.exists(path):
@@ -220,7 +259,6 @@ def list_commute_logs(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return logged commutes and the 'Data collected so far' counter."""
     total_logs = db.query(CommuteLog).count()
     my_logs = (
         db.query(CommuteLog)
@@ -245,9 +283,10 @@ def log_commute(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Store a real trip and rebuild the hourly profile when enough logs exist."""
-    origin = _area_point(db, payload.origin_area)
-    destination = _area_point(db, payload.destination_area)
+    college_id = payload.college_id or current_user.college_id
+    college = resolve_college(db, college_id)
+    origin = _area_or_college_point(db, payload.origin_area, college)
+    destination = _area_or_college_point(db, payload.destination_area, college)
 
     travel_minutes = payload.travel_minutes
     if travel_minutes is None:
@@ -270,6 +309,7 @@ def log_commute(
 
     log = CommuteLog(
         user_id=current_user.id,
+        college_id=college.id,
         origin_area=origin["name"],
         destination_area=destination["name"],
         departure_time=payload.departure_time,
@@ -282,7 +322,6 @@ def log_commute(
     db.commit()
     db.refresh(log)
 
-    # Rebuild hourly profile automatically so user-logged data takes effect once >= min logs
     invalidate_profile_cache()
     build_hourly_profile(db)
     total_logs = db.query(CommuteLog).count()
@@ -299,3 +338,54 @@ def log_commute(
 @router.get("/defaults")
 def defaults():
     return {"weekday": default_weekday()}
+
+
+@router.get("/sanity-check")
+def sanity_check(db: Session = Depends(get_db)):
+    import csv
+    from datetime import date as Date
+
+    if not DEMO_MODE_OTP_BANNER:
+        return {"enabled": False, "rows": []}
+
+    csv_path = os.path.join(DATA_DIR, "validation_template.csv")
+    if not os.path.exists(csv_path):
+        return {"enabled": True, "csv_found": False, "rows": []}
+
+    college = resolve_college(db, None)
+    rows = []
+    with open(csv_path, "r", encoding="utf-8") as handle:
+        for item in csv.DictReader(handle):
+            origin_name = (item.get("origin") or "").strip()
+            dest_name = (item.get("destination") or "").strip() or None
+            dep_time = (item.get("time") or "08:30").strip()
+            gmaps = float(item["google_maps_minutes"])
+            try:
+                orig = _area_or_college_point(db, origin_name, college)
+                dest = _area_or_college_point(db, dest_name, college)
+                pred = predict_at_time(
+                    orig,
+                    dest,
+                    Date.today(),
+                    False,
+                    dep_time,
+                    db=db,
+                    college_id=college.id,
+                    college_coords=(float(college.lat), float(college.lng)),
+                )
+                pred_min = int(pred["predicted_minutes"])
+            except Exception:
+                continue
+            rows.append(
+                {
+                    "origin": origin_name,
+                    "destination": dest["name"],
+                    "time": dep_time,
+                    "google_maps_minutes": gmaps,
+                    "predicted_minutes": pred_min,
+                    "abs_error": round(abs(pred_min - gmaps), 1),
+                }
+            )
+
+    mae = round(sum(r["abs_error"] for r in rows) / len(rows), 2) if rows else 0.0
+    return {"enabled": True, "csv_found": True, "mae_minutes": mae, "rows": rows}

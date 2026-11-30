@@ -11,6 +11,7 @@ import {
   Menu,
   Route,
   Send,
+  Shield,
   Sparkles,
   UserRound,
   Users,
@@ -18,15 +19,25 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { api } from "@/lib/api";
+import type { CollegeItem, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/planner", label: "Route Planner", icon: Route },
   { href: "/matches", label: "Carpool Matches", icon: Users },
@@ -48,11 +59,21 @@ function initials(name: string) {
     .toUpperCase();
 }
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function NavLinks({
+  isAdmin,
+  onNavigate,
+}: {
+  isAdmin: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
+  const items = isAdmin
+    ? [...BASE_NAV_ITEMS, { href: "/admin", label: "Admin Colleges", icon: Shield }]
+    : BASE_NAV_ITEMS;
+
   return (
     <nav className="flex flex-col gap-1">
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const active = pathname === item.href;
         const Icon = item.icon;
         return (
@@ -76,21 +97,71 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-function Brand() {
+function Brand({ collegeLabel }: { collegeLabel: string }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2.5">
-      <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-md">
+    <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-md">
         <Bus className="size-5" />
       </span>
-      <span className="leading-tight">
+      <span className="min-w-0 leading-tight">
         <span className="block text-sm font-bold tracking-tight">
           CommuteBuddy
         </span>
-        <span className="block text-[11px] text-muted-foreground">
-          Sir MVIT · Bengaluru
+        <span className="block truncate text-[11px] text-muted-foreground">
+          {collegeLabel}
         </span>
       </span>
     </Link>
+  );
+}
+
+function AdminCollegeSwitcher() {
+  const { user, setUser } = useAuth();
+  const [colleges, setColleges] = useState<CollegeItem[]>([]);
+
+  useEffect(() => {
+    if (user?.is_admin) {
+      api
+        .get<CollegeItem[]>("/api/admin/colleges")
+        .then(setColleges)
+        .catch(() => undefined);
+    }
+  }, [user?.is_admin]);
+
+  if (!user?.is_admin || colleges.length === 0) return null;
+
+  async function onSwitch(val: string) {
+    try {
+      const updated = await api.post<User>(`/api/admin/switch-college/${val}`);
+      setUser(updated);
+      toast.success(`Switched campus context to ${updated.college_short_name || updated.college}`);
+      window.location.reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not switch college");
+    }
+  }
+
+  return (
+    <div className="mb-3 rounded-lg border border-dashed bg-muted/40 p-2.5">
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        Admin college switcher
+      </p>
+      <Select
+        value={user.college_id ? String(user.college_id) : undefined}
+        onValueChange={onSwitch}
+      >
+        <SelectTrigger className="h-8 text-xs">
+          <SelectValue placeholder="Switch campus" />
+        </SelectTrigger>
+        <SelectContent>
+          {colleges.map((c) => (
+            <SelectItem key={c.id} value={String(c.id)}>
+              {c.short_name} {!c.is_active ? "(Pending)" : ""}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -98,6 +169,13 @@ function UserFooter() {
   const { user, logout } = useAuth();
   const router = useRouter();
   if (!user) return null;
+
+  const statusLabel =
+    user.verification_status === "verified_college"
+      ? "Verified college student"
+      : user.verification_status === "unverified_pending_college"
+      ? "Unverified · college pending"
+      : "Unverified";
 
   return (
     <div className="rounded-xl border bg-muted/40 p-3">
@@ -122,7 +200,7 @@ function UserFooter() {
               : "bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
           }
         >
-          {user.verified ? "Verified college student" : "Unverified"}
+          {statusLabel}
         </Badge>
         <Button
           variant="ghost"
@@ -141,25 +219,27 @@ function UserFooter() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const collegeLabel =
+    user?.college_short_name || user?.college || "Bengaluru Colleges";
 
   return (
     <div className="min-h-screen bg-muted/20">
-      {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-background p-4 lg:flex">
-        <div className="flex items-center justify-between">
-          <Brand />
+        <div className="flex items-center justify-between gap-2">
+          <Brand collegeLabel={collegeLabel} />
           <ThemeToggle />
         </div>
-        <div className="mt-6 flex-1 overflow-y-auto">
-          <NavLinks />
+        <div className="mt-5 flex-1 overflow-y-auto">
+          <AdminCollegeSwitcher />
+          <NavLinks isAdmin={Boolean(user?.is_admin)} />
         </div>
         <UserFooter />
       </aside>
 
-      {/* Mobile header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
-        <Brand />
+        <Brand collegeLabel={collegeLabel} />
         <div className="flex items-center gap-1">
           <ThemeToggle />
           <Button
@@ -173,7 +253,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      {/* Mobile drawer */}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
@@ -182,7 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
           <div className="absolute inset-y-0 left-0 flex w-72 flex-col bg-background p-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <Brand />
+              <Brand collegeLabel={collegeLabel} />
               <Button
                 variant="ghost"
                 size="icon"
@@ -192,8 +271,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <X className="size-5" />
               </Button>
             </div>
-            <div className="mt-6 flex-1 overflow-y-auto">
-              <NavLinks onNavigate={() => setOpen(false)} />
+            <div className="mt-5 flex-1 overflow-y-auto">
+              <AdminCollegeSwitcher />
+              <NavLinks
+                isAdmin={Boolean(user?.is_admin)}
+                onNavigate={() => setOpen(false)}
+              />
             </div>
             <UserFooter />
           </div>

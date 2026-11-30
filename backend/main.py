@@ -1,11 +1,9 @@
 """
-CommuteBuddy FastAPI application.
+CommuteBuddy FastAPI application (multi-college enabled).
 
 Start the server:
     cd backend
     ./venv/bin/uvicorn main:app --reload --port 8000
-
-Interactive API docs: http://localhost:8000/docs
 """
 
 from contextlib import asynccontextmanager
@@ -13,18 +11,30 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-import models  # noqa: F401  -- ensure all ORM models register before create_all
-from config import COLLEGE
+import models  # noqa: F401
 from database import Base, SessionLocal, engine
+from migrate_multi_college import run_migration
 from ml.train import ensure_model
 from models import User
-from routes import areas, auth, dashboard, matches, ml, requests, route, safety, trips
+from routes import (
+    areas,
+    auth,
+    colleges,
+    dashboard,
+    matches,
+    ml,
+    requests,
+    route,
+    safety,
+    trips,
+)
 from seed import seed
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    run_migration()
 
     db = SessionLocal()
     try:
@@ -41,11 +51,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="CommuteBuddy API",
     description=(
-        "Traffic & commute assistant + carpool matcher for Sir MVIT (Bengaluru) "
-        "students. Uses local Kaggle traffic data, public OSRM routing (with fallback), "
+        "Multi-college traffic & commute assistant + carpool matcher for Bengaluru "
+        "college students. Uses local Kaggle traffic data, public OSRM routing (with fallback), "
         "and zero paid APIs."
     ),
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
@@ -59,6 +69,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(auth.me_router)
+app.include_router(colleges.router)
 app.include_router(areas.router)
 app.include_router(route.router)
 app.include_router(trips.router)
@@ -73,8 +84,7 @@ app.include_router(ml.router)
 def root():
     return {
         "app": "CommuteBuddy API",
-        "college": COLLEGE["name"],
-        "short_name": COLLEGE["short_name"],
+        "multi_college": True,
         "docs": "/docs",
         "status": "ok",
     }

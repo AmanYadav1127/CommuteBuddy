@@ -8,6 +8,7 @@ import {
   KeyRound,
   Loader2,
   MailCheck,
+  PlusCircle,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +17,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
+import { CollegePinPicker } from "@/components/college-pin-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,18 +38,18 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import type { Area, OtpResponse, ParsedEmailInfo } from "@/lib/types";
+import type { Area, CollegeItem, OtpResponse, ParsedEmailInfo } from "@/lib/types";
 
 const BRANCHES = ["CS", "IS", "EC", "AI", "EE", "ME", "CV", "DS"];
-const COLLEGES = [
-  "Sir M Visvesvaraya Institute of Technology (Sir MVIT)",
-  "Other",
-];
 
 export default function SignupPage() {
   const { signup, user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [areas, setAreas] = useState<Area[]>([]);
+  const [colleges, setColleges] = useState<CollegeItem[]>([]);
+  const [collegeSearch, setCollegeSearch] = useState("");
+  const [addCollegeMode, setAddCollegeMode] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
@@ -59,7 +61,7 @@ export default function SignupPage() {
     email: "",
     password: "",
     otp_code: "",
-    college: COLLEGES[0],
+    college_id: "",
     branch: "CS",
     semester: "1",
     home_area: "",
@@ -67,6 +69,16 @@ export default function SignupPage() {
     preferred_gender: "any",
     phone: "",
     emergency_contact: "",
+  });
+
+  const [newCollege, setNewCollege] = useState({
+    name: "",
+    short_name: "",
+    city: "Bengaluru",
+    area: "",
+    lat: 12.9716,
+    lng: 77.5946,
+    email_domain: "",
   });
 
   useEffect(() => {
@@ -78,9 +90,17 @@ export default function SignupPage() {
       .get<Area[]>("/api/areas")
       .then((list) => setAreas(list.filter((a) => !a.name.startsWith("Sir MVIT"))))
       .catch(() => toast.error("Could not load areas. Is the backend running?"));
+    api
+      .get<CollegeItem[]>("/api/colleges")
+      .then((cols) => {
+        setColleges(cols);
+        if (cols.length > 0) {
+          setForm((f) => ({ ...f, college_id: f.college_id || String(cols[0].id) }));
+        }
+      })
+      .catch(() => undefined);
   }, []);
 
-  // Auto-parse college email + USN when email changes
   useEffect(() => {
     const trimmed = form.email.trim();
     if (!trimmed.includes("@")) {
@@ -93,18 +113,19 @@ export default function SignupPage() {
           `/api/auth/parse-email?email=${encodeURIComponent(trimmed)}`
         );
         setParsed(info);
-        if (info.is_college_email) {
+        if (info.is_college_email && info.college_id) {
+          setAddCollegeMode(false);
           setForm((prev) => ({
             ...prev,
-            college: info.college ?? COLLEGES[0],
+            college_id: String(info.college_id),
             branch: info.branch && BRANCHES.includes(info.branch) ? info.branch : prev.branch,
             semester: info.estimated_semester ? String(info.estimated_semester) : prev.semester,
           }));
         }
       } catch {
-        // ignore typing intermediate states
+        // ignore intermediate typing
       }
-    }, 250);
+    }, 220);
     return () => clearTimeout(timer);
   }, [form.email]);
 
@@ -143,14 +164,22 @@ export default function SignupPage() {
       toast.error("Please request and enter the 6-digit email OTP first");
       return;
     }
+    if (addCollegeMode && !newCollege.name.trim()) {
+      toast.error("Enter your college name or pick an existing college");
+      return;
+    }
     setLoading(true);
     try {
-      await signup({
+      const created = await signup({
         name: form.name,
         email: form.email,
         password: form.password,
         otp_code: form.otp_code.trim(),
-        college: parsed?.is_college_email ? undefined : form.college,
+        college_id:
+          parsed?.is_college_email || addCollegeMode
+            ? undefined
+            : Number(form.college_id),
+        new_college: addCollegeMode ? newCollege : undefined,
         branch: form.branch,
         semester: Number(form.semester),
         home_area: form.home_area,
@@ -160,9 +189,11 @@ export default function SignupPage() {
         emergency_contact: form.emergency_contact || undefined,
       });
       toast.success(
-        parsed?.is_college_email
-          ? "Verified Sir MVIT account created!"
-          : "Unverified account created. Welcome to CommuteBuddy!"
+        created.verified
+          ? `Verified ${created.college_short_name || created.college} account created!`
+          : addCollegeMode
+          ? "Account created! Your college is pending admin approval."
+          : "Account created (marked Unverified)."
       );
       router.push("/dashboard");
     } catch (error) {
@@ -170,6 +201,15 @@ export default function SignupPage() {
       setLoading(false);
     }
   }
+
+  const filteredColleges = colleges.filter((c) => {
+    const q = collegeSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      c.short_name.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-500/10 via-background to-blue-500/10 px-4 py-10">
@@ -191,14 +231,13 @@ export default function SignupPage() {
           </span>
           <CardTitle className="text-xl">Create your CommuteBuddy account</CardTitle>
           <CardDescription>
-            Use your MVIT email (e.g. <code>1MV24IS013@mvit.com</code> or{" "}
-            <code>@sirmvit.edu.in</code>) for verified status, or a personal email
-            (marked Unverified). Phone numbers stay hidden until a request is accepted.
+            College email auto-detects your campus &amp; USN (e.g.{" "}
+            <code>1MV24IS013@mvit.com</code>, <code>1RV23CS045@rvce.edu.in</code>).
+            Personal emails work too with an Unverified badge.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            {/* Email + OTP section */}
             <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
               <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
                 <div className="space-y-1.5 sm:col-span-2">
@@ -206,7 +245,7 @@ export default function SignupPage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="1mv24is013@mvit.com or name@gmail.com"
+                    placeholder="1rv23cs045@rvce.edu.in or name@gmail.com"
                     value={form.email}
                     onChange={(e) => {
                       update("email", e.target.value);
@@ -231,7 +270,6 @@ export default function SignupPage() {
                 </Button>
               </div>
 
-              {/* Domain + USN auto-detection status */}
               {parsed && (
                 <div
                   className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs ${
@@ -244,14 +282,13 @@ export default function SignupPage() {
                     <>
                       <BadgeCheck className="size-4 shrink-0" />
                       <span>
-                        Allowed MVIT domain detected — college auto-set to{" "}
-                        <strong>Sir MVIT</strong>.
+                        Detected college: <strong>{parsed.college}</strong>!
                         {parsed.usn && (
                           <>
                             {" "}
-                            Parsed USN <strong>{parsed.usn}</strong> (Adm{" "}
+                            USN <strong>{parsed.usn}</strong> (Adm{" "}
                             {parsed.admission_year}, Branch {parsed.branch}, Est.
-                            Sem {parsed.estimated_semester} — editable below).
+                            Sem {parsed.estimated_semester}).
                           </>
                         )}
                       </span>
@@ -260,20 +297,18 @@ export default function SignupPage() {
                     <>
                       <AlertTriangle className="size-4 shrink-0" />
                       <span>
-                        Personal email detected — select your college below.
-                        Account will carry an <strong>Unverified</strong> badge
-                        and match only with students of that college.
+                        Unknown/personal email domain — pick your college below or
+                        add a new one (marked <strong>Unverified</strong>).
                       </span>
                     </>
                   )}
                 </div>
               )}
 
-              {/* Dev-only OTP banner */}
               {devOtp && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-teal-500/50 bg-teal-500/10 px-3 py-2 text-xs">
                   <span>
-                    <strong>Dev-only OTP banner:</strong> Your verification code is{" "}
+                    <strong>Dev-only OTP banner:</strong>{" "}
                     <code className="rounded bg-background px-1.5 py-0.5 font-bold">
                       {devOtp}
                     </code>{" "}
@@ -333,34 +368,113 @@ export default function SignupPage() {
                 />
               </div>
 
-              {!parsed?.is_college_email ? (
+              {parsed?.is_college_email ? (
                 <div className="space-y-1.5 sm:col-span-2">
-                  <div className="flex items-center justify-between">
-                    <Label>College (manual selection)</Label>
-                    <Badge variant="secondary" className="text-[10px]">
-                      Unverified
-                    </Badge>
-                  </div>
-                  <Select
-                    value={form.college}
-                    onValueChange={(v) => update("college", v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {COLLEGES.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label>Detected college</Label>
+                  <Input value={parsed.college ?? ""} disabled />
                 </div>
               ) : (
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label>College (auto-assigned)</Label>
-                  <Input value={parsed.college ?? COLLEGES[0]} disabled />
+                <div className="space-y-2 sm:col-span-2 rounded-xl border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label>Select your college</Label>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="text-[10px]">
+                        Unverified
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => setAddCollegeMode((m) => !m)}
+                      >
+                        <PlusCircle className="size-3.5" />
+                        {addCollegeMode ? "Pick from list" : "Add my college"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {!addCollegeMode ? (
+                    <div className="space-y-2">
+                      <Input
+                        placeholder="Search colleges (e.g. RVCE, PES, Christ)..."
+                        value={collegeSearch}
+                        onChange={(e) => setCollegeSearch(e.target.value)}
+                      />
+                      <Select
+                        value={form.college_id}
+                        onValueChange={(v) => update("college_id", v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choose college" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredColleges.map((c) => (
+                            <SelectItem key={c.id} value={String(c.id)}>
+                              {c.name} ({c.short_name})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : (
+                    <div className="space-y-3 pt-1">
+                      <p className="text-xs text-muted-foreground">
+                        Saved pending admin approval; you can start using the app
+                        right away as <strong>Unverified, college pending</strong>.
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <Input
+                          placeholder="College full name"
+                          value={newCollege.name}
+                          onChange={(e) =>
+                            setNewCollege((c) => ({ ...c, name: e.target.value }))
+                          }
+                          required={addCollegeMode}
+                        />
+                        <Input
+                          placeholder="Short name (e.g. NMIT)"
+                          value={newCollege.short_name}
+                          onChange={(e) =>
+                            setNewCollege((c) => ({
+                              ...c,
+                              short_name: e.target.value,
+                            }))
+                          }
+                        />
+                        <Input
+                          placeholder="City (Bengaluru)"
+                          value={newCollege.city}
+                          onChange={(e) =>
+                            setNewCollege((c) => ({ ...c, city: e.target.value }))
+                          }
+                        />
+                        <Input
+                          placeholder="Official email domain (e.g. nmit.ac.in)"
+                          value={newCollege.email_domain}
+                          onChange={(e) =>
+                            setNewCollege((c) => ({
+                              ...c,
+                              email_domain: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">
+                          Click map to pin campus ({newCollege.lat},{" "}
+                          {newCollege.lng})
+                        </Label>
+                        <CollegePinPicker
+                          lat={newCollege.lat}
+                          lng={newCollege.lng}
+                          onChange={(lat, lng) =>
+                            setNewCollege((c) => ({ ...c, lat, lng }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

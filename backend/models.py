@@ -1,4 +1,4 @@
-"""Database models for CommuteBuddy."""
+"""Database models for CommuteBuddy (multi-college enabled)."""
 
 from datetime import datetime
 
@@ -17,6 +17,26 @@ from sqlalchemy.orm import relationship
 from database import Base
 
 
+class College(Base):
+    __tablename__ = "colleges"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    short_name = Column(String, nullable=False)
+    city = Column(String, default="Bengaluru", nullable=False)
+    area = Column(String, default="Bengaluru")
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    email_domains = Column(Text, default="[]", nullable=False)  # JSON list of domains
+    usn_code = Column(String, nullable=True)
+    usn_pattern = Column(String, nullable=True)
+    logo_url = Column(String, nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    source = Column(String, default="seed estimate - verify", nullable=False)
+    last_verified = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -25,7 +45,8 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
 
-    # College profile
+    # Multi-college profile
+    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=True, index=True)
     college = Column(String, nullable=False)
     usn = Column(String, nullable=True)
     admission_year = Column(Integer, nullable=True)
@@ -34,18 +55,19 @@ class User(Base):
     home_area = Column(String, nullable=False)
     usual_departure = Column(String, default="08:30")  # "HH:MM" 24h
 
-    # Safety / trust / verification
+    # Safety / trust / verification / roles
     preferred_gender = Column(String, nullable=True)  # "male" | "female" | "any"
     phone = Column(String, nullable=True)
     phone_visible = Column(Boolean, default=False)
     emergency_contact = Column(String, nullable=True)
     verified = Column(Boolean, default=False)
-    verification_status = Column(String, default="unverified")  # verified_college | unverified
+    verification_status = Column(String, default="unverified")  # verified_college | unverified | unverified_pending_college
+    is_admin = Column(Boolean, default=False)
     is_demo = Column(Boolean, default=False)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    # Relationships
+    college_obj = relationship("College")
     sent_requests = relationship(
         "CarpoolRequest",
         foreign_keys="CarpoolRequest.from_user_id",
@@ -108,11 +130,12 @@ class Area(Base):
 
 
 class DistanceCache(Base):
-    """Cached OSRM / fallback road distances and base durations."""
+    """Cached OSRM / fallback road distances and base durations (college-scoped)."""
 
     __tablename__ = "distance_cache"
 
     id = Column(Integer, primary_key=True, index=True)
+    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=True, index=True)
     origin_key = Column(String, index=True, nullable=False)
     dest_key = Column(String, index=True, nullable=False)
     distance_km = Column(Float, nullable=False)
@@ -128,6 +151,7 @@ class Trip(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=True, index=True)
     pickup_area = Column(String, nullable=False)
     pickup_lat = Column(Float, nullable=False)
     pickup_lng = Column(Float, nullable=False)
@@ -149,6 +173,7 @@ class CommuteLog(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=True, index=True)
     origin_area = Column(String, nullable=False)
     destination_area = Column(String, nullable=False)
     departure_time = Column(String, nullable=False)  # "HH:MM"
@@ -163,6 +188,7 @@ class CarpoolRequest(Base):
     __tablename__ = "carpool_requests"
 
     id = Column(Integer, primary_key=True, index=True)
+    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=True, index=True)
     from_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     to_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     trip_id = Column(Integer, ForeignKey("trips.id"), nullable=True)

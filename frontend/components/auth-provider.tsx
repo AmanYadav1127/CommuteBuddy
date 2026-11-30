@@ -12,12 +12,24 @@ import {
 import { api, clearToken, getToken, setToken } from "@/lib/api";
 import type { TokenResponse, User } from "@/lib/types";
 
+export interface AddCollegePayload {
+  name: string;
+  short_name?: string;
+  city: string;
+  area?: string;
+  lat: number;
+  lng: number;
+  email_domain?: string;
+}
+
 export interface SignupPayload {
   name: string;
   email: string;
   password: string;
   otp_code: string;
+  college_id?: number;
   college?: string;
+  new_college?: AddCollegePayload;
   branch?: string;
   semester?: number;
   home_area: string;

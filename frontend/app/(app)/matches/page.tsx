@@ -48,6 +48,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -66,6 +67,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default function MatchesPage() {
   const { user } = useAuth();
   const [areas, setAreas] = useState<Area[]>([]);
+  const [crossCollege, setCrossCollege] = useState(false);
   const [data, setData] = useState<MatchResponse | null>(null);
   const [requests, setRequests] = useState<RequestsList | null>(null);
   const [activeTrip, setActiveTrip] = useState<Trip | null>(null);
@@ -77,7 +79,7 @@ export default function MatchesPage() {
     pickup_area: "",
     pickup_lat: "",
     pickup_lng: "",
-    drop_area: "Sir MVIT Campus (Nellukunte)",
+    drop_area: "",
     drop_lat: "",
     drop_lng: "",
     departure_time: "08:15",
@@ -100,7 +102,7 @@ export default function MatchesPage() {
     try {
       const [areaList, matches, reqs, trips] = await Promise.all([
         api.get<Area[]>("/api/areas"),
-        api.get<MatchResponse>("/api/matches?window=20"),
+        api.get<MatchResponse>(`/api/matches?window=20&cross_college=${crossCollege}`),
         api.get<RequestsList>("/api/requests"),
         api.get<Trip[]>("/api/trips"),
       ]);
@@ -114,7 +116,7 @@ export default function MatchesPage() {
           pickup_area: t.pickup_area,
           pickup_lat: "",
           pickup_lng: "",
-          drop_area: t.drop_area === "MVIT" ? "Sir MVIT Campus (Nellukunte)" : t.drop_area,
+          drop_area: t.drop_area,
           drop_lat: "",
           drop_lng: "",
           departure_time: t.departure_time,
@@ -124,6 +126,7 @@ export default function MatchesPage() {
         setTripForm((f) => ({
           ...f,
           pickup_area: user.home_area,
+          drop_area: user.college_short_name || user.college,
           departure_time: user.usual_departure,
         }));
       }
@@ -132,7 +135,7 @@ export default function MatchesPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, crossCollege]);
 
   useEffect(() => {
     load();
@@ -182,6 +185,7 @@ export default function MatchesPage() {
       await api.post("/api/requests", {
         to_user_id: selected.user_id,
         trip_id: selected.trip_id ?? undefined,
+        allow_cross_college: selected.is_other_college,
         message: message || undefined,
       });
       toast.success(`Request sent to ${selected.display_name}`);
@@ -248,11 +252,17 @@ export default function MatchesPage() {
     <>
       <PageHeader
         title="Trips & Carpool Matches"
-        description="Matches require pickup <= 2 km, drop <= 2 km, departure within ±20 min & same direction. Score = 40% pickup + 40% drop + 20% time."
+        description="Scoped to your college by default (pickup <= 2 km, drop <= 2 km, ±20 min, same direction, 40/40/20 score)."
       >
-        <Button variant="outline" size="sm" onClick={load}>
-          <RefreshCw className="size-4" /> Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs">
+            <span>Cross-college corridor</span>
+            <Switch checked={crossCollege} onCheckedChange={setCrossCollege} />
+          </div>
+          <Button variant="outline" size="sm" onClick={load}>
+            <RefreshCw className="size-4" /> Refresh
+          </Button>
+        </div>
       </PageHeader>
 
       {data && !data.viewer_verified && (
@@ -302,7 +312,7 @@ export default function MatchesPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Drop area (default MVIT)</Label>
+                <Label>Drop area (default: your college)</Label>
                 <Select
                   value={tripForm.drop_area}
                   onValueChange={(v) =>
@@ -310,9 +320,14 @@ export default function MatchesPage() {
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder={user?.college_short_name || "Your college"} />
                   </SelectTrigger>
                   <SelectContent>
+                    {user && (
+                      <SelectItem value={user.college_short_name || user.college}>
+                        {user.college} ({user.college_short_name || "Campus"})
+                      </SelectItem>
+                    )}
                     {areas.map((a) => (
                       <SelectItem key={a.id} value={a.name}>
                         {a.name}

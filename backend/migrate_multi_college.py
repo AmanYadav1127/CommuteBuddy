@@ -1,0 +1,175 @@
+"""
+Safe, idempotent migration script to upgrade CommuteBuddy to multi-college support.
+
+- Creates a backup of commutebuddy.db before altering schema (when DB exists)
+- Creates the `colleges` table and adds `college_id` / `is_admin` columns cleanly
+- Seeds 10 Bengaluru colleges from backend/config/colleges.json
+- Assigns all existing legacy records (college_id IS NULL) to Sir MVIT
+
+Usage:
+    cd backend
+    ./venv/bin/python migrate_multi_college.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+from typing import Optional
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+from sqlalchemy import inspect, text
+
+import models  # noqa: F401
+from config import DB_PATH, get_colleges_config
+from database import Base, SessionLocal, engine
+from models import College
+
+
+def _backup_db(db_path: str) -> Optional[str]:
+    if not os.path.exists(db_path):
+        return None
+    backup_path = db_path + ".pre_multicollege.bak"
+    if not os.path.exists(backup_path):
+        shutil.copy2(db_path, backup_path)
+    return backup_path
+
+
+def _ensure_column(conn, table: str, column: str, sql_type: str) -> bool:
+    inspector = inspect(conn)
+    if table not in inspector.get_table_names():
+        return False
+    cols = {c["name"] for c in inspector.get_columns(table)}
+    if column in cols:
+        return False
+    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
+    return True
+
+
+def seed_colleges_from_config(db) -> dict:
+    """Ensure the 10 Bengaluru colleges exist in the `colleges` table."""
+    cfg = get_colleges_config()
+    created = 0
+    mvit_college = None
+    for item in cfg.get("colleges", []):
+        existing = db.query(College).filter(College.name == item["name"]).first()
+        if existing:
+            if item.get("id") == "mvit" or existing.short_name == "MVIT":
+                mvit_college = existing
+            continue
+        col = College(
+            name=item["name"],
+            short_name=item["short_name"],
+            city=item.get("city", "Bengaluru"),
+            area=item.get("area", "Bengaluru"),
+            lat=float(item["lat"]),
+            lng=float(item["lng"]),
+            email_domains=json.dumps(item.get("email_domains", [])),
+            usn_code=item.get("usn_college_code"),
+            usn_pattern=item.get("usn_pattern"),
+            logo_url=item.get("logo_url"),
+            is_active=True,
+            source=item.get("source", "seed estimate - verify"),
+            last_verified=item.get("last_verified"),
+        )
+        db.add(col)
+        db.flush()
+        created += 1
+        if item.get("id") == "mvit" or col.short_name == "MVIT":
+            mvit_college = col
+    db.commit()
+
+    if mvit_college is None:
+        mvit_college = db.query(College).order_by(College.id.asc()).first()
+    return {"created": created, "mvit_id": mvit_college.id if mvit_college else 1}
+
+
+def run_migration(target_engine=None, db_file_path: Optional[str] = None) -> dict:
+    eng = target_engine or engine
+    path = db_file_path if db_file_path is not None else DB_PATH
+    backup = _backup_db(path)
+
+    # Create any missing tables (e.g. `colleges`)
+    Base.metadata.create_all(bind=eng)
+
+    added_columns = []
+    with eng.begin() as conn:
+        for table, col, typ in [
+            ("users", "college_id", "INTEGER"),
+            ("users", "is_admin", "BOOLEAN DEFAULT 0"),
+            ("trips", "college_id", "INTEGER"),
+            ("carpool_requests", "college_id", "INTEGER"),
+            ("commute_logs", "college_id", "INTEGER"),
+            ("distance_cache", "college_id", "INTEGER"),
+        ]:
+            if _ensure_column(conn, table, col, typ):
+                added_columns.append(f"{table}.{col}")
+
+    db = SessionLocal() if target_engine is None else SessionLocal(bind=eng)
+    try:
+        col_info = seed_colleges_from_config(db)
+        mvit_id = col_info["mvit_id"]
+
+        # Assign existing NULL college_id rows to MVIT (or matched college name)
+        colleges_by_name = {c.name.lower(): c.id for c in db.query(College).all()}
+        colleges_by_short = {c.short_name.lower(): c.id for c in db.query(College).all()}
+
+        migrated_counts = {}
+        from models import CarpoolRequest, CommuteLog, DistanceCache, Trip, User
+
+        users_updated = 0
+        for u in db.query(User).filter(User.college_id == None).all():
+            cname = (u.college or "").strip().lower()
+            cid = colleges_by_name.get(cname) or colleges_by_short.get(cname) or mvit_id
+            u.college_id = cid
+            users_updated += 1
+        migrated_counts["users"] = users_updated
+
+        trips_updated = 0
+        for t in db.query(Trip).filter(Trip.college_id == None).all():
+            owner = db.get(User, t.user_id)
+            t.college_id = owner.college_id if owner and owner.college_id else mvit_id
+            trips_updated += 1
+        migrated_counts["trips"] = trips_updated
+
+        req_updated = 0
+        for r in db.query(CarpoolRequest).filter(CarpoolRequest.college_id == None).all():
+            sender = db.get(User, r.from_user_id)
+            r.college_id = sender.college_id if sender and sender.college_id else mvit_id
+            req_updated += 1
+        migrated_counts["carpool_requests"] = req_updated
+
+        logs_updated = (
+            db.query(CommuteLog)
+            .filter(CommuteLog.college_id == None)
+            .update({"college_id": mvit_id}, synchronize_session=False)
+        )
+        migrated_counts["commute_logs"] = int(logs_updated)
+
+        cache_updated = (
+            db.query(DistanceCache)
+            .filter(DistanceCache.college_id == None)
+            .update({"college_id": mvit_id}, synchronize_session=False)
+        )
+        migrated_counts["distance_cache"] = int(cache_updated)
+
+        db.commit()
+    finally:
+        db.close()
+
+    return {
+        "backup": backup,
+        "added_columns": added_columns,
+        "colleges_created": col_info["created"],
+        "mvit_id": mvit_id,
+        "migrated_rows": migrated_counts,
+    }
+
+
+if __name__ == "__main__":
+    result = run_migration()
+    print("[migrate] Multi-college migration complete:")
+    print(json.dumps(result, indent=2))

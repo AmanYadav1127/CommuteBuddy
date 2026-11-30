@@ -1,11 +1,5 @@
 """
-Road distance and base duration helper using public OSRM + SQLite cache.
-
-- Queries https://router.project-osrm.org (free, no API key)
-- Throttles outbound requests (>= 1 second apart)
-- Caches every result in the SQLite `distance_cache` table
-- Falls back to haversine * ROAD_FACTOR (1.3) if OSRM is unreachable
-- Always labels the source ("osrm" or "haversine_fallback")
+Road distance and base duration helper using public OSRM + college-scoped SQLite cache.
 """
 
 from __future__ import annotations
@@ -33,7 +27,6 @@ def _coord_key(lat: float, lng: float) -> str:
 
 
 def _fetch_osrm(lat1: float, lng1: float, lat2: float, lng2: float) -> Optional[tuple[float, float]]:
-    """Call public OSRM server with throttling. Returns (distance_km, duration_min) or None."""
     global _LAST_CALL_TS
 
     base_url = OSRM_CONFIG.get("base_url", "https://router.project-osrm.org").rstrip("/")
@@ -49,7 +42,7 @@ def _fetch_osrm(lat1: float, lng1: float, lat2: float, lng2: float) -> Optional[
         url = f"{base_url}/route/v1/driving/{lng1},{lat1};{lng2},{lat2}?overview=false"
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "CommuteBuddy-SirMVIT-Demo/1.0"},
+            headers={"User-Agent": "CommuteBuddy-MultiCollege-Demo/1.0"},
         )
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -74,8 +67,9 @@ def get_road_distance(
     lat2: float,
     lng2: float,
     db: Optional[Session] = None,
+    college_id: Optional[int] = None,
 ) -> dict:
-    """Return {distance_km, duration_min, source} using SQLite cache -> OSRM -> fallback."""
+    """Return {distance_km, duration_min, source} using college-scoped SQLite cache -> OSRM -> fallback."""
     if abs(lat1 - lat2) < 1e-5 and abs(lng1 - lng2) < 1e-5:
         return {"distance_km": 0.5, "duration_min": 2.0, "source": "osrm"}
 
@@ -87,18 +81,15 @@ def get_road_distance(
         db = SessionLocal()
 
     try:
-        # 1. Check SQLite cache
-        cached = (
-            db.query(DistanceCache)
-            .filter(
-                DistanceCache.origin_key == origin_key,
-                DistanceCache.dest_key == dest_key,
-            )
-            .order_by(DistanceCache.created_at.desc())
-            .first()
+        q = db.query(DistanceCache).filter(
+            DistanceCache.origin_key == origin_key,
+            DistanceCache.dest_key == dest_key,
         )
+        if college_id is not None:
+            q = q.filter(DistanceCache.college_id == college_id)
+
+        cached = q.order_by(DistanceCache.created_at.desc()).first()
         if cached is not None:
-            # Always trust cached OSRM; only re-try fallback after 15 minutes
             if cached.source == "osrm" or (
                 datetime.utcnow() - cached.created_at < timedelta(minutes=15)
             ):
@@ -108,20 +99,18 @@ def get_road_distance(
                     "source": cached.source,
                 }
 
-        # 2. Query OSRM
         osrm_res = _fetch_osrm(lat1, lng1, lat2, lng2)
         if osrm_res is not None:
             dist_km, dur_min = osrm_res
             source = "osrm"
         else:
-            # 3. Fallback: haversine * 1.3
             straight = haversine_km(lat1, lng1, lat2, lng2)
             dist_km = round(max(straight * ROAD_FACTOR, 0.5), 2)
             dur_min = round(max(dist_km / 25.0 * 60.0, 2.0), 1)
             source = "haversine_fallback"
 
-        # Save to SQLite cache
         row = DistanceCache(
+            college_id=college_id,
             origin_key=origin_key,
             dest_key=dest_key,
             distance_km=dist_km,

@@ -87,6 +87,14 @@ export function MatchCard({
                   <AlertTriangle className="size-3" /> Unverified
                 </Badge>
               )}
+              {match.is_other_college && (
+                <Badge
+                  variant="secondary"
+                  className="bg-blue-500/15 text-[10px] text-blue-700 dark:text-blue-300"
+                >
+                  Other college ({match.college_short_name || match.college})
+                </Badge>
+              )}
               {match.request_status === "accepted" && (
                 <Badge className="bg-teal-600 text-[10px] text-white">
                   Accepted
