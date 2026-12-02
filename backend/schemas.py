@@ -2,7 +2,7 @@
 
 from datetime import date as Date
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -40,18 +40,18 @@ class AddCollegePayload(BaseModel):
 
 
 class AdminCollegeUpdate(BaseModel):
-    name: Optional[str] = None
-    short_name: Optional[str] = None
-    city: Optional[str] = None
-    area: Optional[str] = None
-    lat: Optional[float] = None
-    lng: Optional[float] = None
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    short_name: Optional[str] = Field(default=None, min_length=1, max_length=24)
+    city: Optional[str] = Field(default=None, max_length=80)
+    area: Optional[str] = Field(default=None, max_length=120)
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lng: Optional[float] = Field(default=None, ge=-180, le=180)
     email_domains: Optional[List[str]] = None
-    usn_code: Optional[str] = None
-    usn_pattern: Optional[str] = None
+    usn_code: Optional[str] = Field(default=None, max_length=16)
+    usn_pattern: Optional[str] = Field(default=None, max_length=200)
     is_active: Optional[bool] = None
-    source: Optional[str] = None
-    last_verified: Optional[str] = None
+    source: Optional[str] = Field(default=None, max_length=200)
+    last_verified: Optional[str] = Field(default=None, max_length=32)
 
 
 class AdminMergePayload(BaseModel):
@@ -76,35 +76,50 @@ class OtpResponse(BaseModel):
 class SignupRequest(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     email: EmailStr
-    password: str = Field(min_length=6, max_length=128)
+    password: str = Field(min_length=1, max_length=128)
     otp_code: str = Field(min_length=4, max_length=10)
-    branch: Optional[str] = None
+    branch: Optional[str] = Field(default=None, max_length=16)
     semester: Optional[int] = Field(default=None, ge=1, le=8)
-    home_area: str
-    usual_departure: str = "08:30"
-    college_id: Optional[int] = None
-    college: Optional[str] = None
+    home_area: str = Field(min_length=2, max_length=100)
+    usual_departure: str = Field(default="08:30", pattern=r"^\d{2}:\d{2}$")
+    college_id: Optional[int] = Field(default=None, ge=1)
+    college: Optional[str] = Field(default=None, max_length=120)
     new_college: Optional[AddCollegePayload] = None
-    preferred_gender: Optional[str] = "any"
-    phone: Optional[str] = None
-    emergency_contact: Optional[str] = None
+    preferred_gender: Optional[Literal["any", "male", "female"]] = "any"
+    phone: Optional[str] = Field(default=None, max_length=24)
+    emergency_contact: Optional[str] = Field(default=None, max_length=40)
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=128)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    otp_code: str = Field(min_length=4, max_length=10)
+    new_password: str = Field(min_length=1, max_length=128)
 
 
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
-    branch: Optional[str] = None
+    name: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    branch: Optional[str] = Field(default=None, min_length=1, max_length=16)
     semester: Optional[int] = Field(default=None, ge=1, le=8)
-    home_area: Optional[str] = None
-    usual_departure: Optional[str] = None
-    preferred_gender: Optional[str] = None
-    phone: Optional[str] = None
+    home_area: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    usual_departure: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    preferred_gender: Optional[Literal["any", "male", "female"]] = None
+    phone: Optional[str] = Field(default=None, max_length=24)
     phone_visible: Optional[bool] = None
-    emergency_contact: Optional[str] = None
+    emergency_contact: Optional[str] = Field(default=None, max_length=40)
 
 
 class UserOut(BaseModel):
@@ -129,13 +144,35 @@ class UserOut(BaseModel):
     verified: bool = False
     verification_status: str = "unverified"
     is_admin: bool = False
+    role: str = "user"
     is_demo: bool = False
 
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    csrf_token: Optional[str] = None
     user: UserOut
+
+
+class SessionOut(BaseModel):
+    id: int
+    user_agent: str
+    ip: str
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    is_current: bool = False
+
+
+class AuditLogOut(BaseModel):
+    id: int
+    user_id: Optional[int] = None
+    action: str
+    ip: Optional[str] = None
+    user_agent: Optional[str] = None
+    details: Optional[str] = None
+    created_at: datetime
 
 
 # ---------------------------------------------------------------------------
@@ -169,16 +206,16 @@ class AreaOut(BaseModel):
 # Trips
 # ---------------------------------------------------------------------------
 class TripCreate(BaseModel):
-    pickup_area: str
-    pickup_lat: Optional[float] = None
-    pickup_lng: Optional[float] = None
-    drop_area: Optional[str] = None
-    drop_lat: Optional[float] = None
-    drop_lng: Optional[float] = None
-    departure_time: str = "08:30"
+    pickup_area: str = Field(min_length=2, max_length=120)
+    pickup_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    pickup_lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    drop_area: Optional[str] = Field(default=None, max_length=120)
+    drop_lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    drop_lng: Optional[float] = Field(default=None, ge=-180, le=180)
+    departure_time: str = Field(default="08:30", pattern=r"^\d{2}:\d{2}$")
     days_of_week: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-    role: str = "rider"  # "rider" | "driver"
-    vehicle_type: Optional[str] = None  # "car" | "bike" | "cab" | "auto" | "bus" | "metro"
+    role: Literal["rider", "driver"] = "rider"
+    vehicle_type: Optional[Literal["car", "bike", "cab", "auto", "bus", "metro"]] = None
     seats_available: int = Field(default=1, ge=1, le=6)
     fuel_cost: Optional[float] = Field(default=None, ge=0, le=5000)
 

@@ -25,6 +25,11 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  evaluatePassword,
+  PasswordInput,
+  PasswordStrength,
+} from "@/components/ui/password-input";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -47,7 +52,7 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [devOtp, setDevOtp] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedEmailInfo | null>(null);
 
   const [form, setForm] = useState({
@@ -133,16 +138,18 @@ export default function SignupPage() {
       return;
     }
     setOtpLoading(true);
+    setFormError(null);
     try {
       const res = await api.post<OtpResponse>("/api/auth/request-otp", {
         email: form.email,
       });
       setOtpSent(true);
-      setDevOtp(res.dev_otp);
       setParsed(res.parsed);
-      toast.success("OTP sent! Check the dev banner or backend console.");
+      toast.success("OTP generated — check your backend terminal console.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to send OTP");
+      const msg = error instanceof Error ? error.message : "Failed to send OTP";
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setOtpLoading(false);
     }
@@ -150,15 +157,27 @@ export default function SignupPage() {
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    setFormError(null);
+    const pwCheck = evaluatePassword(form.password, form.email);
+    if (!pwCheck.valid) {
+      const msg =
+        "Password must be at least 10 characters, not equal to your email, and not a common password.";
+      setFormError(msg);
+      toast.error(msg);
+      return;
+    }
     if (!form.home_area) {
+      setFormError("Please choose your home area");
       toast.error("Please choose your home area");
       return;
     }
     if (!otpSent || !form.otp_code.trim()) {
+      setFormError("Please request and enter the 6-digit email OTP first");
       toast.error("Please request and enter the 6-digit email OTP first");
       return;
     }
     if (addCollegeMode && !newCollege.name.trim()) {
+      setFormError("Enter your college name or pick an existing college");
       toast.error("Enter your college name or pick an existing college");
       return;
     }
@@ -191,7 +210,9 @@ export default function SignupPage() {
       );
       router.push("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Signup failed");
+      const msg = error instanceof Error ? error.message : "Signup failed";
+      setFormError(msg);
+      toast.error(msg);
       setLoading(false);
     }
   }
@@ -241,6 +262,14 @@ export default function SignupPage() {
           </p>
         </div>
         <div>
+          {formError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-2xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+            >
+              {formError}
+            </div>
+          )}
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
               <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
@@ -254,7 +283,6 @@ export default function SignupPage() {
                     onChange={(e) => {
                       update("email", e.target.value);
                       setOtpSent(false);
-                      setDevOtp(null);
                     }}
                     required
                   />
@@ -309,34 +337,17 @@ export default function SignupPage() {
                 </div>
               )}
 
-              {devOtp && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-teal-500/50 bg-teal-500/10 px-3 py-2 text-xs">
-                  <span>
-                    <strong>Dev-only OTP banner:</strong>{" "}
-                    <code className="rounded bg-background px-1.5 py-0.5 font-bold">
-                      {devOtp}
-                    </code>{" "}
-                    (also printed in backend console).
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => update("otp_code", devOtp)}
-                  >
-                    Fill OTP
-                  </Button>
-                </div>
-              )}
-
               {otpSent && (
                 <div className="space-y-1.5 pt-1">
-                  <Label htmlFor="otp">Enter 6-digit Email OTP</Label>
+                  <Label htmlFor="otp">
+                    Enter 6-digit Email OTP (printed in backend console in dev)
+                  </Label>
                   <div className="flex items-center gap-2">
-                    <KeyRound className="size-4 text-muted-foreground" />
+                    <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
                     <Input
                       id="otp"
                       placeholder="123456"
+                      className="tabular-nums"
                       value={form.otp_code}
                       onChange={(e) => update("otp_code", e.target.value)}
                       required
@@ -360,16 +371,16 @@ export default function SignupPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="password">Password (min 6 chars)</Label>
-                <Input
+                <Label htmlFor="password">Password (min 10 chars)</Label>
+                <PasswordInput
                   id="password"
-                  type="password"
-                  placeholder="••••••••"
+                  placeholder="••••••••••"
                   value={form.password}
                   onChange={(e) => update("password", e.target.value)}
                   required
-                  minLength={6}
+                  minLength={10}
                 />
+                <PasswordStrength password={form.password} email={form.email} />
               </div>
 
               {parsed?.is_college_email ? (

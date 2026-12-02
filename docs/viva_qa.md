@@ -35,3 +35,37 @@
     **A:** `nearest_transit_stops()` requires both ends within 2 km of a station. Sir MVIT is ~15.7 km from Yeshwanthpur Metro, so we show an honest warning instead of inventing a Metro route (whereas campuses near stations like RVCE/BMSCE can show Metro when origin also has one).
 15. **Q: How does `validate.py` verify estimates?**  
     **A:** It compares CommuteBuddy's predicted minutes and fares against `google_maps_minutes` and `actual_fare` in `validation_template.csv` and prints Time MAE and Fare MAE.
+
+---
+
+### Part D: Authentication, Sessions & Security Hardening (10 Viva Q&A)
+
+16. **Q: Why store JWTs in `httpOnly` cookies instead of `localStorage`?**  
+    **A:** JavaScript running inside the browser (including any XSS payload) can read `localStorage`, whereas an `httpOnly` cookie cannot be accessed via `document.cookie`. Pairing it with `SameSite=Lax` and CSRF tokens protects against both XSS token theft and CSRF.
+
+17. **Q: Why implement refresh token rotation with reuse detection?**  
+    **A:** A refresh token is long-lived (7 days). Rotating it on every `/api/auth/refresh` limits any stolen token to a single use: if an attacker replays an already-rotated token, the backend detects `revoked_at` / `replaced_by` is set and immediately revokes the entire `family_id`, forcing both attacker and victim to re-authenticate safely.
+
+18. **Q: Why hash passwords with Argon2id instead of plain SHA-256 or fast hashes?**  
+    **A:** SHA-256 is fast on GPUs, enabling billions of guesses per second on a leaked DB. Argon2id (`argon2-cffi`) is memory-hard and salted, making offline cracking prohibitively slow. Existing legacy PBKDF2 users are transparently rehashed to Argon2id on their next successful login.
+
+19. **Q: Why store SHA-256 hashes of refresh tokens and OTPs in the database instead of plaintext?**  
+    **A:** Refresh tokens and OTPs already have high entropy or short lifetimes (`10 min` + 5 attempt limit). Hashing them with SHA-256 means a read-only database dump cannot be replayed directly to impersonate users.
+
+20. **Q: What is CSRF and how does our double-submit cookie pattern prevent it?**  
+    **A:** Cross-Site Request Forgery tricks a victim's browser into sending authenticated cookies automatically to our API from another site. Our frontend reads the non-sensitive `cb_csrf` cookie and echoes it in the `X-CSRF-Token` header; a third-party site cannot read `cb_csrf` or set custom headers cross-origin, so FastAPI rejects requests without matching values (`403`).
+
+21. **Q: How does logout invalidate an access token immediately if JWTs are stateless?**  
+    **A:** Each access JWT embeds a session ID (`sid`) alongside the short `15 min` expiration. `get_current_user` checks `sessions.revoked_at` in SQLite on every request, so `/logout`, `/logout-all`, password changes, or revoking a device in Profile > Sessions block the access token immediately rather than waiting 15 minutes.
+
+22. **Q: How do you mitigate brute-force login and OTP guessing attacks?**  
+    **A:** We combine a sliding-window `RateLimiter` (per IP and per account) with a persistent 15-minute lockout (`423 Locked`) after 5 wrong logins, generic `"Invalid email or password"` error messages so attackers cannot enumerate valid emails, and a 5-attempt cap per OTP.
+
+23. **Q: What is the difference between RBAC (`require_admin`) and object-level checks?**  
+    **A:** Role-Based Access Control ensures only `admin` accounts can call `/api/admin/*` routes (`403` for normal students). Object-level checks verify resource ownership on user actions (e.g., `trip.user_id == current_user.id` on `DELETE /api/trips/{id}` and `request.to_user_id == current_user.id` on accept/decline) so User A can never tamper with User B's records.
+
+24. **Q: Why keep CSP, `X-Content-Type-Options`, and `HSTS` headers?**  
+    **A:** `X-Content-Type-Options: nosniff` stops MIME-type confusion attacks, `frame-ancestors 'none'` / `X-Frame-Options: DENY` prevents clickjacking, `Content-Security-Policy` restricts scripts/images/fonts explicitly to `'self'` and OpenStreetMap tiles, and `Strict-Transport-Security` (when `COOKIE_SECURE=true`) enforces HTTPS.
+
+25. **Q: How can CommuteBuddy migrate from SQLite to MySQL later without rewriting application code?**  
+    **A:** All queries use SQLAlchemy ORM with portable column types (`Integer`, `String`, `DateTime`, `Boolean`, `Float`) and database-agnostic UTC datetimes. In `backend/database.py`, `check_same_thread=False` is applied only when `DATABASE_URL` starts with `sqlite`, so switching to MySQL requires only installing `pymysql` and setting `DATABASE_URL=mysql+pymysql://user:pass@host/commutebuddy` in `backend/.env`.

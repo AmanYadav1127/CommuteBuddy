@@ -225,8 +225,8 @@ function UserFooter() {
           variant="ghost"
           size="icon-sm"
           aria-label="Log out"
-          onClick={() => {
-            logout();
+          onClick={async () => {
+            await logout();
             router.push("/");
           }}
         >

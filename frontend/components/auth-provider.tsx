@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -9,7 +10,12 @@ import {
   type ReactNode,
 } from "react";
 
-import { api, clearToken, getToken, setToken } from "@/lib/api";
+import {
+  api,
+  clearLegacyStorage,
+  registerUnauthorizedHandler,
+  resetCsrfToken,
+} from "@/lib/api";
 import type { TokenResponse, User } from "@/lib/types";
 
 export interface AddCollegePayload {
@@ -44,28 +50,48 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
   signup: (payload: SignupPayload) => Promise<User>;
-  logout: () => void;
+  logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   refresh: () => Promise<void>;
-  setUser: (user: User) => void;
+  setUser: (user: User | null) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+]);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    clearLegacyStorage();
+  }, []);
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      resetCsrfToken();
+      setUser(null);
+      if (pathname && !PUBLIC_PATHS.has(pathname)) {
+        router.replace("/login");
+      }
+    });
+    return () => registerUnauthorizedHandler(null);
+  }, [pathname, router]);
 
   const refresh = useCallback(async () => {
-    if (!getToken()) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
       const me = await api.get<User>("/api/me");
       setUser(me);
     } catch {
-      clearToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -81,26 +107,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       password,
     });
-    setToken(res.access_token);
     setUser(res.user);
     return res.user;
   }, []);
 
   const signup = useCallback(async (payload: SignupPayload) => {
     const res = await api.post<TokenResponse>("/api/auth/signup", payload);
-    setToken(res.access_token);
     setUser(res.user);
     return res.user;
   }, []);
 
-  const logout = useCallback(() => {
-    clearToken();
-    setUser(null);
+  const logout = useCallback(async () => {
+    try {
+      await api.post("/api/auth/logout", {});
+    } catch {
+      // Clear local state even if backend session was already expired
+    } finally {
+      resetCsrfToken();
+      setUser(null);
+    }
+  }, []);
+
+  const logoutAll = useCallback(async () => {
+    try {
+      await api.post("/api/auth/logout-all", {});
+    } finally {
+      resetCsrfToken();
+      setUser(null);
+    }
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, signup, logout, refresh, setUser }}
+      value={{ user, loading, login, signup, logout, logoutAll, refresh, setUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -39,13 +39,35 @@ export interface User {
   verified: boolean;
   verification_status: string;
   is_admin: boolean;
+  role?: "user" | "admin" | string;
   is_demo: boolean;
 }
 
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+  csrf_token?: string | null;
   user: User;
+}
+
+export interface SessionItem {
+  id: number;
+  user_agent: string;
+  ip: string;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
+export interface AuditLogItem {
+  id: number;
+  user_id: number | null;
+  action: string;
+  ip: string | null;
+  user_agent: string | null;
+  details: string | null;
+  created_at: string;
 }
 
 export interface ParsedEmailInfo {

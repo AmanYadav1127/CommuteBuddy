@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 
 const DEMO_PRESETS = [
   { label: "MVIT Student", email: "1mv23cs001@sirmvit.edu.in", pass: "demo123" },
@@ -26,6 +27,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && user) router.replace("/dashboard");
@@ -33,13 +35,25 @@ export default function LoginPage() {
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    setError(null);
+    if (!email.trim().includes("@")) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!password) {
+      setError("Enter your password.");
+      return;
+    }
+
     setLoading(true);
     try {
-      const loggedIn = await login(email, password);
+      const loggedIn = await login(email.trim(), password);
       toast.success(`Welcome back, ${loggedIn.name.split(" ")[0]}!`);
       router.push("/dashboard");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Login failed");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Login failed";
+      setError(msg);
+      toast.error(msg);
       setLoading(false);
     }
   }
@@ -74,9 +88,18 @@ export default function LoginPage() {
             Log in
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Multi-college commute planner &amp; shared ride matcher.
+            Secured with httpOnly cookies, Argon2id &amp; CSRF protection.
           </p>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-4 rounded-2xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+          >
+            {error}
+          </div>
+        )}
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div className="space-y-1.5">
@@ -92,11 +115,18 @@ export default function LoginPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
-            <Input
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium lime-accent-text hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput
               id="password"
-              type="password"
-              placeholder="••••••••"
+              placeholder="••••••••••"
               className="rounded-xl"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -118,7 +148,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-5 space-y-2 rounded-2xl border border-dashed border-border bg-background/50 p-3.5 text-xs">
-          <p className="font-semibold">Quick-fill demo accounts</p>
+          <p className="font-semibold">Quick-fill demo accounts (when DEMO_MODE=true)</p>
           <div className="flex flex-wrap gap-1.5">
             {DEMO_PRESETS.map((p) => (
               <Button
@@ -130,6 +160,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setEmail(p.email);
                   setPassword(p.pass);
+                  setError(null);
                 }}
               >
                 {p.label}

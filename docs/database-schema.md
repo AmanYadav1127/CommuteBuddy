@@ -21,49 +21,68 @@ Migration script: [`backend/migrate_multi_college.py`](../backend/migrate_multi_
 └────┬────────┬────────┘                              │
      │ 1      │ 1                                     │
      │ *      ▼ *                                     │
-     │  ┌──────────────────┐         ┌────────────────┴─────┐
-     │  │      users       │ 1     * │        trips         │
-     │  │──────────────────│─────────│──────────────────────│
-     │  │ id (PK)          │         │ id (PK)              │
-     │  │ college_id (FK)  │         │ user_id (FK)         │
-     │  │ name, email (UQ) │         │ college_id (FK)      │
-     │  │ password_hash    │         │ pickup_area, lat/lng │
-     │  │ usn, adm_year    │         │ drop_area, lat/lng   │
-     │  │ branch, semester │         │ departure_time       │
-     │  │ home_area        │         │ days_of_week         │
-     │  │ verified, is_admin         └──────────┬───────────┘
-     │  │ is_demo          │                    │ 1
-     │  └────┬────────┬────┘                    │
-     │       │        │              ┌──────────▼───────────┐
-     │       │        │ 1          * │   carpool_requests   │
-     │       │        ├─────────────►│──────────────────────│
-     │       │        │ from / to    │ id (PK), college_id  │
-     │       │        │              │ from_user_id, to_id  │
-     │       │        │              │ trip_id (FK, null)   │
-     │       │        │              │ status, message      │
-     │       │        │              └──────────────────────┘
-     │       │        │
-     │       │        │ *            ┌──────────────────────┐
-     │       │        └─────────────►│  user_blocks / reports
-     │       │                       └──────────────────────┘
-     │       │ *
-     │       ▼
-     │  ┌────────────────┐           ┌──────────────────────┐
-     └─►│  commute_logs  │           │    distance_cache    │
-        │────────────────│           │──────────────────────│
-        │ id, user_id    │           │ id, college_id (FK)  │
-        │ college_id (FK)│           │ origin_key, dest_key │
-        │ origin, dest   │           │ distance_km, dur_min │
-        │ dep, arr, mins │           │ source (osrm/fallback)
-        │ mode, cost     │           └──────────────────────┘
-        └────────────────┘
+     │      │  │      users       │ 1     * │        trips         │
+│      │  │──────────────────│─────────│──────────────────────│
+│      │  │ id (PK)          │         │ id (PK)              │
+│      │  │ college_id (FK)  │         │ user_id (FK)         │
+│      │  │ name, email (UQ) │         │ college_id (FK)      │
+│      │  │ password_hash    │         │ pickup_area, lat/lng │
+│      │  │ (Argon2id)       │         │ drop_area, lat/lng   │
+│      │  │ usn, adm_year    │         │ departure_time       │
+│      │  │ branch, semester │         │ days_of_week         │
+│      │  │ home_area        │         │ role (rider/driver)  │
+│      │  │ verified, role   │         │ vehicle_type, seats  │
+│      │  │ is_admin, is_demo│         │ fuel_cost, is_active │
+│      │  │ failed_attempts  │         └──────────┬───────────┘
+│      │  │ locked_until     │                    │ 1
+│      │  └─┬───┬───┬────┬───┘                    │
+│      │    │   │   │    │             ┌──────────▼───────────┐
+│      │    │   │   │    ├────────────►│   carpool_requests   │
+│      │    │   │   │    │ from / to   │──────────────────────│
+│      │    │   │   │    │             │ id (PK), college_id  │
+│      │    │   │   │    │             │ from_user_id, to_id  │
+│      │    │   │   │    │             │ trip_id (FK, null)   │
+│      │    │   │   │    │             │ status, message      │
+│      │    │   │   │    │             └──────────────────────┘
+│      │    │   │   │    │
+│      │    │   │   │    │ *           ┌──────────────────────┐
+│      │    │   │   │    └────────────►│     sessions         │
+│      │    │   │   │                  │──────────────────────│
+│      │    │   │   │                  │ id (PK), user_id(FK) │
+│      │    │   │   │                  │ family_id, token_hash│
+│      │    │   │   │                  │ ip, user_agent       │
+│      │    │   │   │                  │ last_used_at, exp    │
+│      │    │   │   │                  │ revoked_at, replaced │
+│      │    │   │   │                  └──────────────────────┘
+│      │    │   │   │ *                ┌──────────────────────┐
+│      │    │   │   └─────────────────►│     audit_logs       │
+│      │    │   │                      │──────────────────────│
+│      │    │   │                      │ id, user_id (FK)     │
+│      │    │   │                      │ action, ip, ua       │
+│      │    │   │                      │ details, created_at  │
+│      │    │   │                      └──────────────────────┘
+│      │    │   │ *                    ┌──────────────────────┐
+│      │    │   └─────────────────────►│  user_blocks/reports │
+│      │    │                          └──────────────────────┘
+│      │    │ *
+│      │    ▼
+│      │  ┌────────────────┐           ┌──────────────────────┐
+└──────┼─►│  commute_logs  │           │    distance_cache    │
+       │  │────────────────│           │──────────────────────│
+       │  │ id, user_id    │           │ id, college_id (FK)  │
+       │  │ college_id (FK)│           │ origin_key, dest_key │
+       │  │ origin, dest   │           │ distance_km, dur_min │
+       │  │ dep, arr, mins │           │ source (osrm/fallback)
+       │  │ mode, cost     │           └──────────────────────┘
+       │  └────────────────┘
 
-┌──────────────────┐   ┌──────────────────┐
-│      areas       │   │    otp_codes     │
-│──────────────────│   │──────────────────│
-│ id, name, lat/lng│   │ id, email, code  │
-│ corridor, metro  │   │ expires_at, used │
-└──────────────────┘   └──────────────────┘
+┌──────────────────┐   ┌───────────────────────┐
+│      areas       │   │       otp_codes       │
+│──────────────────│   │───────────────────────│
+│ id, name, lat/lng│   │ id, email, code_hash  │
+│ corridor, metro  │   │ purpose, attempts     │
+└──────────────────┘   │ expires_at, used      │
+                       └───────────────────────┘
 ```
 
 ---

@@ -1,8 +1,30 @@
 import type { NextConfig } from "next";
 
+const apiOrigin = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "geolocation=(self), camera=(), microphone=()",
+  },
+  {
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      `connect-src 'self' ${apiOrigin} http://127.0.0.1:8000 http://localhost:8000 https://*.tile.openstreetmap.org`,
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org http://localhost:8000 http://127.0.0.1:8000",
+      "style-src 'self' 'unsafe-inline'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "font-src 'self' https://fonts.gstatic.com data:",
+      "frame-ancestors 'none'",
+    ].join("; "),
+  },
+];
+
 const nextConfig: NextConfig = {
-  // This is a client-side demo app; Next 16's experimental cache/prefetch
-  // validation adds noisy warnings for auth-protected client pages.
   cacheComponents: false,
   partialPrefetching: false,
   turbopack: {
@@ -12,6 +34,14 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: securityHeaders,
+      },
+    ];
   },
 };
 

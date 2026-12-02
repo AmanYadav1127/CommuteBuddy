@@ -1,6 +1,6 @@
 """Database models for CommuteBuddy (multi-college enabled)."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -15,6 +15,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import relationship
 
 from database import Base
+
+
+def utcnow_naive() -> datetime:
+    """Return naive UTC datetime compatible with both SQLite and MySQL."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class College(Base):
@@ -63,9 +68,12 @@ class User(Base):
     verified = Column(Boolean, default=False)
     verification_status = Column(String, default="unverified")  # verified_college | unverified | unverified_pending_college
     is_admin = Column(Boolean, default=False)
+    role = Column(String(32), default="user")  # "user" | "admin"
     is_demo = Column(Boolean, default=False)
+    failed_login_attempts = Column(Integer, default=0)
+    locked_until = Column(DateTime, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     college_obj = relationship("College")
     sent_requests = relationship(
@@ -82,16 +90,51 @@ class User(Base):
 
 
 class OtpCode(Base):
-    """Demo email OTP verification codes."""
+    """Hashed, single-use OTP verification codes for signup & password reset."""
 
     __tablename__ = "otp_codes"
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, index=True, nullable=False)
-    code = Column(String, nullable=False)
+    code = Column(String, default="", nullable=False)  # kept empty; code_hash stores SHA-256
+    code_hash = Column(String(128), nullable=True)
+    purpose = Column(String(32), default="signup")  # "signup" | "reset"
+    attempts = Column(Integer, default=0)
     expires_at = Column(DateTime, nullable=False)
     used = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
+
+
+class UserSession(Base):
+    """Server-side tracked sessions storing SHA-256 hashed refresh tokens for rotation & instant logout."""
+
+    __tablename__ = "sessions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    family_id = Column(String(64), nullable=False, index=True)
+    token_hash = Column(String(128), nullable=False, index=True)
+    user_agent = Column(String(255), nullable=True)
+    ip = Column(String(64), nullable=True)
+    created_at = Column(DateTime, default=utcnow_naive)
+    last_used_at = Column(DateTime, default=utcnow_naive)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+    replaced_by = Column(Integer, ForeignKey("sessions.id"), nullable=True)
+
+
+class AuditLog(Base):
+    """Security audit trail for auth, password changes, role changes, and college approvals."""
+
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    action = Column(String(64), nullable=False, index=True)
+    ip = Column(String(64), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    details = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow_naive)
 
 
 class UserBlock(Base):

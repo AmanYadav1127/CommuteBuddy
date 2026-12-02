@@ -67,6 +67,7 @@ def user_to_out(
             "verified_college" if user.verified else "unverified"
         ),
         is_admin=bool(user.is_admin),
+        role=getattr(user, "role", None) or ("admin" if user.is_admin else "user"),
         is_demo=bool(user.is_demo),
     )
 

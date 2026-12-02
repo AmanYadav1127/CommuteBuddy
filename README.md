@@ -6,7 +6,15 @@ Zero paid APIs, zero API keys. Uses local Kaggle traffic data, public OSRM routi
 
 ---
 
-## 1. One-Command Startup
+## 1. Setup, Secrets & One-Command Startup
+
+Copy the example environment file before starting in production (a local dev `.env` is ignored by git):
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Set a strong `JWT_SECRET` in `backend/.env`, keep `DEMO_MODE=false` & `COOKIE_SECURE=true` in HTTPS production, and optionally change `DATABASE_URL` to MySQL later (`mysql+pymysql://...`) without changing application code.
 
 ```bash
 ./run.sh          # macOS / Linux
@@ -52,6 +60,8 @@ cd backend && ./venv/bin/python scripts/remove_demo_data.py
 
 ## 4. Docs & Tests
 
+- [`docs/security.md`](docs/security.md) — Security controls, threat matrix, limitations & pre-deployment checklist
+- [`docs/ui_notes.md`](docs/ui_notes.md) — UI design system, shared vs solo planner & accessibility notes
 - [`docs/besttime_debug.md`](docs/besttime_debug.md) — Part A diagnosis, root causes & fixes
 - [`docs/audit.md`](docs/audit.md) — Codebase audit & fake/assumed inventory
 - [`docs/dataset_report.md`](docs/dataset_report.md) — Kaggle dataset EDA & leakage analysis

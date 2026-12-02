@@ -2,7 +2,7 @@
 
 - **Base URL:** `http://localhost:8000`
 - **Swagger UI:** `http://localhost:8000/docs`
-- **Auth header:** `Authorization: Bearer <access_token>`
+- **Auth:** `httpOnly` `cb_access` (15 min JWT) + `cb_refresh` (7 day rotating token) cookies with double-submit CSRF (`cb_csrf` cookie + `X-CSRF-Token` header on mutations). (`Authorization: Bearer` header also accepted for scripts/tests.)
 
 ---
 
@@ -18,18 +18,28 @@
 | `PUT` | `/api/admin/colleges/{id}` | Admin | Edit college name, coords, domains, or status |
 | `POST` | `/api/admin/colleges/{id}/merge` | Admin | Merge duplicate college into `target_college_id` |
 | `POST` | `/api/admin/switch-college/{id}` | Admin | Switch admin's active campus context |
+| `GET` | `/api/admin/audit-logs` | Admin | Latest 100 security audit events |
+| `POST` | `/api/admin/users/{id}/role?role=...` | Admin | Set user role (`user` or `admin`) and record audit log |
 
 ---
 
-## 2. Auth, USN Parsing, OTP & Profile
+## 2. Auth, Sessions, Passwords, USN Parsing & OTP
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
+| `GET` | `/api/auth/csrf` | No | Sets & returns double-submit CSRF token cookie (`cb_csrf`) |
 | `GET` | `/api/auth/parse-email?email=...` | No | Matches active college domains (incl. subdomains) & parses USN |
-| `POST` | `/api/auth/request-otp` | No | Generates 6-digit OTP (console + `dev_otp` in dev mode) |
-| `POST` | `/api/auth/signup` | No | Verifies OTP; supports college email, dropdown college, or `new_college` pin |
-| `POST` | `/api/auth/login` | No | Returns JWT + `UserOut` (incl. `college_id`, `is_admin`) |
-| `GET` | `/api/me` / `PUT /api/me` | Yes | Read/update current user profile |
+| `POST` | `/api/auth/request-otp` | No | Rate-limited; stores hashed 6-digit signup OTP (`10m` expiry, max 5 attempts; console only in dev) |
+| `POST` | `/api/auth/signup` | No | Enforces password policy + hashed OTP verification; creates Argon2id user & session cookies |
+| `POST` | `/api/auth/login` | No | Generic error on bad creds, 15m lockout after 5 fails, rehashes legacy hashes to Argon2id, sets httpOnly cookies |
+| `POST` | `/api/auth/refresh` | Cookie+CSRF | Rotates refresh token; revokes entire family on reuse |
+| `POST` | `/api/auth/logout` | Yes+CSRF | Revokes current session immediately (kills access JWT) & clears cookies |
+| `POST` | `/api/auth/logout-all` | Yes+CSRF | Revokes all active sessions for the user |
+| `GET` / `DELETE` | `/api/auth/sessions`, `/api/auth/sessions/{id}` | Yes | List active device sessions / revoke a specific device |
+| `POST` | `/api/auth/change-password` | Yes+CSRF | Verifies current password, enforces policy, revokes other devices |
+| `POST` | `/api/auth/forgot-password` | No | Rate-limited; creates hashed single-use reset OTP (console only in dev) |
+| `POST` | `/api/auth/reset-password` | No | Verifies reset OTP, enforces policy, updates password & revokes all sessions |
+| `GET` / `PUT` | `/api/me` | Yes | Read/update current user profile |
 
 ---
 

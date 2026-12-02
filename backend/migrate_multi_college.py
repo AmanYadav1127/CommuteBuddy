@@ -100,6 +100,12 @@ def run_migration(target_engine=None, db_file_path: Optional[str] = None) -> dic
         for table, col, typ in [
             ("users", "college_id", "INTEGER"),
             ("users", "is_admin", "BOOLEAN DEFAULT 0"),
+            ("users", "role", "VARCHAR(32) DEFAULT 'user'"),
+            ("users", "failed_login_attempts", "INTEGER DEFAULT 0"),
+            ("users", "locked_until", "DATETIME"),
+            ("otp_codes", "code_hash", "VARCHAR(128)"),
+            ("otp_codes", "purpose", "VARCHAR(32) DEFAULT 'signup'"),
+            ("otp_codes", "attempts", "INTEGER DEFAULT 0"),
             ("trips", "college_id", "INTEGER"),
             ("trips", "role", "TEXT DEFAULT 'rider'"),
             ("trips", "vehicle_type", "TEXT"),
@@ -125,11 +131,21 @@ def run_migration(target_engine=None, db_file_path: Optional[str] = None) -> dic
         from models import CarpoolRequest, CommuteLog, DistanceCache, Trip, User
 
         users_updated = 0
-        for u in db.query(User).filter(User.college_id == None).all():
-            cname = (u.college or "").strip().lower()
-            cid = colleges_by_name.get(cname) or colleges_by_short.get(cname) or mvit_id
-            u.college_id = cid
-            users_updated += 1
+        for u in db.query(User).all():
+            changed = False
+            if u.college_id is None:
+                cname = (u.college or "").strip().lower()
+                u.college_id = (
+                    colleges_by_name.get(cname) or colleges_by_short.get(cname) or mvit_id
+                )
+                users_updated += 1
+                changed = True
+            target_role = "admin" if u.is_admin else "user"
+            if getattr(u, "role", None) != target_role:
+                u.role = target_role
+                changed = True
+            if changed:
+                db.add(u)
         migrated_counts["users"] = users_updated
 
         trips_updated = 0

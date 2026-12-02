@@ -12,30 +12,54 @@ from __future__ import annotations
 import csv
 import json
 import os
+import secrets
 from typing import Any, Dict, List, Optional
+
+from dotenv import load_dotenv
 
 CONFIG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.dirname(CONFIG_DIR)
 
+# Load /backend/.env without overriding explicit process environment variables (used by tests)
+load_dotenv(os.path.join(BASE_DIR, ".env"), override=False)
+
 # ---------------------------------------------------------------------------
 # Auth / security & environment settings
 # ---------------------------------------------------------------------------
-SECRET_KEY = os.getenv(
-    "COMMUTEBUDDY_SECRET", "commute-buddy-college-project-secret-change-me"
+# Note: Never log or expose JWT_SECRET. If missing, generate a strong ephemeral key.
+JWT_SECRET = (
+    os.getenv("JWT_SECRET")
+    or os.getenv("COMMUTEBUDDY_SECRET")
+    or secrets.token_hex(32)
 )
+SECRET_KEY = JWT_SECRET  # backwards-compatible alias
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 1 week
-DEMO_MODE_OTP_BANNER = os.getenv("COMMUTEBUDDY_DEV_OTP", "true").lower() in (
-    "1",
-    "true",
-    "yes",
+ACCESS_TOKEN_MINUTES = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
+ACCESS_TOKEN_EXPIRE_MINUTES = ACCESS_TOKEN_MINUTES
+REFRESH_TOKEN_DAYS = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:3000").strip()
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in ("1", "true", "yes")
+DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")
+DEMO_MODE_OTP_BANNER = (
+    os.getenv("COMMUTEBUDDY_DEV_OTP", str(DEMO_MODE)).lower() in ("1", "true", "yes")
 )
 
 # ---------------------------------------------------------------------------
-# Database & ML paths
+# Database & ML paths (database-agnostic: swap DATABASE_URL for MySQL/Postgres)
 # ---------------------------------------------------------------------------
-DB_PATH = os.getenv("COMMUTEBUDDY_DB_PATH", os.path.join(BASE_DIR, "commutebuddy.db"))
-DATABASE_URL = f"sqlite:///{DB_PATH}"
+_explicit_db_path = os.getenv("COMMUTEBUDDY_DB_PATH")
+DB_PATH = _explicit_db_path or os.path.join(BASE_DIR, "commutebuddy.db")
+_env_db_url = os.getenv("DATABASE_URL")
+if _explicit_db_path:
+    DATABASE_URL = f"sqlite:///{_explicit_db_path}"
+elif _env_db_url:
+    if _env_db_url.startswith("sqlite:///./"):
+        rel = _env_db_url[len("sqlite:///./"):]
+        DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, rel)}"
+    else:
+        DATABASE_URL = _env_db_url
+else:
+    DATABASE_URL = f"sqlite:///{DB_PATH}"
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 KAGGLE_DIR = os.path.join(DATA_DIR, "kaggle")

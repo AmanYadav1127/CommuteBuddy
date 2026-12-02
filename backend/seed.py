@@ -113,6 +113,7 @@ def seed_users_and_trips(db, area_map: dict) -> list[User]:
             verified=True,
             verification_status="verified_college",
             is_admin=True,
+            role="admin",
             is_demo=False,
         )
         db.add(admin)
@@ -175,6 +176,7 @@ def seed_users_and_trips(db, area_map: dict) -> list[User]:
                 verified=True,
                 verification_status="verified_college",
                 is_admin=False,
+                role="user",
                 is_demo=True,
             )
             db.add(user)

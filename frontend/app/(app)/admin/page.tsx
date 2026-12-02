@@ -9,6 +9,7 @@ import {
   Loader2,
   RefreshCw,
   Shield,
+  ShieldAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -46,12 +47,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import type { CollegeItem } from "@/lib/types";
+import type { AuditLogItem, CollegeItem } from "@/lib/types";
 
 export default function AdminCollegesPage() {
   const { user } = useAuth();
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CollegeItem | null>(null);
   const [editForm, setEditForm] = useState({
@@ -68,10 +71,15 @@ export default function AdminCollegesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setColleges(await api.get<CollegeItem[]>("/api/admin/colleges"));
+      const [cols, logs] = await Promise.all([
+        api.get<CollegeItem[]>("/api/admin/colleges"),
+        api.get<AuditLogItem[]>("/api/admin/audit-logs").catch(() => []),
+      ]);
+      setColleges(cols);
+      setAuditLogs(logs);
     } catch (err) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to load colleges"
+        err instanceof Error ? err.message : "Failed to load admin records"
       );
     } finally {
       setLoading(false);
@@ -204,116 +212,177 @@ export default function AdminCollegesPage() {
       {loading ? (
         <Skeleton className="h-80 rounded-[24px]" />
       ) : (
-        <RevealOnScroll>
-          <GlassCard>
-            <div className="mb-4">
-              <p className="eyebrow">Directory records</p>
-              <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
-                Registered &amp; pending colleges ({colleges.length})
-              </h2>
-            </div>
+        <Tabs defaultValue="colleges" className="space-y-4">
+          <TabsList className="rounded-full">
+            <TabsTrigger value="colleges" className="rounded-full">
+              Colleges ({colleges.length})
+            </TabsTrigger>
+            <TabsTrigger value="audit" className="rounded-full">
+              Security Audit Log ({auditLogs.length})
+            </TabsTrigger>
+          </TabsList>
 
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>College</TableHead>
-                  <TableHead>Domains</TableHead>
-                  <TableHead>Coords</TableHead>
-                  <TableHead>Students</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {colleges.map((col) => (
-                  <TableRow key={col.id}>
-                    <TableCell>
-                      <p className="text-xs font-semibold">
-                        {col.name} ({col.short_name})
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {col.source}
-                      </p>
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      {col.email_domains.join(", ") || "—"}
-                    </TableCell>
-                    <TableCell className="text-xs tabular-nums">
-                      {col.lat.toFixed(4)}, {col.lng.toFixed(4)}
-                    </TableCell>
-                    <TableCell className="text-xs font-medium tabular-nums">
-                      {col.student_count}
-                    </TableCell>
-                    <TableCell>
-                      {col.is_active ? (
-                        <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
-                          Active
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="secondary"
-                          className="rounded-full bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
-                        >
-                          Pending
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1.5">
-                        {!col.is_active && (
-                          <Button
-                            size="sm"
-                            disabled={busy}
-                            className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
-                            onClick={() => approve(col)}
-                          >
-                            <Check className="size-3.5" aria-hidden="true" />{" "}
-                            Approve
-                          </Button>
-                        )}
-                        <Button
-                          size="icon-sm"
-                          variant="outline"
-                          aria-label={`Edit ${col.short_name}`}
-                          className="rounded-full"
-                          onClick={() => {
-                            setEditing(col);
-                            setEditForm({
-                              name: col.name,
-                              short_name: col.short_name,
-                              lat: String(col.lat),
-                              lng: String(col.lng),
-                              domains: col.email_domains.join(", "),
-                            });
-                          }}
-                        >
-                          <Edit3 className="size-3.5" aria-hidden="true" />
-                        </Button>
-                        <Button
-                          size="icon-sm"
-                          variant="outline"
-                          aria-label={`Merge ${col.short_name}`}
-                          className="rounded-full"
-                          onClick={() => {
-                            setMerging(col);
-                            const firstOther = colleges.find(
-                              (c) => c.id !== col.id
-                            );
-                            setMergeTarget(
-                              firstOther ? String(firstOther.id) : ""
-                            );
-                          }}
-                        >
-                          <GitMerge className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      </div>
-                    </TableCell>
+          <TabsContent value="colleges">
+            <RevealOnScroll>
+              <GlassCard>
+                <div className="mb-4">
+                  <p className="eyebrow">Directory records</p>
+                  <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                    Registered &amp; pending colleges ({colleges.length})
+                  </h2>
+                </div>
+
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>College</TableHead>
+                      <TableHead>Domains</TableHead>
+                      <TableHead>Coords</TableHead>
+                      <TableHead>Students</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {colleges.map((col) => (
+                      <TableRow key={col.id}>
+                        <TableCell>
+                          <p className="text-xs font-semibold">
+                            {col.name} ({col.short_name})
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {col.source}
+                          </p>
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {col.email_domains.join(", ") || "—"}
+                        </TableCell>
+                        <TableCell className="text-xs tabular-nums">
+                          {col.lat.toFixed(4)}, {col.lng.toFixed(4)}
+                        </TableCell>
+                        <TableCell className="text-xs font-medium tabular-nums">
+                          {col.student_count}
+                        </TableCell>
+                        <TableCell>
+                          {col.is_active ? (
+                            <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
+                              Active
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="secondary"
+                              className="rounded-full bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
+                            >
+                              Pending
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1.5">
+                            {!col.is_active && (
+                              <Button
+                                size="sm"
+                                disabled={busy}
+                                className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+                                onClick={() => approve(col)}
+                              >
+                                <Check className="size-3.5" aria-hidden="true" />{" "}
+                                Approve
+                              </Button>
+                            )}
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              aria-label={`Edit ${col.short_name}`}
+                              className="rounded-full"
+                              onClick={() => {
+                                setEditing(col);
+                                setEditForm({
+                                  name: col.name,
+                                  short_name: col.short_name,
+                                  lat: String(col.lat),
+                                  lng: String(col.lng),
+                                  domains: col.email_domains.join(", "),
+                                });
+                              }}
+                            >
+                              <Edit3 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              aria-label={`Merge ${col.short_name}`}
+                              className="rounded-full"
+                              onClick={() => {
+                                setMerging(col);
+                                const firstOther = colleges.find(
+                                  (c) => c.id !== col.id
+                                );
+                                setMergeTarget(
+                                  firstOther ? String(firstOther.id) : ""
+                                );
+                              }}
+                            >
+                              <GitMerge className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </GlassCard>
+            </RevealOnScroll>
+          </TabsContent>
+
+          <TabsContent value="audit">
+            <GlassCard>
+              <div className="mb-4 flex items-center gap-2.5">
+                <ShieldAlert className="size-4 lime-accent-text" aria-hidden="true" />
+                <div>
+                  <p className="eyebrow">Tamper-evident events</p>
+                  <h2 className="font-display text-lg uppercase tracking-tight">
+                    Security Audit Log (Latest {auditLogs.length})
+                  </h2>
+                </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Action</TableHead>
+                    <TableHead>User ID</TableHead>
+                    <TableHead>IP</TableHead>
+                    <TableHead>Details</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </GlassCard>
-        </RevealOnScroll>
+                </TableHeader>
+                <TableBody>
+                  {auditLogs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell className="text-xs text-muted-foreground tabular-nums">
+                        {new Date(log.created_at).toLocaleString()}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="rounded-full text-[10px]">
+                          {log.action}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs tabular-nums">
+                        {log.user_id ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-xs tabular-nums">
+                        {log.ip || "unknown"}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {log.details || "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </GlassCard>
+          </TabsContent>
+        </Tabs>
       )}
 
       <Dialog

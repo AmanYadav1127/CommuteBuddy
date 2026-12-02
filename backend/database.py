@@ -1,13 +1,18 @@
-"""SQLAlchemy database setup (SQLite)."""
+"""SQLAlchemy database setup (database-agnostic: SQLite default, MySQL-ready via DATABASE_URL)."""
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from config import DATABASE_URL
 
+# SQLite needs check_same_thread=False for FastAPI; other engines (MySQL/Postgres) do not.
+is_sqlite = DATABASE_URL.startswith("sqlite")
+connect_args = {"check_same_thread": False} if is_sqlite else {}
+
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False},  # needed for SQLite + FastAPI
+    connect_args=connect_args,
+    pool_pre_ping=True,
 )
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)

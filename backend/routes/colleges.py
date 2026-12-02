@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 
 from auth import get_current_user, require_admin
 from database import get_db
-from models import CarpoolRequest, College, CommuteLog, DistanceCache, Trip, User
-from schemas import AdminCollegeUpdate, AdminMergePayload, CollegeOut, UserOut
+from models import AuditLog, CarpoolRequest, College, CommuteLog, DistanceCache, Trip, User
+from schemas import AdminCollegeUpdate, AdminMergePayload, AuditLogOut, CollegeOut, UserOut
+from security import write_audit_log
 from serializers import college_to_out, user_to_out
 
 router = APIRouter(tags=["colleges"])
@@ -98,6 +99,12 @@ def admin_approve_college(
     col.is_active = True
     if col.source == "user submitted - pending admin approval":
         col.source = "admin approved - verify"
+    write_audit_log(
+        db,
+        "college_approve",
+        user_id=_admin.id,
+        details=f"Approved college {col.short_name} (#{col.id})",
+    )
     db.commit()
     db.refresh(col)
     count = db.query(User).filter(User.college_id == col.id).count()
@@ -199,3 +206,51 @@ def admin_switch_college(
     db.commit()
     db.refresh(current_user)
     return user_to_out(current_user, is_self=True)
+
+
+@router.get("/api/admin/audit-logs", response_model=list[AuditLogOut])
+def admin_audit_logs(
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(AuditLog)
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(100)
+        .all()
+    )
+    return [
+        AuditLogOut(
+            id=r.id,
+            user_id=r.user_id,
+            action=r.action,
+            ip=r.ip,
+            user_agent=r.user_agent,
+            details=r.details,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+@router.post("/api/admin/users/{user_id}/role", response_model=UserOut)
+def admin_set_user_role(
+    user_id: int,
+    role: str = Query(..., pattern="^(user|admin)$"),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    target.role = role
+    target.is_admin = role == "admin"
+    write_audit_log(
+        db,
+        "role_change",
+        user_id=admin.id,
+        details=f"Set user #{target.id} role={role}",
+    )
+    db.commit()
+    db.refresh(target)
+    return user_to_out(target, is_self=(target.id == admin.id))
