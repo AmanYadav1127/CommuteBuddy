@@ -1,23 +1,34 @@
 "use client";
 
-import { Building2, MapPin, Search, Users } from "lucide-react";
+import { Building2, MapPin, Plus, Search, Users } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { DataBadge } from "@/components/data-badge";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import type { CollegeItem } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export function CollegeDirectory() {
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
   const [query, setQuery] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     api
       .get<CollegeItem[]>("/api/colleges")
-      .then(setColleges)
-      .catch(() => undefined);
+      .then((rows) => {
+        // Put Sir MVIT first cleanly, keeping the rest sorted alphabetically/seed order
+        const sorted = [...rows].sort((a, b) => {
+          const aMvit = a.short_name.toLowerCase() === "mvit" ? 0 : 1;
+          const bMvit = b.short_name.toLowerCase() === "mvit" ? 0 : 1;
+          return aMvit - bMvit;
+        });
+        setColleges(sorted);
+      })
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
   }, []);
 
   const filtered = colleges.filter((c) => {
@@ -31,53 +42,96 @@ export function CollegeDirectory() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className="relative mx-auto max-w-md">
-        <Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+        <Search
+          className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
-          placeholder="Search Bengaluru colleges (e.g. MVIT, RVCE, BMSCE)..."
+          aria-label="Filter Bengaluru colleges"
+          placeholder="Search colleges (e.g. MVIT, RVCE, BMSCE)..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="pl-9"
+          className="h-11 rounded-full border-border bg-background/70 pl-10 pr-4 backdrop-blur-md"
         />
       </div>
 
-      {colleges.length === 0 ? (
+      {!loaded ? (
+        <div className="flex flex-wrap justify-center gap-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="h-14 w-56 animate-pulse rounded-full border border-border bg-secondary/50"
+            />
+          ))}
+        </div>
+      ) : colleges.length === 0 ? (
         <p className="text-center text-xs text-muted-foreground">
-          Start the backend server to view all registered colleges and student counts.
+          Start the backend server to view live college chips and student counts.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((col) => (
-            <Card key={col.id} className="transition-shadow hover:shadow-md">
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{col.name}</p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                      <MapPin className="size-3 shrink-0" /> {col.area || col.city}
-                    </p>
-                  </div>
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">
-                    {col.short_name}
-                  </Badge>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="flex items-center gap-1 font-medium text-teal-600 dark:text-teal-300">
-                    <Users className="size-3.5" /> {col.student_count} students
-                  </span>
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Building2 className="size-3" /> {col.email_domains[0] ?? "Custom"}
-                  </span>
-                </div>
-                {col.common_areas.length > 0 && (
-                  <p className="mt-2 truncate text-[11px] text-muted-foreground">
-                    Common pickups: {col.common_areas.slice(0, 3).join(", ")}
-                  </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          {filtered.map((col) => {
+            const isMvit = col.short_name.toLowerCase() === "mvit";
+            return (
+              <Link
+                key={col.id}
+                href={`/signup`}
+                className={cn(
+                  "group inline-flex items-center gap-3 rounded-full border px-4 py-2.5 text-left transition-all duration-200",
+                  "hover:-translate-y-0.5 backdrop-blur-md",
+                  isMvit
+                    ? "border-[#e8ff59]/60 bg-[#e8ff59]/12 shadow-[0_12px_28px_-14px_rgba(232,255,89,0.4)]"
+                    : "border-border bg-[var(--glass-bg)] hover:border-foreground/30"
                 )}
-              </CardContent>
-            </Card>
-          ))}
+              >
+                <span
+                  className={cn(
+                    "inline-flex size-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] uppercase",
+                    isMvit
+                      ? "bg-[#e8ff59] text-[#0e1311]"
+                      : "bg-secondary text-foreground"
+                  )}
+                >
+                  {col.short_name.slice(0, 4)}
+                </span>
+
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground sm:text-sm">
+                    <span className="truncate max-w-[180px] sm:max-w-[240px]">
+                      {col.name}
+                    </span>
+                    <DataBadge
+                      kind={col.source?.toLowerCase().includes("verified") ? "Real data" : "Estimate"}
+                    />
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="size-3" aria-hidden="true" />
+                      {col.area || col.city}
+                    </span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <Users className="size-3" aria-hidden="true" />
+                      {col.student_count} students
+                    </span>
+                    <span className="hidden items-center gap-1 sm:inline-flex">
+                      <Building2 className="size-3" aria-hidden="true" />
+                      {col.email_domains[0] ?? "Custom"}
+                    </span>
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+
+          <Link
+            href="/signup?addCollege=1"
+            className="inline-flex items-center gap-2 rounded-full border border-dashed border-[var(--lime)]/70 bg-background/60 px-5 py-3 text-xs font-bold tracking-[0.14em] uppercase transition-all hover:-translate-y-0.5 hover:bg-[var(--lime)] hover:text-[#0e1311]"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add my college
+          </Link>
         </div>
       )}
     </div>
