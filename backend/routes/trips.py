@@ -138,6 +138,13 @@ def create_trip(
         {"is_active": False}
     )
 
+    role = (payload.role or "rider").strip().lower()
+    if role not in ("rider", "driver"):
+        role = "rider"
+    vehicle_type = payload.vehicle_type.strip().lower() if payload.vehicle_type else None
+    seats_available = max(1, min(int(payload.seats_available or 1), 6))
+    fuel_cost = float(payload.fuel_cost) if payload.fuel_cost is not None else None
+
     trip = Trip(
         user_id=current_user.id,
         college_id=current_user.college_id or (user_col.id if user_col else None),
@@ -149,6 +156,10 @@ def create_trip(
         drop_lng=d_lng,
         departure_time=payload.departure_time,
         days_of_week=",".join(days),
+        role=role,
+        vehicle_type=vehicle_type,
+        seats_available=seats_available,
+        fuel_cost=fuel_cost,
         is_active=True,
     )
     db.add(trip)

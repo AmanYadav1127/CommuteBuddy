@@ -1,5 +1,6 @@
 """Business logic for the multi-college route planner and dashboard estimates."""
 
+import math
 from datetime import date, timedelta
 from typing import Dict, Optional
 
@@ -10,6 +11,7 @@ from config import (
     CO2_PER_KM,
     METRO_SLABS,
     MODE_PARAMS,
+    RIDE_LIMITS,
     get_fares_config,
     get_transit_config,
     nearest_transit_stops,
@@ -171,6 +173,11 @@ def build_route_options(
         origin_transit["has_bus_nearby"] and dest_transit["has_bus_nearby"]
     )
 
+    auto_max = int(RIDE_LIMITS.get("auto_max_riders", 3))
+    cab_max = int(RIDE_LIMITS.get("cab_max_riders", 4))
+    own_car_seats = int(RIDE_LIMITS.get("own_car_default_seats", 3))
+    own_car_rate = float(RIDE_LIMITS.get("own_car_per_km", 8.5))
+
     raw_options = []
     for mode in ["bus", "metro", "auto", "cab", "bike"]:
         if mode == "metro" and not metro_available:
@@ -180,28 +187,77 @@ def build_route_options(
 
         params = MODE_PARAMS[mode]
         estimate = _mode_estimate(mode, distance_km, multiplier)
+        total_cost = int(round(estimate["cost"]))
+
+        if mode in ("auto", "cab"):
+            category = "shared"
+            max_riders = auto_max if mode == "auto" else cab_max
+            shared_riders = max_riders
+            per_rider_cost = int(math.ceil(total_cost / max(shared_riders, 1)))
+            travel_together_note = None
+        else:
+            category = "solo"
+            max_riders = 1
+            shared_riders = 1
+            per_rider_cost = total_cost
+            travel_together_note = (
+                "Travel together: coordinate stop & departure time (₹0 split — individual ticket)"
+                if mode in ("bus", "metro")
+                else None
+            )
+
         raw_options.append(
             {
                 "mode": mode,
                 "label": params.get("label", mode.title()),
+                "category": category,
                 "time_minutes": int(round(estimate["time"])),
-                "cost": int(round(estimate["cost"])),
+                "cost": total_cost,
+                "per_rider_cost": per_rider_cost,
+                "max_riders": max_riders,
+                "shared_riders": shared_riders,
                 "distance_km": distance_km,
                 "available": True,
                 "best_for": [],
                 "notes": params.get("notes", ""),
+                "travel_together_note": travel_together_note,
                 "data_badge": params.get("data_badge", "Estimate"),
                 "source": params.get("source", "placeholder estimate - verify"),
             }
         )
 
-    cheapest = min(raw_options, key=lambda o: o["cost"])
+    # Add Own Car (driver-offered carpool) under Shared rides
+    cab_opt = next((o for o in raw_options if o["mode"] == "cab"), None)
+    own_car_total = int(round(max(20.0, distance_km * own_car_rate)))
+    own_car_riders = own_car_seats + 1  # driver + offered seats
+    raw_options.append(
+        {
+            "mode": "own_car",
+            "label": "Own Car Pool",
+            "category": "shared",
+            "time_minutes": cab_opt["time_minutes"] if cab_opt else int(round(distance_km / 38.0 * 60.0 * multiplier)),
+            "cost": own_car_total,
+            "per_rider_cost": int(math.ceil(own_car_total / max(own_car_riders, 1))),
+            "max_riders": own_car_seats,
+            "shared_riders": own_car_riders,
+            "distance_km": distance_km,
+            "available": True,
+            "best_for": [],
+            "notes": f"Estimated fuel split across driver + {own_car_seats} offered seat(s); exact split depends on driver's post.",
+            "travel_together_note": None,
+            "data_badge": "Assumed",
+            "source": RIDE_LIMITS.get("source", "own car fuel & seat split assumption"),
+        }
+    )
+
+    cheapest = min(raw_options, key=lambda o: o["per_rider_cost"] if o["category"] == "shared" else o["cost"])
     fastest = min(raw_options, key=lambda o: o["time_minutes"])
 
     def balanced_score(option: dict) -> float:
-        max_cost = max(o["cost"] for o in raw_options) or 1
+        eff_cost = option["per_rider_cost"] if option["category"] == "shared" else option["cost"]
+        max_cost = max((o["per_rider_cost"] if o["category"] == "shared" else o["cost"]) for o in raw_options) or 1
         max_time = max(o["time_minutes"] for o in raw_options) or 1
-        return (option["cost"] / max_cost) * 0.55 + (
+        return (eff_cost / max_cost) * 0.55 + (
             option["time_minutes"] / max_time
         ) * 0.45
 
@@ -247,6 +303,7 @@ def build_route_options(
         "traffic_multiplier": multiplier,
         "options": raw_options,
         "recommended_mode": balanced["mode"],
+        "ride_limits": RIDE_LIMITS,
         "transit_info": {
             "metro_available": metro_available,
             "bus_available": bus_available,

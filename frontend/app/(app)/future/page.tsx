@@ -11,12 +11,8 @@ import {
 
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
+import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 
 const ITEMS = [
   {
@@ -28,13 +24,13 @@ const ITEMS = [
   {
     icon: Radio,
     title: "Live GPS tracking",
-    text: "Share a live ride link so friends or family can follow the cab in real time.",
+    text: "Share a live ride link so friends or family can follow the carpool in real time.",
     tag: "High impact",
   },
   {
     icon: CreditCard,
     title: "In-app UPI payments",
-    text: "Split the fare automatically and settle instantly with UPI or a wallet.",
+    text: "Split the fare automatically and settle instantly with UPI or a student wallet.",
     tag: "Payments",
   },
   {
@@ -63,7 +59,7 @@ const ITEMS = [
   },
   {
     icon: ShieldCheck,
-    title: "Production SMTP / ID verification",
+    title: "Production SMTP / ID checks",
     text: "Replace the demo OTP banner with college SMTP email delivery and optional student ID checks.",
     tag: "Trust",
   },
@@ -71,63 +67,76 @@ const ITEMS = [
 
 export default function FutureScopePage() {
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Product roadmap"
         title="Future Scope"
-        description="Multi-college support is now live. Here is what comes next to grow CommuteBuddy into a production mobility platform."
+        description="Multi-college support and driver/rider carpool modes are live. Here is the production roadmap ahead."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {ITEMS.map((item) => (
-          <Card key={item.title}>
-            <CardHeader className="pb-2">
-              <span className="mb-2 flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500/15 to-blue-500/15 text-teal-600 dark:text-teal-300">
-                <item.icon className="size-5" />
-              </span>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-base">{item.title}</CardTitle>
-                <Badge variant="secondary" className="text-[10px]">
+        {ITEMS.map((item, idx) => (
+          <RevealOnScroll key={item.title} delayMs={idx * 45}>
+            <GlassCard interactive className="h-full">
+              <div className="flex items-start justify-between gap-2">
+                <span className="flex size-10 items-center justify-center rounded-2xl border border-border bg-secondary/70 text-foreground">
+                  <item.icon className="size-5 lime-accent-text" aria-hidden="true" />
+                </span>
+                <Badge variant="secondary" className="rounded-full text-[10px]">
                   {item.tag}
                 </Badge>
               </div>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">{item.text}</p>
-            </CardContent>
-          </Card>
+              <h2 className="font-display mt-4 text-base uppercase tracking-tight">
+                {item.title}
+              </h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {item.text}
+              </p>
+            </GlassCard>
+          </RevealOnScroll>
         ))}
       </div>
 
-      <Card className="mt-4 border-teal-500/20 bg-gradient-to-br from-teal-500/5 to-blue-500/5">
-        <CardHeader>
-          <CardTitle className="text-base">Suggested roadmap</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm text-muted-foreground">
-          <div className="flex gap-3">
-            <Badge className="bg-teal-600 text-white">Now</Badge>
-            <p>
-              Multi-college Bengaluru platform: DB Colleges table + admin
-              approval, USN + OTP auth, OSRM road distance cache, Kaggle daily
-              ML × direction-aware hourly curve, DBSCAN pickup/drop matching &amp;
-              OpenStreetMap.
-            </p>
+      <RevealOnScroll delayMs={120}>
+        <GlassCard highlighted>
+          <p className="eyebrow">Milestones</p>
+          <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+            Suggested roadmap
+          </h2>
+
+          <div className="mt-4 space-y-3 text-sm text-muted-foreground">
+            <div className="flex items-start gap-3">
+              <Badge className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]">
+                Now
+              </Badge>
+              <p>
+                Multi-college Bengaluru platform: DB Colleges table + admin
+                approval, USN + OTP auth, Shared vs Solo route planner + Offer a
+                seat, OSRM road distance cache, Kaggle ML × hourly curve, DBSCAN
+                matching &amp; OpenStreetMap.
+              </p>
+            </div>
+            <div className="flex items-start gap-3">
+              <Badge variant="secondary" className="rounded-full">
+                Next
+              </Badge>
+              <p>
+                Production SMTP OTP, UPI fare splitting, live GPS sharing, SOS
+                alerting and real student commute data collection.
+              </p>
+            </div>
+            <div className="flex items-start gap-3">
+              <Badge variant="secondary" className="rounded-full">
+                Later
+              </Badge>
+              <p>
+                Live BMTC / Namma Metro feeds, cross-city rollout, Kannada
+                localisation and a native mobile app.
+              </p>
+            </div>
           </div>
-          <div className="flex gap-3">
-            <Badge variant="secondary">Next</Badge>
-            <p>
-              Production SMTP OTP, UPI fare splitting, live GPS sharing, SOS
-              alerting and real student commute data collection.
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <Badge variant="secondary">Later</Badge>
-            <p>
-              Live BMTC / Namma Metro feeds, cross-city rollout, Kannada
-              localisation and a native mobile app.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </>
+        </GlassCard>
+      </RevealOnScroll>
+    </div>
   );
 }

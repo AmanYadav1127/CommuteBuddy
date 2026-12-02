@@ -56,5 +56,15 @@
    - No permanent scroll-locking bugs or 100svh world-panning traps on internal app pages; `Preloader` unlocks body cleanly and is skipped on repeat navigations (`sessionStorage`) and reduced motion.
 4. **Hardcoded Red Accent & Low-Contrast Pale Text**
    - Replaces `#c8203a` red and rose plaster tones with CommuteBuddy's `#0e1311` graphite, `#f2efe6` warm off-white, and `#e8ff59` lime accent, enforcing >= 4.5:1 contrast across both dark and light themes and preserving every existing `Real data`, `Estimate`, and `Assumed` badge.
-5. **No Backend / API / Logic Changes**
-   - Keeps all FastAPI endpoints, `AuthProvider`, `DemoButton`, `CollegeDirectory`, OSRM/Kaggle/Best-Time responses, and recharts integration 100% intact.
+5. **Preserved Core Data & API Bindings**
+   - Keeps existing FastAPI endpoints, `AuthProvider`, `DemoButton`, `CollegeDirectory`, OSRM/Kaggle/Best-Time responses, `Real data` / `Estimate` / `Assumed` badges, and recharts charts intact, with additive `ride_limits` (`auto_max_riders: 3`, `cab_max_riders: 4`) and optional `role="driver"|"rider"` trip fields.
+
+---
+
+## 3. Internal App-Page Design & Carpool-Focused Refinements
+
+- **App Shell & Mobile Navigation:** Floating frosted-glass sidebar (`md:flex`) with `#e8ff59` lime active pill, college-scoped top header, `Archivo Black` `PageHeader` titles, route fade/slide transitions (`cb-page-enter`), and a fixed 5-tab mobile bottom bar under `<760px`.
+- **Dashboard:** Hero strip with greeting + usual route + quick CTAs; 4 count-up KPI `StatCard`s with inline sparklines; solid-color Recharts bar charts including **`Carpool (your share)`** alongside **`Cab alone`** so monthly savings are clear; admin accounts excluded from `Recent matches`.
+- **Route Planner (`/planner`):** Explicitly splits modes into **Shared rides** (`Cab` max 4, `Auto` max 3, `Own Car Pool`) showing `"Split among N riders"` + per-rider cost, and **Solo options** (`BMTC Bus`, `Namma Metro`, `Bike`) showing individual fare with zero cost splitting and a separate **"Travel together"** stop-meetup callout for Bus & Metro.
+- **Carpool Matches (`/matches`):** Adds the **"Offer a seat"** toggle (`role="driver"`, `vehicle_type`, `seats_available`, `fuel_cost`), circular SVG match-score ring on `MatchCard`, pickup/drop/time chips, `"Request to join"` button with brief 3D kickflip transition (`cb-request-flip`), and admin/demo-admin exclusion.
+- **Best Time to Leave (`/best-time`):** Feeds real `POST /api/ml/best-time` output (`LEAVE HH:MM` / `SAVE X MIN`) directly into `<SplitFlap />` while preserving the Recharts slot chart, rain auto-refetch skeletons, data badges, and dev Sanity Check panel.

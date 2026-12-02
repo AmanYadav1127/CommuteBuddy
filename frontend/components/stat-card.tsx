@@ -1,45 +1,152 @@
-import type { LucideIcon } from "lucide-react";
+"use client";
 
-import { Card, CardContent } from "@/components/ui/card";
+import type { LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { GlassCard } from "@/components/ui/glass-card";
+import { cn } from "@/lib/utils";
+
+function useCountUp(target: number, durationMs = 650): number {
+  const [val, setVal] = useState(target);
+
+  useEffect(() => {
+    if (!Number.isFinite(target) || target === 0) {
+      const t = window.setTimeout(() => setVal(target), 0);
+      return () => clearTimeout(t);
+    }
+
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      const t = window.setTimeout(() => setVal(target), 0);
+      return () => clearTimeout(t);
+    }
+
+    const start = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVal(target * eased);
+      if (p < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setVal(target);
+      }
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return val;
+}
 
 export function StatCard({
   title,
   value,
+  numericValue,
+  prefix = "",
+  suffix = "",
+  decimals = 0,
   subtitle,
   icon: Icon,
-  tone = "teal",
+  highlighted = false,
+  sparkline = [34, 42, 38, 55, 62, 58, 76],
 }: {
   title: string;
   value: string;
+  numericValue?: number;
+  prefix?: string;
+  suffix?: string;
+  decimals?: number;
   subtitle?: string;
   icon: LucideIcon;
   tone?: "teal" | "blue" | "amber" | "green";
+  highlighted?: boolean;
+  sparkline?: number[];
 }) {
-  const tones = {
-    teal: "bg-teal-500/10 text-teal-600 dark:text-teal-300",
-    blue: "bg-blue-500/10 text-blue-600 dark:text-blue-300",
-    amber: "bg-amber-500/10 text-amber-600 dark:text-amber-300",
-    green: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
-  };
+  const animated = useCountUp(numericValue ?? 0);
+  const shownValue =
+    numericValue !== undefined
+      ? `${prefix}${
+          decimals > 0
+            ? animated.toFixed(decimals)
+            : Math.round(animated).toLocaleString("en-IN")
+        }${suffix}`
+      : value;
+
+  const min = Math.min(...sparkline);
+  const max = Math.max(...sparkline) || 1;
+  const points = sparkline
+    .map((pt, i) => {
+      const x = (i / Math.max(sparkline.length - 1, 1)) * 68 + 2;
+      const y = 20 - ((pt - min) / Math.max(max - min, 1)) * 14;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
 
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="flex items-start justify-between gap-3 p-4">
+    <GlassCard
+      highlighted={highlighted}
+      interactive
+      className="flex flex-col justify-between gap-3 p-5"
+    >
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{title}</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight">{value}</p>
-          {subtitle && (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {subtitle}
-            </p>
-          )}
+          <p className="text-[11px] font-bold tracking-[0.14em] uppercase text-muted-foreground">
+            {title}
+          </p>
+          <p
+            className={cn(
+              "font-display mt-2 text-2xl tracking-tight tabular-nums sm:text-3xl",
+              highlighted ? "lime-accent-text" : "text-foreground"
+            )}
+          >
+            {shownValue}
+          </p>
         </div>
         <span
-          className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tones[tone]}`}
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-xl border",
+            highlighted
+              ? "border-[#e8ff59] bg-[#e8ff59] text-[#0e1311]"
+              : "border-border bg-secondary/70 text-foreground"
+          )}
         >
-          <Icon className="size-4.5" />
+          <Icon className="size-4" aria-hidden="true" />
         </span>
-      </CardContent>
-    </Card>
+      </div>
+
+      <div className="flex items-end justify-between gap-2 pt-1">
+        {subtitle ? (
+          <p className="truncate text-[11px] text-muted-foreground">{subtitle}</p>
+        ) : (
+          <span />
+        )}
+        <svg
+          width="72"
+          height="24"
+          viewBox="0 0 72 24"
+          fill="none"
+          aria-hidden="true"
+          className={cn(
+            "shrink-0",
+            highlighted ? "lime-accent-text" : "text-muted-foreground/70"
+          )}
+        >
+          <polyline
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={points}
+          />
+        </svg>
+      </div>
+    </GlassCard>
   );
 }

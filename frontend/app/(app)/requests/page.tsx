@@ -8,16 +8,20 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
+import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
@@ -52,7 +56,7 @@ export default function RequestsPage() {
       await api.post(`/api/requests/${request.id}/respond`, { status });
       toast.success(
         status === "accepted"
-          ? `Carpool accepted with ${request.from_name}`
+          ? `Ride confirmed with ${request.from_name}`
           : `Request from ${request.from_name} declined`
       );
       await load();
@@ -64,22 +68,27 @@ export default function RequestsPage() {
   }
 
   const pending = data?.incoming.filter((r) => r.status === "pending").length ?? 0;
+  const acceptedCount = data
+    ? data.incoming.filter((r) => r.status === "accepted").length +
+      data.outgoing.filter((r) => r.status === "accepted").length
+    : 0;
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Ride coordination"
         title="My Requests"
-        description="Accept or decline carpool requests. Phone numbers are revealed only after a request is accepted."
+        description="Accept or decline carpool join requests. Phone numbers stay hidden until a request is accepted."
       >
-        <Button variant="outline" size="sm" onClick={load}>
-          <RefreshCw className="size-4" /> Refresh
+        <Button variant="outline" size="sm" onClick={load} className="rounded-full">
+          <RefreshCw className="size-4" aria-hidden="true" /> Refresh
         </Button>
       </PageHeader>
 
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-24 rounded-[24px]" />
           ))}
         </div>
       ) : error || !data ? (
@@ -87,94 +96,106 @@ export default function RequestsPage() {
           icon={RefreshCw}
           title="Could not load requests"
           description={error ?? "Something went wrong."}
-          action={<Button onClick={load}>Retry</Button>}
+          action={
+            <Button onClick={load} className="rounded-full">
+              Retry
+            </Button>
+          }
         />
       ) : (
         <>
-          <div className="mb-4 grid gap-3 sm:grid-cols-3">
-            <Card>
-              <CardContent className="flex items-center gap-3 p-4">
-                <Inbox className="size-5 text-amber-600" />
-                <div>
-                  <p className="text-xl font-bold">{pending}</p>
-                  <p className="text-xs text-muted-foreground">
-                    pending for you
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex items-center gap-3 p-4">
-                <Send className="size-5 text-blue-600" />
-                <div>
-                  <p className="text-xl font-bold">{data.outgoing.length}</p>
-                  <p className="text-xs text-muted-foreground">sent by you</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="flex items-center gap-3 p-4">
-                <ShieldCheck className="size-5 text-teal-600" />
-                <div>
-                  <p className="text-xl font-bold">
-                    {data.incoming.filter((r) => r.status === "accepted").length +
-                      data.outgoing.filter((r) => r.status === "accepted").length}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    accepted carpools
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              title="Pending for you"
+              value={String(pending)}
+              numericValue={pending}
+              subtitle="awaiting response"
+              icon={Inbox}
+              highlighted={pending > 0}
+            />
+            <StatCard
+              title="Sent by you"
+              value={String(data.outgoing.length)}
+              numericValue={data.outgoing.length}
+              subtitle="outgoing join requests"
+              icon={Send}
+            />
+            <StatCard
+              title="Confirmed carpools"
+              value={String(acceptedCount)}
+              numericValue={acceptedCount}
+              subtitle="contact shared securely"
+              icon={ShieldCheck}
+              highlighted={pending === 0 && acceptedCount > 0}
+            />
           </div>
 
           <Tabs defaultValue="incoming">
-            <TabsList>
-              <TabsTrigger value="incoming">
+            <TabsList className="rounded-full">
+              <TabsTrigger value="incoming" className="rounded-full">
                 Incoming ({data.incoming.length})
               </TabsTrigger>
-              <TabsTrigger value="outgoing">
+              <TabsTrigger value="outgoing" className="rounded-full">
                 Sent ({data.outgoing.length})
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="incoming" className="mt-3 space-y-2">
+            <TabsContent value="incoming" className="mt-4 space-y-3">
               {data.incoming.length === 0 ? (
                 <EmptyState
                   icon={Inbox}
                   title="No incoming requests"
-                  description="When a classmate asks to join your carpool it will appear here."
+                  description="Publish your trip or offer a seat on Carpool Matches so classmates can request to join."
+                  action={
+                    <Button asChild size="sm" className="rounded-full">
+                      <Link href="/matches">
+                        <Users className="size-4" aria-hidden="true" /> Browse
+                        Matches
+                      </Link>
+                    </Button>
+                  }
                 />
               ) : (
-                data.incoming.map((req) => (
-                  <RequestRow
-                    key={req.id}
-                    request={req}
-                    incoming
-                    busy={busyId === req.id}
-                    onRespond={respond}
-                  />
+                data.incoming.map((req, idx) => (
+                  <RevealOnScroll key={req.id} delayMs={idx * 40}>
+                    <RequestRow
+                      request={req}
+                      incoming
+                      busy={busyId === req.id}
+                      onRespond={respond}
+                    />
+                  </RevealOnScroll>
                 ))
               )}
             </TabsContent>
 
-            <TabsContent value="outgoing" className="mt-3 space-y-2">
+            <TabsContent value="outgoing" className="mt-4 space-y-3">
               {data.outgoing.length === 0 ? (
                 <EmptyState
                   icon={Send}
                   title="No sent requests"
-                  description="Find a classmate on the Carpool Matches page and request to join."
+                  description="Find a classmate along your corridor on Carpool Matches and request to join."
+                  action={
+                    <Button asChild size="sm" className="rounded-full">
+                      <Link href="/matches">
+                        <Users className="size-4" aria-hidden="true" /> Find
+                        classmates
+                      </Link>
+                    </Button>
+                  }
                 />
               ) : (
-                data.outgoing.map((req) => (
-                  <RequestRow key={req.id} request={req} busy={false} />
+                data.outgoing.map((req, idx) => (
+                  <RevealOnScroll key={req.id} delayMs={idx * 40}>
+                    <RequestRow request={req} busy={false} />
+                  </RevealOnScroll>
                 ))
               )}
             </TabsContent>
           </Tabs>
         </>
       )}
-    </>
+    </div>
   );
 }
 
@@ -192,77 +213,85 @@ function RequestRow({
   const verified = incoming ? request.from_verified : request.to_verified;
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold">
-              {incoming ? request.from_name : `To ${request.to_name}`}
-            </p>
-            {!verified && (
-              <Badge variant="secondary" className="text-[10px]">
-                Unverified
-              </Badge>
-            )}
-            {request.is_other_college && (
-              <Badge
-                variant="secondary"
-                className="bg-blue-500/15 text-[10px] text-blue-700 dark:text-blue-300"
-              >
-                Other college
-              </Badge>
-            )}
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${statusBadge(request.status)}`}
-            >
-              {request.status}
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {request.from_area} → {request.to_area} ·{" "}
-            {new Date(request.created_at).toLocaleString()}
+    <GlassCard
+      highlighted={request.status === "accepted"}
+      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-display text-sm uppercase tracking-tight">
+            {incoming ? request.from_name : `To ${request.to_name}`}
           </p>
-          {request.partner_phone && (
-            <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-teal-700 dark:text-teal-300">
-              <Phone className="size-3.5" /> Contact: {request.partner_phone}
-            </p>
+          {!verified && (
+            <Badge variant="secondary" className="rounded-full text-[10px]">
+              Unverified
+            </Badge>
           )}
-          {request.message && (
-            <p className="mt-1 text-xs italic text-muted-foreground">
-              “{request.message}”
-            </p>
+          {request.is_other_college && (
+            <Badge
+              variant="secondary"
+              className="rounded-full bg-sky-500/15 text-[10px] text-sky-700 dark:text-sky-300"
+            >
+              Other college
+            </Badge>
           )}
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize ${statusBadge(request.status)}`}
+          >
+            {request.status}
+          </span>
         </div>
-        {incoming && request.status === "pending" && onRespond && (
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() => onRespond(request, "accepted")}
-            >
-              {busy ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Check className="size-3.5" />
-              )}
-              Accept
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onRespond(request, "declined")}
-            >
-              <X className="size-3.5" /> Decline
-            </Button>
-          </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {request.from_area} → {request.to_area} ·{" "}
+          {new Date(request.created_at).toLocaleString()}
+        </p>
+        {request.partner_phone && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold lime-accent-text">
+            <Phone className="size-3.5" aria-hidden="true" /> Contact:{" "}
+            {request.partner_phone}
+          </p>
         )}
-        {!incoming && request.status === "accepted" && (
-          <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-            Carpool confirmed
-          </Badge>
+        {request.message && (
+          <p className="mt-1 text-xs italic text-muted-foreground">
+            “{request.message}”
+          </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+
+      {incoming && request.status === "pending" && onRespond && (
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+            disabled={busy}
+            onClick={() => onRespond(request, "accepted")}
+          >
+            {busy ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Check className="size-3.5" aria-hidden="true" />
+            )}
+            Accept
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="rounded-full"
+            disabled={busy}
+            onClick={() => onRespond(request, "declined")}
+          >
+            <X className="size-3.5" aria-hidden="true" /> Decline
+          </Button>
+        </div>
+      )}
+      {!incoming && request.status === "accepted" && (
+        <Badge
+          variant="secondary"
+          className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+        >
+          Carpool confirmed
+        </Badge>
+      )}
+    </GlassCard>
   );
 }

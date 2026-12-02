@@ -105,6 +105,10 @@ export interface Trip {
   drop_lng: number;
   departure_time: string;
   days_of_week: string[];
+  role?: "rider" | "driver" | string;
+  vehicle_type?: string | null;
+  seats_available?: number;
+  fuel_cost?: number | null;
   is_active: boolean;
   created_at: string;
 }
@@ -112,12 +116,17 @@ export interface Trip {
 export interface RouteOption {
   mode: string;
   label: string;
+  category?: "shared" | "solo" | string;
   time_minutes: number;
   cost: number;
+  per_rider_cost?: number;
+  max_riders?: number;
+  shared_riders?: number;
   distance_km: number;
   available: boolean;
   best_for: string[];
   notes: string;
+  travel_together_note?: string | null;
   data_badge: string;
   source: string;
 }
@@ -145,6 +154,12 @@ export interface RouteCompareResponse {
   traffic_multiplier: number;
   options: RouteOption[];
   recommended_mode: string;
+  ride_limits?: {
+    auto_max_riders?: number;
+    cab_max_riders?: number;
+    own_car_default_seats?: number;
+    bike_pillion_max_riders?: number;
+  };
   transit_info: {
     metro_available?: boolean;
     bus_available?: boolean;
@@ -191,6 +206,10 @@ export interface Match {
   cost_split: number;
   cab_total: number;
   seats: number;
+  role?: "rider" | "driver" | string;
+  vehicle_type?: string | null;
+  seats_available?: number;
+  fuel_cost?: number | null;
   has_pending_request: boolean;
   request_status: "none" | "pending" | "accepted" | "declined";
 }

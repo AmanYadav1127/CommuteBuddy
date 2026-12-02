@@ -160,6 +160,10 @@ class Trip(Base):
     drop_lng = Column(Float, nullable=False)
     departure_time = Column(String, nullable=False)  # "HH:MM"
     days_of_week = Column(String, default="Mon,Tue,Wed,Thu,Fri")
+    role = Column(String, default="rider")  # "rider" | "driver"
+    vehicle_type = Column(String, nullable=True)  # "car" | "bike" | "cab" | "auto" | "bus" | "metro"
+    seats_available = Column(Integer, default=1)
+    fuel_cost = Column(Float, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

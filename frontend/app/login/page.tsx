@@ -9,13 +9,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -51,11 +45,18 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-500/10 via-background to-blue-500/10 px-4 py-10">
+    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-40 left-1/2 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--lime)_14%,transparent),transparent)] blur-3xl" />
+      </div>
+
       <div className="absolute left-4 top-4">
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" asChild className="rounded-full">
           <Link href="/">
-            <ArrowLeft className="size-4" /> Home
+            <ArrowLeft className="size-4" aria-hidden="true" /> Home
           </Link>
         </Button>
       </div>
@@ -63,79 +64,90 @@ export default function LoginPage() {
         <ThemeToggle />
       </div>
 
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="text-center">
-          <span className="mx-auto mb-2 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-md">
-            <Bus className="size-6" />
+      <GlassCard highlighted className="w-full max-w-md p-6 sm:p-8">
+        <div className="text-center">
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[#0e1311]">
+            <Bus className="size-6" aria-hidden="true" />
           </span>
-          <CardTitle className="text-xl">Log in to CommuteBuddy</CardTitle>
-          <CardDescription>
-            Multi-college commute planner &amp; carpool matcher.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="email">College or personal email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="1mv24is013@mvit.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <LogIn className="size-4" />
-              )}
-              Log in
-            </Button>
-          </form>
-
-          <div className="mt-4 space-y-2 rounded-lg border border-dashed bg-muted/40 p-3 text-xs">
-            <p className="font-medium">Quick-fill demo accounts</p>
-            <div className="flex flex-wrap gap-1.5">
-              {DEMO_PRESETS.map((p) => (
-                <Button
-                  key={p.email}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => {
-                    setEmail(p.email);
-                    setPassword(p.pass);
-                  }}
-                >
-                  {p.label}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            New here?{" "}
-            <Link href="/signup" className="font-medium text-primary hover:underline">
-              Create an account
-            </Link>
+          <p className="eyebrow">Welcome back</p>
+          <h1 className="font-display mt-1 text-2xl uppercase tracking-tight">
+            Log in
+          </h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Multi-college commute planner &amp; shared ride matcher.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+
+        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="email">College or personal email</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="1mv23cs001@sirmvit.edu.in"
+              className="rounded-xl"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              id="password"
+              type="password"
+              placeholder="••••••••"
+              className="rounded-xl"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
+          <Button
+            type="submit"
+            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            disabled={loading}
+          >
+            {loading ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogIn className="size-4" aria-hidden="true" />
+            )}
+            Log in
+          </Button>
+        </form>
+
+        <div className="mt-5 space-y-2 rounded-2xl border border-dashed border-border bg-background/50 p-3.5 text-xs">
+          <p className="font-semibold">Quick-fill demo accounts</p>
+          <div className="flex flex-wrap gap-1.5">
+            {DEMO_PRESETS.map((p) => (
+              <Button
+                key={p.email}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 rounded-full text-xs"
+                onClick={() => {
+                  setEmail(p.email);
+                  setPassword(p.pass);
+                }}
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <p className="mt-5 text-center text-sm text-muted-foreground">
+          New here?{" "}
+          <Link
+            href="/signup"
+            className="font-semibold lime-accent-text hover:underline"
+          >
+            Create an account
+          </Link>
+        </p>
+      </GlassCard>
     </div>
   );
 }

@@ -40,6 +40,7 @@ def get_dashboard(
     cost_by_mode = {
         option["mode"]: option["cost"] * trips_per_month
         for option in route["options"]
+        if option["mode"] != "own_car"
     }
 
     distance_km = float(route["distance_km"])
@@ -83,6 +84,7 @@ def get_dashboard(
     matches = find_matches(current_user, db, window_min=20, cross_college=False)
     cab_monthly = cost_by_mode.get("cab", 0)
     carpool_monthly = matches["per_person_cost"] * trips_per_month
+    cost_by_mode["carpool_share"] = int(carpool_monthly)
     money_saved = max(cab_monthly - carpool_monthly, 0) if matches["count"] > 0 else 0
 
     seats = max(matches["seats"], 1)

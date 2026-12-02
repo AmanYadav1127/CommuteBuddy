@@ -5,6 +5,7 @@ import {
   Bus,
   ClipboardPlus,
   Clock,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
@@ -50,6 +51,14 @@ const BASE_NAV_ITEMS = [
   { href: "/future", label: "Future Scope", icon: Sparkles },
 ];
 
+const MOBILE_BOTTOM_TABS = [
+  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { href: "/planner", label: "Planner", icon: Route },
+  { href: "/matches", label: "Carpool", icon: Users },
+  { href: "/best-time", label: "Timing", icon: Clock },
+  { href: "/requests", label: "Requests", icon: Send },
+];
+
 function initials(name: string) {
   return name
     .split(" ")
@@ -72,7 +81,7 @@ function NavLinks({
     : BASE_NAV_ITEMS;
 
   return (
-    <nav className="flex flex-col gap-1">
+    <nav aria-label="Primary app navigation" className="flex flex-col gap-1">
       {items.map((item) => {
         const active = pathname === item.href;
         const Icon = item.icon;
@@ -81,15 +90,22 @@ function NavLinks({
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "group flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition-all duration-200",
               active
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-[var(--lime)] font-bold text-[#0e1311] shadow-[0_12px_28px_-14px_rgba(232,255,89,0.55)]"
+                : "text-muted-foreground hover:bg-secondary/80 hover:text-foreground"
             )}
           >
-            <Icon className="size-4" />
-            {item.label}
+            <Icon
+              className={cn(
+                "size-4 shrink-0 transition-transform duration-200 group-hover:scale-105",
+                active ? "text-[#0e1311]" : "text-muted-foreground group-hover:text-foreground"
+              )}
+              aria-hidden="true"
+            />
+            <span className="truncate">{item.label}</span>
           </Link>
         );
       })}
@@ -99,15 +115,15 @@ function NavLinks({
 
 function Brand({ collegeLabel }: { collegeLabel: string }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-md">
-        <Bus className="size-5" />
+    <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--lime)] text-[#0e1311] shadow-sm">
+        <Bus className="size-5" aria-hidden="true" />
       </span>
       <span className="min-w-0 leading-tight">
-        <span className="block text-sm font-bold tracking-tight">
+        <span className="font-display block text-sm uppercase tracking-tight text-foreground">
           CommuteBuddy
         </span>
-        <span className="block truncate text-[11px] text-muted-foreground">
+        <span className="block truncate text-[11px] font-medium text-muted-foreground">
           {collegeLabel}
         </span>
       </span>
@@ -134,7 +150,9 @@ function AdminCollegeSwitcher() {
     try {
       const updated = await api.post<User>(`/api/admin/switch-college/${val}`);
       setUser(updated);
-      toast.success(`Switched campus context to ${updated.college_short_name || updated.college}`);
+      toast.success(
+        `Switched campus context to ${updated.college_short_name || updated.college}`
+      );
       window.location.reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not switch college");
@@ -142,15 +160,15 @@ function AdminCollegeSwitcher() {
   }
 
   return (
-    <div className="mb-3 rounded-lg border border-dashed bg-muted/40 p-2.5">
-      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="mb-4 rounded-2xl border border-dashed border-border bg-secondary/45 p-3">
+      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
         Admin college switcher
       </p>
       <Select
         value={user.college_id ? String(user.college_id) : undefined}
         onValueChange={onSwitch}
       >
-        <SelectTrigger className="h-8 text-xs">
+        <SelectTrigger className="h-8 rounded-xl bg-background/70 text-xs">
           <SelectValue placeholder="Switch campus" />
         </SelectTrigger>
         <SelectContent>
@@ -172,33 +190,34 @@ function UserFooter() {
 
   const statusLabel =
     user.verification_status === "verified_college"
-      ? "Verified college student"
+      ? "Verified student"
       : user.verification_status === "unverified_pending_college"
-      ? "Unverified · college pending"
+      ? "Pending campus"
       : "Unverified";
 
   return (
-    <div className="rounded-xl border bg-muted/40 p-3">
+    <div className="rounded-2xl border border-border bg-secondary/45 p-3">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-blue-600 text-xs font-bold text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--lime)] font-display text-xs text-[#0e1311]">
           {initials(user.name)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{user.name}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
           <p className="truncate text-[11px] text-muted-foreground">
             {user.usn ? `${user.usn} · ` : ""}
             {user.branch} · Sem {user.semester}
           </p>
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-1">
+      <div className="mt-2.5 flex items-center justify-between gap-1">
         <Badge
           variant="secondary"
-          className={
+          className={cn(
+            "rounded-full text-[10px] font-semibold",
             user.verified
-              ? "bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300"
-              : "bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
-          }
+              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+              : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+          )}
         >
           {statusLabel}
         </Badge>
@@ -211,7 +230,7 @@ function UserFooter() {
             router.push("/");
           }}
         >
-          <LogOut className="size-3.5" />
+          <LogOut className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
     </div>
@@ -220,55 +239,98 @@ function UserFooter() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const collegeLabel =
-    user?.college_short_name || user?.college || "Bengaluru Colleges";
+
+  const collegeShort = user?.college_short_name || user?.college || "Bengaluru";
+  const collegeFull = user?.college || "Bengaluru Colleges";
 
   return (
-    <div className="min-h-screen bg-muted/20">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-background p-4 lg:flex">
-        <div className="flex items-center justify-between gap-2">
-          <Brand collegeLabel={collegeLabel} />
+    <div className="relative min-h-screen bg-background text-foreground">
+      {/* Subtle radial atmosphere */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-40 right-0 h-[420px] w-[520px] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--lime)_10%,transparent),transparent)] blur-3xl" />
+      </div>
+
+      {/* Frosted glass sidebar (>= 760px / md breakpoint) */}
+      <aside className="fixed inset-y-3 left-3 z-30 hidden w-64 flex-col rounded-[24px] border border-[var(--glass-border)] bg-[var(--glass-bg)] p-4 shadow-[var(--glass-shadow)] backdrop-blur-2xl md:flex">
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <Brand collegeLabel={collegeShort} />
           <ThemeToggle />
         </div>
-        <div className="mt-5 flex-1 overflow-y-auto">
+        <div className="mt-4 flex-1 overflow-y-auto pr-0.5">
           <AdminCollegeSwitcher />
           <NavLinks isAdmin={Boolean(user?.is_admin)} />
         </div>
-        <UserFooter />
+        <div className="pt-3">
+          <UserFooter />
+        </div>
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
-        <Brand collegeLabel={collegeLabel} />
+      {/* Mobile top bar (< 760px / md) */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/85 px-4 backdrop-blur-xl md:hidden">
+        <Brand collegeLabel={collegeShort} />
         <div className="flex items-center gap-1">
           <ThemeToggle />
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Open menu"
+            aria-label="Open full navigation drawer"
             onClick={() => setOpen(true)}
           >
-            <Menu className="size-5" />
+            <Menu className="size-5" aria-hidden="true" />
           </Button>
         </div>
       </header>
 
+      {/* Desktop subtle frosted top bar displaying active college name */}
+      <header className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-border bg-background/75 px-8 backdrop-blur-xl md:flex md:pl-[18.25rem]">
+        <div className="flex min-w-0 items-center gap-2.5 text-xs">
+          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--lime)]/15 lime-accent-text">
+            <GraduationCap className="size-3.5" aria-hidden="true" />
+          </span>
+          <span className="truncate font-semibold text-foreground">{collegeFull}</span>
+          {user?.home_area ? (
+            <span className="hidden truncate text-muted-foreground lg:inline">
+              · Usual pickup: {user.home_area}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          {user?.is_admin ? (
+            <Badge className="rounded-full bg-[var(--lime)] text-[#0e1311] font-bold text-[10px]">
+              Admin Mode
+            </Badge>
+          ) : null}
+          <Link
+            href="/profile"
+            className="rounded-full border border-border bg-secondary/60 px-3 py-1 font-medium text-foreground transition-colors hover:border-foreground/30"
+          >
+            {user?.name?.split(" ")[0] || "Account"}
+          </Link>
+        </div>
+      </header>
+
+      {/* Mobile Drawer for full link access */}
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-label="Navigation menu">
           <div
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-black/55 backdrop-blur-sm"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 flex w-72 flex-col bg-background p-4 shadow-xl">
+          <div className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-border bg-background p-4 shadow-2xl">
             <div className="flex items-center justify-between">
-              <Brand collegeLabel={collegeLabel} />
+              <Brand collegeLabel={collegeShort} />
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="Close menu"
+                aria-label="Close navigation menu"
                 onClick={() => setOpen(false)}
               >
-                <X className="size-5" />
+                <X className="size-5" aria-hidden="true" />
               </Button>
             </div>
             <div className="mt-5 flex-1 overflow-y-auto">
@@ -283,11 +345,41 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="lg:pl-64">
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-          {children}
+      {/* Main Content with clean route-transition fade + slide */}
+      <main className="md:pl-[17.5rem]">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pb-12 lg:px-8">
+          <div key={pathname} className="cb-page-enter">
+            {children}
+          </div>
         </div>
       </main>
+
+      {/* Mobile bottom tab bar (< 760px / md) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/90 px-1 py-1.5 backdrop-blur-xl md:hidden"
+      >
+        {MOBILE_BOTTOM_TABS.map((tab) => {
+          const active = pathname === tab.href;
+          const Icon = tab.icon;
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition-colors",
+                active
+                  ? "bg-[var(--lime)] text-[#0e1311] font-bold"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className="size-4" aria-hidden="true" />
+              <span className="truncate">{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

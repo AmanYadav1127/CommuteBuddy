@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  Building2,
   Check,
+  Clock,
   Edit3,
   GitMerge,
   Loader2,
@@ -14,9 +16,9 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -24,8 +26,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import {
   Select,
   SelectContent,
@@ -33,6 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -65,7 +70,9 @@ export default function AdminCollegesPage() {
     try {
       setColleges(await api.get<CollegeItem[]>("/api/admin/colleges"));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load colleges");
+      toast.error(
+        err instanceof Error ? err.message : "Failed to load colleges"
+      );
     } finally {
       setLoading(false);
     }
@@ -78,14 +85,18 @@ export default function AdminCollegesPage() {
 
   if (!user?.is_admin) {
     return (
-      <>
-        <PageHeader title="Admin Colleges" />
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Campus moderation"
+          title="Admin Colleges"
+          description="Approve user-submitted colleges, edit domains/coordinates, or merge duplicates."
+        />
         <EmptyState
           icon={Shield}
           title="Admin access required"
           description="Log in as admin@commutebuddy.in (password: admin123) to approve, edit or merge colleges."
         />
-      </>
+      </div>
     );
   }
 
@@ -143,112 +154,172 @@ export default function AdminCollegesPage() {
     }
   }
 
+  const activeCount = colleges.filter((c) => c.is_active).length;
+  const pendingCount = colleges.length - activeCount;
+
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Multi-college directory"
         title="Admin — Colleges"
         description="Approve user-submitted colleges, edit coordinates/domains, or merge duplicates."
       >
-        <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-          <RefreshCw className="size-4" /> Refresh
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={load}
+          disabled={loading}
+          className="rounded-full"
+        >
+          <RefreshCw className="size-4" aria-hidden="true" /> Refresh
         </Button>
       </PageHeader>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">
-            Registered &amp; pending colleges ({colleges.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>College</TableHead>
-                <TableHead>Domains</TableHead>
-                <TableHead>Coords</TableHead>
-                <TableHead>Students</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {colleges.map((col) => (
-                <TableRow key={col.id}>
-                  <TableCell>
-                    <p className="text-xs font-semibold">
-                      {col.name} ({col.short_name})
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">{col.source}</p>
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    {col.email_domains.join(", ") || "—"}
-                  </TableCell>
-                  <TableCell className="text-xs">
-                    {col.lat.toFixed(4)}, {col.lng.toFixed(4)}
-                  </TableCell>
-                  <TableCell className="text-xs font-medium">
-                    {col.student_count}
-                  </TableCell>
-                  <TableCell>
-                    {col.is_active ? (
-                      <Badge className="bg-emerald-600 text-[10px] text-white">
-                        Active
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary" className="bg-amber-500/15 text-[10px] text-amber-700">
-                        Pending
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {!col.is_active && (
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => approve(col)}
-                        >
-                          <Check className="size-3.5" /> Approve
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEditing(col);
-                          setEditForm({
-                            name: col.name,
-                            short_name: col.short_name,
-                            lat: String(col.lat),
-                            lng: String(col.lng),
-                            domains: col.email_domains.join(", "),
-                          });
-                        }}
-                      >
-                        <Edit3 className="size-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setMerging(col);
-                          const firstOther = colleges.find((c) => c.id !== col.id);
-                          setMergeTarget(firstOther ? String(firstOther.id) : "");
-                        }}
-                      >
-                        <GitMerge className="size-3.5" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          title="Total campuses"
+          value={String(colleges.length)}
+          numericValue={colleges.length}
+          subtitle="in SQLite directory"
+          icon={Building2}
+        />
+        <StatCard
+          title="Active campuses"
+          value={String(activeCount)}
+          numericValue={activeCount}
+          subtitle="visible to all students"
+          icon={Check}
+          highlighted={activeCount > 0}
+        />
+        <StatCard
+          title="Pending approval"
+          value={String(pendingCount)}
+          numericValue={pendingCount}
+          subtitle="user pin submissions"
+          icon={Clock}
+          highlighted={pendingCount > 0}
+        />
+      </div>
 
-      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+      {loading ? (
+        <Skeleton className="h-80 rounded-[24px]" />
+      ) : (
+        <RevealOnScroll>
+          <GlassCard>
+            <div className="mb-4">
+              <p className="eyebrow">Directory records</p>
+              <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                Registered &amp; pending colleges ({colleges.length})
+              </h2>
+            </div>
+
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>College</TableHead>
+                  <TableHead>Domains</TableHead>
+                  <TableHead>Coords</TableHead>
+                  <TableHead>Students</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {colleges.map((col) => (
+                  <TableRow key={col.id}>
+                    <TableCell>
+                      <p className="text-xs font-semibold">
+                        {col.name} ({col.short_name})
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {col.source}
+                      </p>
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      {col.email_domains.join(", ") || "—"}
+                    </TableCell>
+                    <TableCell className="text-xs tabular-nums">
+                      {col.lat.toFixed(4)}, {col.lng.toFixed(4)}
+                    </TableCell>
+                    <TableCell className="text-xs font-medium tabular-nums">
+                      {col.student_count}
+                    </TableCell>
+                    <TableCell>
+                      {col.is_active ? (
+                        <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
+                          Active
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="secondary"
+                          className="rounded-full bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
+                        >
+                          Pending
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
+                        {!col.is_active && (
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+                            onClick={() => approve(col)}
+                          >
+                            <Check className="size-3.5" aria-hidden="true" />{" "}
+                            Approve
+                          </Button>
+                        )}
+                        <Button
+                          size="icon-sm"
+                          variant="outline"
+                          aria-label={`Edit ${col.short_name}`}
+                          className="rounded-full"
+                          onClick={() => {
+                            setEditing(col);
+                            setEditForm({
+                              name: col.name,
+                              short_name: col.short_name,
+                              lat: String(col.lat),
+                              lng: String(col.lng),
+                              domains: col.email_domains.join(", "),
+                            });
+                          }}
+                        >
+                          <Edit3 className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="icon-sm"
+                          variant="outline"
+                          aria-label={`Merge ${col.short_name}`}
+                          className="rounded-full"
+                          onClick={() => {
+                            setMerging(col);
+                            const firstOther = colleges.find(
+                              (c) => c.id !== col.id
+                            );
+                            setMergeTarget(
+                              firstOther ? String(firstOther.id) : ""
+                            );
+                          }}
+                        >
+                          <GitMerge className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </GlassCard>
+        </RevealOnScroll>
+      )}
+
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Edit {editing?.short_name}</DialogTitle>
@@ -258,7 +329,9 @@ export default function AdminCollegesPage() {
               <Label>Name</Label>
               <Input
                 value={editForm.name}
-                onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                onChange={(e) =>
+                  setEditForm((f) => ({ ...f, name: e.target.value }))
+                }
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -275,14 +348,18 @@ export default function AdminCollegesPage() {
                 <Label>Lat</Label>
                 <Input
                   value={editForm.lat}
-                  onChange={(e) => setEditForm((f) => ({ ...f, lat: e.target.value }))}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, lat: e.target.value }))
+                  }
                 />
               </div>
               <div className="space-y-1">
                 <Label>Lng</Label>
                 <Input
                   value={editForm.lng}
-                  onChange={(e) => setEditForm((f) => ({ ...f, lng: e.target.value }))}
+                  onChange={(e) =>
+                    setEditForm((f) => ({ ...f, lng: e.target.value }))
+                  }
                 />
               </div>
             </div>
@@ -297,18 +374,31 @@ export default function AdminCollegesPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)}>
+            <Button
+              variant="outline"
+              onClick={() => setEditing(null)}
+              className="rounded-full"
+            >
               Cancel
             </Button>
-            <Button onClick={saveEdit} disabled={busy}>
-              {busy && <Loader2 className="size-4 animate-spin" />}
+            <Button
+              onClick={saveEdit}
+              disabled={busy}
+              className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+            >
+              {busy && (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              )}
               Save
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={merging !== null} onOpenChange={(o) => !o && setMerging(null)}>
+      <Dialog
+        open={merging !== null}
+        onOpenChange={(o) => !o && setMerging(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Merge {merging?.name}</DialogTitle>
@@ -333,16 +423,27 @@ export default function AdminCollegesPage() {
             </Select>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setMerging(null)}>
+            <Button
+              variant="outline"
+              onClick={() => setMerging(null)}
+              className="rounded-full"
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={doMerge} disabled={busy}>
-              {busy && <Loader2 className="size-4 animate-spin" />}
+            <Button
+              variant="destructive"
+              onClick={doMerge}
+              disabled={busy}
+              className="rounded-full"
+            >
+              {busy && (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              )}
               Merge &amp; delete duplicate
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

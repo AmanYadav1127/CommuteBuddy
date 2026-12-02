@@ -1,20 +1,24 @@
 "use client";
 
-import { AlertTriangle, BarChart3, CheckCircle2, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Brain,
+  CheckCircle2,
+  Database,
+  RefreshCw,
+  TrendingUp,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { DataBadge } from "@/components/data-badge";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
+import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -38,7 +42,9 @@ export default function ModelReportPage() {
     try {
       setReport(await api.get<ModelReportResponse>("/api/ml/model-report"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load model report");
+      setError(
+        err instanceof Error ? err.message : "Could not load model report"
+      );
     } finally {
       setLoading(false);
     }
@@ -49,81 +55,96 @@ export default function ModelReportPage() {
   }, [load]);
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Evaluation & diagnostics"
         title="Model Report"
-        description="Full evaluation of the leakage-free pre-trip traffic speed model, time-based split, charts, and honest limitations."
+        description="Leakage-free pre-trip speed model evaluation on time-based Kaggle splits, charts, and honest limitations."
       >
-        <Button variant="outline" size="sm" onClick={load}>
-          <RefreshCw className="size-4" /> Refresh
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={load}
+          className="rounded-full"
+        >
+          <RefreshCw className="size-4" aria-hidden="true" /> Refresh
         </Button>
       </PageHeader>
 
       {loading ? (
         <div className="space-y-4">
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-64 rounded-xl" />
+          <div className="grid gap-4 sm:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-32 rounded-[24px]" />
+            ))}
+          </div>
+          <Skeleton className="h-64 rounded-[24px]" />
         </div>
       ) : error || !report ? (
         <EmptyState
           icon={BarChart3}
           title="Could not load model report"
           description={error ?? "Missing report metadata."}
-          action={<Button onClick={load}>Retry</Button>}
+          action={
+            <Button onClick={load} className="rounded-full">
+              Retry
+            </Button>
+          }
         />
       ) : (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Selected model</p>
-                <p className="mt-1 text-lg font-bold">{report.best_model.name}</p>
-                <DataBadge kind="Real data" label="Kaggle" />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Holdout Test MAE</p>
-                <p className="mt-1 text-2xl font-bold">
-                  {report.best_model.test_mae} km/h
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  RMSE {report.best_model.rmse} km/h
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Holdout Test R²</p>
-                <p className="mt-1 text-2xl font-bold">{report.best_model.r2}</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Pre-trip features only (no leakage)
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-xs text-muted-foreground">Dataset &amp; Split</p>
-                <p className="mt-1 text-lg font-bold">
-                  {report.dataset.rows.toLocaleString()} rows
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {report.dataset.train_rows} train / {report.dataset.test_rows} test
-                </p>
-              </CardContent>
-            </Card>
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              title="Selected model"
+              value={report.best_model.name}
+              subtitle="Kaggle real daily data"
+              icon={Brain}
+              highlighted
+            />
+            <StatCard
+              title="Holdout Test MAE"
+              value={`${report.best_model.test_mae} km/h`}
+              numericValue={report.best_model.test_mae}
+              decimals={3}
+              suffix=" km/h"
+              subtitle={`RMSE ${report.best_model.rmse} km/h`}
+              icon={TrendingUp}
+            />
+            <StatCard
+              title="Holdout Test R²"
+              value={String(report.best_model.r2)}
+              numericValue={report.best_model.r2}
+              decimals={4}
+              subtitle="Pre-trip features only"
+              icon={BarChart3}
+            />
+            <StatCard
+              title="Dataset & split"
+              value={`${report.dataset.rows.toLocaleString()} rows`}
+              numericValue={report.dataset.rows}
+              subtitle={`${report.dataset.train_rows} train / ${report.dataset.test_rows} test`}
+              icon={Database}
+            />
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Model Comparison (Time-based split @ {report.dataset.cutoff_date})
-              </CardTitle>
-              <CardDescription>
-                Target: {report.dataset.target} ({report.dataset.target_unit}). Ranked by TimeSeriesSplit CV MAE.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+          <RevealOnScroll>
+            <GlassCard>
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="eyebrow">
+                    Time-based split @ {report.dataset.cutoff_date}
+                  </p>
+                  <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                    Model Comparison
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Target: {report.dataset.target} ({report.dataset.target_unit}).
+                    Ranked by TimeSeriesSplit CV MAE.
+                  </p>
+                </div>
+                <DataBadge kind="Real data" label="Kaggle" />
+              </div>
+
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -140,89 +161,115 @@ export default function ModelReportPage() {
                       <TableCell className="font-medium">
                         {m.name}
                         {m.name === report.best_model.name && (
-                          <Badge className="ml-2 bg-teal-600 text-[10px] text-white">
+                          <Badge className="ml-2 rounded-full bg-[var(--lime)] text-[10px] font-bold text-[#0e1311]">
                             Selected
                           </Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">{m.cv_mae}</TableCell>
-                      <TableCell className="text-right">{m.test_mae}</TableCell>
-                      <TableCell className="text-right">{m.rmse}</TableCell>
-                      <TableCell className="text-right">{m.r2}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {m.cv_mae}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {m.test_mae}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {m.rmse}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {m.r2}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-            </CardContent>
-          </Card>
+            </GlassCard>
+          </RevealOnScroll>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Leakage prevention</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div>
-                  <p className="mb-1 flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    <CheckCircle2 className="size-4" /> Pre-trip features used
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {report.features.all.map((f) => (
-                      <Badge key={f} variant="secondary">
-                        {f}
-                      </Badge>
-                    ))}
+          <div className="grid gap-5 lg:grid-cols-2">
+            <RevealOnScroll delayMs={60}>
+              <GlassCard className="h-full">
+                <p className="eyebrow">Feature discipline</p>
+                <h3 className="font-display mt-1 text-base uppercase tracking-tight">
+                  Leakage prevention
+                </h3>
+
+                <div className="mt-4 space-y-4 text-xs">
+                  <div>
+                    <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="size-4" aria-hidden="true" /> Pre-trip
+                      features used
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {report.features.all.map((f) => (
+                        <Badge key={f} variant="secondary" className="rounded-full">
+                          {f}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300">
+                      <AlertTriangle className="size-4" aria-hidden="true" />{" "}
+                      Excluded to avoid leakage
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {report.features.excluded_to_avoid_leakage.map((f) => (
+                        <Badge key={f} variant="outline" className="rounded-full">
+                          {f}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <p className="mb-1 flex items-center gap-1.5 font-semibold text-amber-700 dark:text-amber-300">
-                    <AlertTriangle className="size-4" /> Excluded to avoid leakage
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {report.features.excluded_to_avoid_leakage.map((f) => (
-                      <Badge key={f} variant="outline">
-                        {f}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+              </GlassCard>
+            </RevealOnScroll>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Honest limitations</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-1.5 text-xs text-muted-foreground">
-                {report.limitations.map((item) => (
-                  <p key={item}>• {item}</p>
-                ))}
-              </CardContent>
-            </Card>
+            <RevealOnScroll delayMs={120}>
+              <GlassCard className="h-full">
+                <p className="eyebrow">Transparency</p>
+                <h3 className="font-display mt-1 text-base uppercase tracking-tight">
+                  Honest limitations
+                </h3>
+                <div className="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
+                  {report.limitations.map((item) => (
+                    <p key={item}>• {item}</p>
+                  ))}
+                </div>
+              </GlassCard>
+            </RevealOnScroll>
           </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Diagnostic charts</CardTitle>
-              <CardDescription>
-                Generated by <code>backend/ml/train.py</code> on the holdout test split.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              {Object.entries(report.chart_urls).map(([name, url]) => (
-                <div key={name} className="overflow-hidden rounded-xl border bg-white p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`${API_URL}${url}`}
-                    alt={name}
-                    className="h-auto w-full object-contain"
-                  />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <RevealOnScroll delayMs={140}>
+            <GlassCard>
+              <div className="mb-4">
+                <p className="eyebrow">Holdout plots</p>
+                <h3 className="font-display mt-1 text-base uppercase tracking-tight">
+                  Diagnostic charts
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Generated by <code>backend/ml/train.py</code> on the holdout test split.
+                </p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {Object.entries(report.chart_urls).map(([name, url]) => (
+                  <div
+                    key={name}
+                    className="overflow-hidden rounded-2xl border border-border bg-white p-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`${API_URL}${url}`}
+                      alt={name}
+                      loading="lazy"
+                      className="h-auto w-full object-contain"
+                    />
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+          </RevealOnScroll>
         </div>
       )}
-    </>
+    </div>
   );
 }

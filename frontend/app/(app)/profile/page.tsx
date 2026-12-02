@@ -18,15 +18,10 @@ import { useAuth } from "@/components/auth-provider";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import {
   Select,
   SelectContent,
@@ -85,7 +80,10 @@ export default function ProfilePage() {
     }
   }, [user]);
 
-  function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
+  function update<K extends keyof typeof form>(
+    key: K,
+    value: (typeof form)[K]
+  ) {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
@@ -115,11 +113,6 @@ export default function ProfilePage() {
 
   async function unblock(userId: number) {
     try {
-      await api.post(`/api/safety/block/${userId}`, {});
-    } catch {
-      // use fetch DELETE
-    }
-    try {
       const token = window.localStorage.getItem("commutebuddy_token");
       const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
       await fetch(`${base}/api/safety/block/${userId}`, {
@@ -136,148 +129,175 @@ export default function ProfilePage() {
   if (!user) return null;
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Account & privacy"
         title="Profile & Safety"
-        description="Your commute preferences, verification badge, emergency contact and blocked users."
+        description="Your commute preferences, campus verification badge, emergency contact, and blocked users."
       >
         <Button
           variant="outline"
           size="sm"
+          className="rounded-full"
           onClick={() => {
             logout();
             router.push("/");
           }}
         >
-          <LogOut className="size-4" /> Log out
+          <LogOut className="size-4" aria-hidden="true" /> Log out
         </Button>
       </PageHeader>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Student card</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex items-center gap-3">
-                <span className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 text-lg font-bold text-white">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5">
+          <RevealOnScroll>
+            <GlassCard highlighted={user.verified}>
+              <p className="eyebrow">Student identity</p>
+              <div className="mt-3 flex items-center gap-3.5">
+                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-lg text-[#0e1311]">
                   {user.name
                     .split(" ")
                     .map((p) => p[0])
                     .slice(0, 2)
                     .join("")}
                 </span>
-                <div>
-                  <p className="font-semibold">{user.name}</p>
-                  <p className="text-xs text-muted-foreground">{user.email}</p>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-base uppercase tracking-tight">
+                    {user.name}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                  </p>
                   {user.usn && (
-                    <p className="text-[11px] font-medium text-teal-700 dark:text-teal-300">
+                    <p className="text-[11px] font-semibold lime-accent-text tabular-nums">
                       USN: {user.usn}
                       {user.admission_year ? ` · Adm ${user.admission_year}` : ""}
                     </p>
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary" className="gap-1">
-                  <GraduationCap className="size-3" /> {user.college}
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Badge variant="secondary" className="gap-1 rounded-full">
+                  <GraduationCap className="size-3" aria-hidden="true" />{" "}
+                  {user.college}
                 </Badge>
-                <Badge variant="secondary" className="gap-1">
+                <Badge variant="secondary" className="rounded-full">
                   {user.branch} · Sem {user.semester}
                 </Badge>
                 {user.verified ? (
-                  <Badge className="gap-1 bg-emerald-600 text-white">
-                    <BadgeCheck className="size-3" /> Verified college student
+                  <Badge className="gap-1 rounded-full bg-emerald-600 text-white">
+                    <BadgeCheck className="size-3" aria-hidden="true" /> Verified
+                    college student
                   </Badge>
                 ) : (
                   <Badge
                     variant="secondary"
-                    className="gap-1 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                    className="gap-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300"
                   >
-                    <AlertTriangle className="size-3" /> Unverified
+                    <AlertTriangle className="size-3" aria-hidden="true" />{" "}
+                    Unverified
                   </Badge>
                 )}
               </div>
-              <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+
+              <div className="mt-4 space-y-1.5 rounded-2xl border border-border bg-background/55 p-3.5 text-xs text-muted-foreground">
                 <p>
                   Home area:{" "}
-                  <span className="font-medium text-foreground">
+                  <span className="font-semibold text-foreground">
                     {user.home_area}
                   </span>
                 </p>
                 <p>
                   Usual departure:{" "}
-                  <span className="font-medium text-foreground">
+                  <span className="font-semibold text-foreground tabular-nums">
                     {user.usual_departure}
                   </span>
                 </p>
                 <p>
                   Phone privacy:{" "}
-                  <span className="font-medium text-foreground">
-                    Hidden until a carpool request is accepted
+                  <span className="font-semibold text-foreground">
+                    Hidden until request is accepted
                   </span>
                 </p>
               </div>
-              <div className="rounded-lg border border-teal-500/20 bg-teal-500/5 p-3 text-xs text-muted-foreground">
-                <p className="flex items-center gap-1.5 font-medium text-foreground">
-                  <ShieldCheck className="size-3.5 text-teal-600" /> Safety
+
+              <div className="mt-3 rounded-2xl border border-[#e8ff59]/30 bg-[#e8ff59]/8 p-3.5 text-xs text-muted-foreground">
+                <p className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <ShieldCheck
+                    className="size-4 lime-accent-text"
+                    aria-hidden="true"
+                  />{" "}
+                  Campus safety policy
                 </p>
                 <p className="mt-1">
-                  Verified students match only with verified students of the
-                  same college. Keep your emergency contact updated.
+                  Verified students match only with verified students of the same
+                  college by default. Keep your emergency contact current.
                 </p>
               </div>
-            </CardContent>
-          </Card>
+            </GlassCard>
+          </RevealOnScroll>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Ban className="size-4 text-muted-foreground" /> Blocked users
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs">
-              {blocked.length === 0 ? (
-                <p className="text-muted-foreground">No blocked students.</p>
-              ) : (
-                blocked.map((b) => (
-                  <div
-                    key={b.user_id}
-                    className="flex items-center justify-between rounded-lg border px-3 py-2"
-                  >
-                    <span>
-                      {b.display_name} ({b.home_area})
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => unblock(b.user_id)}
+          <RevealOnScroll delayMs={60}>
+            <GlassCard>
+              <div className="mb-3 flex items-center gap-2">
+                <Ban className="size-4 text-muted-foreground" aria-hidden="true" />
+                <h2 className="font-display text-sm uppercase tracking-tight">
+                  Blocked users
+                </h2>
+              </div>
+              <div className="space-y-2 text-xs">
+                {blocked.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    No blocked students. You can block anyone directly on Carpool
+                    Matches.
+                  </p>
+                ) : (
+                  blocked.map((b) => (
+                    <div
+                      key={b.user_id}
+                      className="flex items-center justify-between rounded-2xl border border-border bg-background/55 px-3 py-2"
                     >
-                      Unblock
-                    </Button>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+                      <span>
+                        {b.display_name} ({b.home_area})
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="rounded-full"
+                        aria-label={`Unblock ${b.display_name}`}
+                        onClick={() => unblock(b.user_id)}
+                      >
+                        Unblock
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </GlassCard>
+          </RevealOnScroll>
         </div>
 
-        <Card className="lg:col-span-2 h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">Edit profile</CardTitle>
-            <CardDescription>
-              Home area and departure time directly drive route estimates and
-              carpool matching.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        <RevealOnScroll delayMs={90} className="lg:col-span-2">
+          <GlassCard className="h-fit">
+            <div className="mb-4">
+              <p className="eyebrow">Preferences</p>
+              <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                Edit profile
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Home area and departure time directly drive route comparisons and
+                carpool matching.
+              </p>
+            </div>
+
             <form onSubmit={save} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="name">Full name</Label>
                   <Input
                     id="name"
+                    className="rounded-xl"
                     value={form.name}
                     onChange={(e) => update("name", e.target.value)}
                     required
@@ -285,7 +305,7 @@ export default function ProfilePage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>College</Label>
-                  <Input value={user.college} disabled />
+                  <Input value={user.college} disabled className="rounded-xl" />
                 </div>
                 <div className="space-y-1.5">
                   <Label>Branch</Label>
@@ -293,7 +313,7 @@ export default function ProfilePage() {
                     value={form.branch}
                     onValueChange={(v) => update("branch", v)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="rounded-xl">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -311,7 +331,7 @@ export default function ProfilePage() {
                     value={form.semester}
                     onValueChange={(v) => update("semester", v)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="rounded-xl">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -331,7 +351,7 @@ export default function ProfilePage() {
                     value={form.home_area}
                     onValueChange={(v) => update("home_area", v)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="rounded-xl">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -348,6 +368,7 @@ export default function ProfilePage() {
                   <Input
                     id="usual"
                     type="time"
+                    className="rounded-xl"
                     value={form.usual_departure}
                     onChange={(e) => update("usual_departure", e.target.value)}
                   />
@@ -358,7 +379,7 @@ export default function ProfilePage() {
                     value={form.preferred_gender}
                     onValueChange={(v) => update("preferred_gender", v)}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="rounded-xl">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -372,6 +393,7 @@ export default function ProfilePage() {
                   <Label htmlFor="phone">Phone (hidden until accepted)</Label>
                   <Input
                     id="phone"
+                    className="rounded-xl"
                     value={form.phone}
                     onChange={(e) => update("phone", e.target.value)}
                   />
@@ -380,24 +402,29 @@ export default function ProfilePage() {
                   <Label htmlFor="emergency">Emergency contact</Label>
                   <Input
                     id="emergency"
+                    className="rounded-xl"
                     value={form.emergency_contact}
                     onChange={(e) => update("emergency_contact", e.target.value)}
                   />
                 </div>
               </div>
 
-              <Button type="submit" disabled={saving}>
+              <Button
+                type="submit"
+                disabled={saving}
+                className="h-10 rounded-full bg-[var(--lime)] px-6 font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+              >
                 {saving ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Save className="size-4" />
+                  <Save className="size-4" aria-hidden="true" />
                 )}
                 Save changes
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </GlassCard>
+        </RevealOnScroll>
       </div>
-    </>
+    </div>
   );
 }

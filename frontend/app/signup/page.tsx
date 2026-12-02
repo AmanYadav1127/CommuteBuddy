@@ -21,13 +21,7 @@ import { CollegePinPicker } from "@/components/college-pin-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -212,11 +206,18 @@ export default function SignupPage() {
   });
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-teal-500/10 via-background to-blue-500/10 px-4 py-10">
+    <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <div className="absolute -top-40 left-1/2 h-[420px] w-[620px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--lime)_14%,transparent),transparent)] blur-3xl" />
+      </div>
+
       <div className="absolute left-4 top-4">
-        <Button variant="ghost" size="sm" asChild>
+        <Button variant="ghost" size="sm" asChild className="rounded-full">
           <Link href="/">
-            <ArrowLeft className="size-4" /> Home
+            <ArrowLeft className="size-4" aria-hidden="true" /> Home
           </Link>
         </Button>
       </div>
@@ -224,19 +225,22 @@ export default function SignupPage() {
         <ThemeToggle />
       </div>
 
-      <Card className="w-full max-w-2xl shadow-xl">
-        <CardHeader className="text-center">
-          <span className="mx-auto mb-2 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-blue-600 text-white shadow-md">
-            <Bus className="size-6" />
+      <GlassCard highlighted className="w-full max-w-2xl p-6 sm:p-8">
+        <div className="mb-6 text-center">
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[#0e1311]">
+            <Bus className="size-6" aria-hidden="true" />
           </span>
-          <CardTitle className="text-xl">Create your CommuteBuddy account</CardTitle>
-          <CardDescription>
+          <p className="eyebrow">Multi-college onboarding</p>
+          <h1 className="font-display mt-1 text-2xl uppercase tracking-tight">
+            Create your account
+          </h1>
+          <p className="mt-1.5 text-xs text-muted-foreground">
             College email auto-detects your campus &amp; USN (e.g.{" "}
             <code>1MV24IS013@mvit.com</code>, <code>1RV23CS045@rvce.edu.in</code>).
             Personal emails work too with an Unverified badge.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </p>
+        </div>
+        <div>
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
               <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
@@ -585,24 +589,31 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button
+              type="submit"
+              className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+              disabled={loading}
+            >
               {loading ? (
-                <Loader2 className="size-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
               ) : (
-                <UserPlus className="size-4" />
+                <UserPlus className="size-4" aria-hidden="true" />
               )}
               Create account
             </Button>
           </form>
 
-          <p className="mt-4 text-center text-sm text-muted-foreground">
+          <p className="mt-5 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-primary hover:underline">
+            <Link
+              href="/login"
+              className="font-semibold lime-accent-text hover:underline"
+            >
               Log in
             </Link>
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </GlassCard>
     </div>
   );
 }

@@ -17,6 +17,16 @@
     "data_badge": "Assumed",
     "last_verified": null
   },
+  "ride_limits": {
+    "auto_max_riders": 3,
+    "cab_max_riders": 4,
+    "own_car_default_seats": 3,
+    "own_car_per_km": 8.5,
+    "bike_pillion_max_riders": 2,
+    "source": "Vehicle occupancy & own-car fuel estimate defaults (auto max 3, cab max 4)",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
   "free_flow_speed_kmph": {
     "value": 38.0,
     "source": "Realistic Bengaluru arterial free-flow speed (off-peak city highway/corridor)",

@@ -1,6 +1,7 @@
 "use client";
 
 import { GraduationCap, Home, MapPin, RefreshCw, Users } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
@@ -9,20 +10,11 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { clusterColor, formatClock } from "@/lib/format";
-import type {
-  Area,
-  College,
-  MatchResponse,
-} from "@/lib/types";
+import type { Area, College, MatchResponse } from "@/lib/types";
 
 export default function MapPage() {
   const { user } = useAuth();
@@ -57,6 +49,7 @@ export default function MapPage() {
 
   const areaByName = new Map(areas.map((a) => [a.name, a]));
   const homeArea = user ? areaByName.get(user.home_area) : undefined;
+  const collegeTitle = college?.short_name || college?.name || "Campus";
 
   const markers =
     matches?.matches
@@ -80,108 +73,145 @@ export default function MapPage() {
       .filter((m): m is NonNullable<typeof m> => m !== null) ?? [];
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
-        title="Map"
-        description="Sir MVIT pin, pickup-to-drop lines, and matched classmates on OpenStreetMap coloured by DBSCAN cluster."
+        eyebrow="Corridor geometry"
+        title="Campus Route Map"
+        description="Campus pin, pickup-to-drop corridors, and matched classmates on OpenStreetMap coloured by DBSCAN cluster."
       >
-        <Button variant="outline" size="sm" onClick={load}>
-          <RefreshCw className="size-4" /> Refresh
+        <Button variant="outline" size="sm" onClick={load} className="rounded-full">
+          <RefreshCw className="size-4" aria-hidden="true" /> Refresh
         </Button>
       </PageHeader>
 
       {loading ? (
-        <Skeleton className="h-[480px] w-full rounded-xl" />
+        <Skeleton className="h-[480px] w-full rounded-[24px]" />
       ) : error || !college || !matches || !homeArea ? (
         <EmptyState
           icon={MapPin}
           title="Could not load the map"
           description={
             error ??
-            "Your home area was not found. Update your profile and try again."
+            "Your home area was not found. Update your pickup area on Profile and retry."
           }
-          action={<Button onClick={load}>Retry</Button>}
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={load} className="rounded-full">
+                Retry
+              </Button>
+              <Button variant="outline" asChild className="rounded-full">
+                <Link href="/profile">Update Profile</Link>
+              </Button>
+            </div>
+          }
         />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-4">
-          <div className="lg:col-span-3">
-            <CommuteMap
-              college={college}
-              home={{ name: homeArea.name, lat: homeArea.lat, lng: homeArea.lng }}
-              markers={markers}
-            />
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-teal-700" /> Sir MVIT
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded-full bg-blue-600" /> Your pickup
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Users className="size-3.5" /> {markers.length} matched students
-              </span>
-              <span>Lines = pickup-to-drop · Tiles © OpenStreetMap (no key)</span>
+        <div className="grid gap-5 lg:grid-cols-4">
+          <GlassCard className="p-3 lg:col-span-3">
+            <div className="overflow-hidden rounded-2xl border border-border">
+              <CommuteMap
+                college={college}
+                home={{ name: homeArea.name, lat: homeArea.lat, lng: homeArea.lng }}
+                markers={markers}
+              />
             </div>
-          </div>
+            <div className="mt-3 flex flex-wrap items-center gap-4 px-2 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="size-3 rounded-full bg-[var(--lime)]" />{" "}
+                {collegeTitle}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-3 rounded-full bg-sky-500" /> Your pickup
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Users className="size-3.5" aria-hidden="true" />{" "}
+                {markers.length} matched classmates
+              </span>
+              <span>Tiles © OpenStreetMap (no API key)</span>
+            </div>
+          </GlassCard>
 
-          <Card className="h-fit">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Map legend</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex items-start gap-2">
-                <GraduationCap className="mt-0.5 size-4 text-teal-700" />
+          <GlassCard className="h-fit space-y-4">
+            <div>
+              <p className="eyebrow">Key</p>
+              <h2 className="font-display mt-1 text-base uppercase tracking-tight">
+                Map legend
+              </h2>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <div className="flex items-start gap-2.5">
+                <GraduationCap
+                  className="mt-0.5 size-4 shrink-0 lime-accent-text"
+                  aria-hidden="true"
+                />
                 <div>
-                  <p className="font-medium">{college.short_name || college.name}</p>
+                  <p className="font-semibold">{collegeTitle}</p>
                   <p className="text-xs text-muted-foreground">
                     {college.area}, {college.city}
                   </p>
                 </div>
               </div>
-              <div className="flex items-start gap-2">
-                <Home className="mt-0.5 size-4 text-blue-600" />
+              <div className="flex items-start gap-2.5">
+                <Home
+                  className="mt-0.5 size-4 shrink-0 text-sky-400"
+                  aria-hidden="true"
+                />
                 <div>
-                  <p className="font-medium">Your pickup</p>
+                  <p className="font-semibold">Your pickup</p>
                   <p className="text-xs text-muted-foreground">{homeArea.name}</p>
                 </div>
               </div>
+            </div>
 
-              <div className="border-t pt-3">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  Matched students
-                </p>
-                {markers.length === 0 ? (
+            <div className="border-t border-border pt-3">
+              <p className="mb-2.5 text-xs font-bold tracking-[0.14em] uppercase text-muted-foreground">
+                Matched classmates
+              </p>
+              {markers.length === 0 ? (
+                <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    No matches to plot yet.
+                    No matched classmates on this window yet.
                   </p>
-                ) : (
-                  <div className="space-y-2">
-                    {markers.map((marker) => (
-                      <div
-                        key={marker.id}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: clusterColor(marker.cluster) }}
-                          />
-                          <span className="truncate text-xs">
-                            {marker.name}
-                          </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    className="w-full rounded-full text-xs"
+                  >
+                    <Link href="/matches">Adjust trip on Matches</Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {markers.map((marker) => (
+                    <div
+                      key={marker.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/50 px-2.5 py-1.5"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: clusterColor(marker.cluster) }}
+                        />
+                        <span className="truncate text-xs font-medium">
+                          {marker.name}
                         </span>
-                        <Badge variant="secondary" className="text-[10px]">
-                          C{marker.cluster}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                      </span>
+                      <Badge
+                        variant="secondary"
+                        className="rounded-full text-[10px] tabular-nums"
+                      >
+                        C{marker.cluster}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </GlassCard>
         </div>
       )}
-    </>
+    </div>
   );
 }

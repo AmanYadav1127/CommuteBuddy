@@ -53,6 +53,10 @@ def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
             "drop_lng": float(trip.drop_lng),
             "departure_time": trip.departure_time,
             "days": days or {"Mon", "Tue", "Wed", "Thu", "Fri"},
+            "role": getattr(trip, "role", None) or "rider",
+            "vehicle_type": getattr(trip, "vehicle_type", None),
+            "seats_available": int(getattr(trip, "seats_available", None) or 1),
+            "fuel_cost": getattr(trip, "fuel_cost", None),
         }
 
     area = areas.get(user.home_area)
@@ -69,6 +73,10 @@ def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
         "drop_lng": float(col.lng) if col else p_lng,
         "departure_time": user.usual_departure,
         "days": {"Mon", "Tue", "Wed", "Thu", "Fri"},
+        "role": "rider",
+        "vehicle_type": None,
+        "seats_available": 1,
+        "fuel_cost": None,
     }
 
 
@@ -150,7 +158,13 @@ def find_matches(
         for b in blocks
     }
 
-    query = db.query(User).filter(User.id != current_user.id)
+    # Exclude admins and demo-admin accounts from carpool matching
+    query = db.query(User).filter(
+        User.id != current_user.id,
+        User.is_admin == False,
+        ~User.email.ilike("admin@%"),
+        ~User.name.ilike("%admin%"),
+    )
     if not cross_college:
         if current_user.college_id is not None:
             query = query.filter(User.college_id == current_user.college_id)
@@ -265,6 +279,19 @@ def find_matches(
             and other.college_id is not None
             and other.college_id != current_user.college_id
         )
+        other_role = ot.get("role", "rider")
+        other_vehicle = ot.get("vehicle_type")
+        other_seats = int(ot.get("seats_available") or 1)
+        other_fuel = ot.get("fuel_cost")
+
+        # Driver offering a seat splits fuel/toll cost across driver + offered seats
+        if other_role == "driver" and other_fuel is not None and other_fuel > 0:
+            match_cost_split = int(math.ceil(float(other_fuel) / max(other_seats + 1, 2)))
+            match_seats = other_seats
+        else:
+            match_cost_split = per_person
+            match_seats = seats
+
         matches.append(
             {
                 "user_id": other.id,
@@ -290,9 +317,13 @@ def find_matches(
                     "verified_college" if other.verified else "unverified"
                 ),
                 "phone": phone_val,
-                "cost_split": per_person,
+                "cost_split": match_cost_split,
                 "cab_total": cab_total,
-                "seats": seats,
+                "seats": match_seats,
+                "role": other_role,
+                "vehicle_type": other_vehicle,
+                "seats_available": other_seats,
+                "fuel_cost": other_fuel,
                 "has_pending_request": req_status == "pending",
                 "request_status": req_status,
             }

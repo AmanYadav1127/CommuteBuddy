@@ -233,3 +233,84 @@ def test_migration_preserves_legacy_data():
         assert row == ("Legacy Student", result["mvit_id"])
         con2.close()
         eng.dispose()
+
+
+def test_shared_vs_solo_route_options():
+    res = client.post(
+        "/api/route/compare",
+        json={"home_area": "Yelahanka", "departure_time": "08:30", "rain": False},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    by_mode = {o["mode"]: o for o in data["options"]}
+
+    assert by_mode["auto"]["category"] == "shared"
+    assert by_mode["auto"]["max_riders"] == 3
+    assert by_mode["cab"]["category"] == "shared"
+    assert by_mode["cab"]["max_riders"] == 4
+    assert by_mode["own_car"]["category"] == "shared"
+
+    for solo_mode in ("bus", "bike"):
+        if solo_mode in by_mode:
+            assert by_mode[solo_mode]["category"] == "solo"
+            assert by_mode[solo_mode]["shared_riders"] == 1
+            assert by_mode[solo_mode]["per_rider_cost"] == by_mode[solo_mode]["cost"]
+    if "bus" in by_mode:
+        assert by_mode["bus"]["travel_together_note"]
+
+
+def test_admin_excluded_from_matches_and_dashboard_carpool_share():
+    mv_login = client.post(
+        "/api/auth/login",
+        json={"email": "1mv23cs001@sirmvit.edu.in", "password": "demo123"},
+    )
+    assert mv_login.status_code == 200
+    token = mv_login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    r_matches = client.get("/api/matches?window=60", headers=headers)
+    assert r_matches.status_code == 200
+    matches = r_matches.json()["matches"]
+    assert all("admin" not in m["display_name"].lower() for m in matches)
+
+    r_dash = client.get("/api/dashboard", headers=headers)
+    assert r_dash.status_code == 200
+    dash = r_dash.json()
+    assert "carpool_share" in dash["summary"]["monthly_cost_by_mode"]
+    assert all("admin" not in m["display_name"].lower() for m in dash["recent_matches"])
+
+    # Verify creating an "Offer a seat" driver trip persists role & seats_available cleanly
+    r_trip = client.post(
+        "/api/trips",
+        headers=headers,
+        json={
+            "pickup_area": "Yelahanka",
+            "departure_time": "08:30",
+            "days_of_week": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 3,
+            "fuel_cost": 120,
+        },
+    )
+    assert r_trip.status_code == 201
+    trip_json = r_trip.json()
+    assert trip_json["role"] == "driver"
+    assert trip_json["vehicle_type"] == "car"
+    assert trip_json["seats_available"] == 3
+    assert trip_json["fuel_cost"] == 120.0
+
+    # Restore rider default so demo student state stays clean
+    r_restore = client.post(
+        "/api/trips",
+        headers=headers,
+        json={
+            "pickup_area": "Yelahanka",
+            "departure_time": "08:30",
+            "days_of_week": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+            "role": "rider",
+            "seats_available": 1,
+        },
+    )
+    assert r_restore.status_code == 201
+

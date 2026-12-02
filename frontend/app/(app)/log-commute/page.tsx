@@ -3,6 +3,7 @@
 import {
   CheckCircle2,
   ClipboardPlus,
+  Clock,
   Database,
   Loader2,
   RefreshCw,
@@ -14,17 +15,13 @@ import { useAuth } from "@/components/auth-provider";
 import { DataBadge } from "@/components/data-badge";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import {
   Select,
   SelectContent,
@@ -32,6 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -48,6 +46,7 @@ export default function LogCommutePage() {
   const { user } = useAuth();
   const [areas, setAreas] = useState<Area[]>([]);
   const [data, setData] = useState<CommuteLogsResponse | null>(null);
+  const [loadingLogs, setLoadingLogs] = useState(true);
   const [saving, setSaving] = useState(false);
   const [retraining, setRetraining] = useState(false);
 
@@ -61,10 +60,13 @@ export default function LogCommutePage() {
   });
 
   const loadLogs = useCallback(async () => {
+    setLoadingLogs(true);
     try {
       setData(await api.get<CommuteLogsResponse>("/api/ml/logs"));
     } catch {
       // ignore initial
+    } finally {
+      setLoadingLogs(false);
     }
   }, []);
 
@@ -118,9 +120,10 @@ export default function LogCommutePage() {
   async function triggerRetrain() {
     setRetraining(true);
     try {
-      const res = await api.post<{ hourly_profile_source: string; logs_count: number }>(
-        "/api/ml/retrain"
-      );
+      const res = await api.post<{
+        hourly_profile_source: string;
+        logs_count: number;
+      }>("/api/ml/retrain");
       toast.success(
         `Retrained model & rebuilt hourly profile (${res.hourly_profile_source}, ${res.logs_count} logs).`
       );
@@ -133,76 +136,77 @@ export default function LogCommutePage() {
   }
 
   return (
-    <>
+    <div className="space-y-6">
       <PageHeader
+        eyebrow="Crowdsourced telemetry"
         title="Log My Commute"
-        description="Save your real departure, arrival, mode and fare. Once 5+ commutes are logged (and no traffic_real.csv overrides them), the hourly curve uses real student trips."
+        description="Save real departure, arrival, mode and fare. Once 5+ commutes are logged (without traffic_real.csv overriding), the hourly curve upgrades to real student trips."
       >
-        <Button variant="outline" size="sm" onClick={triggerRetrain} disabled={retraining}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={triggerRetrain}
+          disabled={retraining}
+          className="rounded-full"
+        >
           {retraining ? (
-            <Loader2 className="size-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : (
-            <RefreshCw className="size-4" />
+            <RefreshCw className="size-4" aria-hidden="true" />
           )}
           Retrain &amp; Rebuild Profile
         </Button>
       </PageHeader>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <Database className="size-5 text-teal-600" />
-            <div>
-              <p className="text-2xl font-bold">{data?.total_logs ?? 0}</p>
-              <p className="text-xs text-muted-foreground">
-                Data collected so far (commutes logged)
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <CheckCircle2 className="size-5 text-blue-600" />
-            <div>
-              <p className="text-2xl font-bold">
-                {data?.my_logs_count ?? 0} / {data?.min_logs_for_profile ?? 5}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Your logs · threshold to activate user-logged curve
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Active hourly curve</p>
-              <p className="mt-1 text-sm font-semibold">
-                {data?.hourly_profile_label ?? "Assumed curve"}
-              </p>
-            </div>
-            <DataBadge kind={data?.hourly_profile_source ?? "assumed"} />
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          title="Total commutes logged"
+          value={String(data?.total_logs ?? 0)}
+          numericValue={data?.total_logs ?? 0}
+          subtitle="college-scoped entries"
+          icon={Database}
+        />
+        <StatCard
+          title="Your logs toward goal"
+          value={`${data?.my_logs_count ?? 0} / ${data?.min_logs_for_profile ?? 5}`}
+          subtitle="minimum to activate user-logged curve"
+          icon={CheckCircle2}
+          highlighted={(data?.my_logs_count ?? 0) >= (data?.min_logs_for_profile ?? 5)}
+        />
+        <GlassCard className="flex items-center justify-between gap-3 p-5">
+          <div>
+            <p className="eyebrow">Active hourly curve</p>
+            <p className="font-display mt-2 text-base uppercase tracking-tight">
+              {data?.hourly_profile_label ?? "Assumed curve"}
+            </p>
+          </div>
+          <DataBadge kind={data?.hourly_profile_source ?? "assumed"} />
+        </GlassCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">Log a trip</CardTitle>
-            <CardDescription>
-              Actual travel duration is computed from departure &amp; arrival.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={onSubmit} className="space-y-3">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <RevealOnScroll>
+          <GlassCard className="h-fit">
+            <div className="mb-4">
+              <p className="eyebrow">New entry</p>
+              <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                Log a trip
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Actual travel duration is computed from departure &amp; arrival.
+              </p>
+            </div>
+
+            <form onSubmit={onSubmit} className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label>Origin</Label>
                 <Select
                   value={form.origin_area}
-                  onValueChange={(v) => setForm((f) => ({ ...f, origin_area: v }))}
+                  onValueChange={(v) =>
+                    setForm((f) => ({ ...f, origin_area: v }))
+                  }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="rounded-xl">
                     <SelectValue placeholder="Choose origin" />
                   </SelectTrigger>
                   <SelectContent>
@@ -227,7 +231,7 @@ export default function LogCommutePage() {
                     setForm((f) => ({ ...f, destination_area: v }))
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="rounded-xl">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -244,12 +248,13 @@ export default function LogCommutePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1.5">
                   <Label htmlFor="dep">Departure</Label>
                   <Input
                     id="dep"
                     type="time"
+                    className="rounded-xl"
                     value={form.departure_time}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, departure_time: e.target.value }))
@@ -262,6 +267,7 @@ export default function LogCommutePage() {
                   <Input
                     id="arr"
                     type="time"
+                    className="rounded-xl"
                     value={form.arrival_time}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, arrival_time: e.target.value }))
@@ -270,14 +276,14 @@ export default function LogCommutePage() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1.5">
                   <Label>Mode</Label>
                   <Select
                     value={form.mode}
                     onValueChange={(v) => setForm((f) => ({ ...f, mode: v }))}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="rounded-xl">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -296,37 +302,54 @@ export default function LogCommutePage() {
                     type="number"
                     min={0}
                     max={5000}
+                    className="rounded-xl"
                     value={form.cost}
-                    onChange={(e) => setForm((f) => ({ ...f, cost: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, cost: e.target.value }))
+                    }
                   />
                 </div>
               </div>
 
-              <Button type="submit" className="w-full" disabled={saving}>
+              <Button
+                type="submit"
+                className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+                disabled={saving}
+              >
                 {saving ? (
-                  <Loader2 className="size-4 animate-spin" />
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <ClipboardPlus className="size-4" />
+                  <ClipboardPlus className="size-4" aria-hidden="true" />
                 )}
                 Save commute log
               </Button>
             </form>
-          </CardContent>
-        </Card>
+          </GlassCard>
+        </RevealOnScroll>
 
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">Your logged commutes</CardTitle>
-            <CardDescription>
-              Used automatically in hourly profile retraining.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!data || data.logs.length === 0 ? (
+        <RevealOnScroll delayMs={90} className="lg:col-span-2">
+          <GlassCard className="h-full">
+            <div className="mb-4">
+              <p className="eyebrow">History</p>
+              <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                Your logged commutes
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Used automatically in hourly profile retraining.
+              </p>
+            </div>
+
+            {loadingLogs ? (
+              <div className="space-y-2.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-12 rounded-xl" />
+                ))}
+              </div>
+            ) : !data || data.logs.length === 0 ? (
               <EmptyState
-                icon={ClipboardPlus}
+                icon={Clock}
                 title="No commutes logged yet"
-                description="Log your actual morning or evening commute using the form on the left."
+                description="Log your actual morning or evening commute using the form to start personalizing the hourly curve."
               />
             ) : (
               <Table>
@@ -345,17 +368,24 @@ export default function LogCommutePage() {
                       <TableCell className="text-xs font-medium">
                         {log.origin_area} → {log.destination_area}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="text-xs text-muted-foreground tabular-nums">
                         {formatClock(log.departure_time)}
-                        {log.arrival_time ? ` → ${formatClock(log.arrival_time)}` : ""}
+                        {log.arrival_time
+                          ? ` → ${formatClock(log.arrival_time)}`
+                          : ""}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="text-[10px]">
+                        <Badge
+                          variant="secondary"
+                          className="rounded-full text-[10px] tabular-nums"
+                        >
                           {log.travel_minutes} min
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-xs capitalize">{log.mode}</TableCell>
-                      <TableCell className="text-right text-xs font-semibold">
+                      <TableCell className="text-xs capitalize">
+                        {log.mode}
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-semibold tabular-nums">
                         {inr(log.cost)}
                       </TableCell>
                     </TableRow>
@@ -363,9 +393,9 @@ export default function LogCommutePage() {
                 </TableBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+          </GlassCard>
+        </RevealOnScroll>
       </div>
-    </>
+    </div>
   );
 }

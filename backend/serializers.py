@@ -124,6 +124,10 @@ def trip_to_out(trip: Trip) -> TripOut:
         drop_lng=trip.drop_lng,
         departure_time=trip.departure_time,
         days_of_week=days,
+        role=getattr(trip, "role", None) or "rider",
+        vehicle_type=getattr(trip, "vehicle_type", None),
+        seats_available=int(getattr(trip, "seats_available", None) or 1),
+        fuel_cost=getattr(trip, "fuel_cost", None),
         is_active=bool(trip.is_active),
         created_at=trip.created_at,
     )

@@ -177,6 +177,10 @@ class TripCreate(BaseModel):
     drop_lng: Optional[float] = None
     departure_time: str = "08:30"
     days_of_week: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    role: str = "rider"  # "rider" | "driver"
+    vehicle_type: Optional[str] = None  # "car" | "bike" | "cab" | "auto" | "bus" | "metro"
+    seats_available: int = Field(default=1, ge=1, le=6)
+    fuel_cost: Optional[float] = Field(default=None, ge=0, le=5000)
 
 
 class TripOut(BaseModel):
@@ -191,6 +195,10 @@ class TripOut(BaseModel):
     drop_lng: float
     departure_time: str
     days_of_week: List[str]
+    role: str = "rider"
+    vehicle_type: Optional[str] = None
+    seats_available: int = 1
+    fuel_cost: Optional[float] = None
     is_active: bool
     created_at: datetime
 
@@ -210,12 +218,17 @@ class RouteCompareRequest(BaseModel):
 class RouteOption(BaseModel):
     mode: str
     label: str
+    category: str = "solo"  # "shared" | "solo"
     time_minutes: int
     cost: int
+    per_rider_cost: int = 0
+    max_riders: int = 1
+    shared_riders: int = 1
     distance_km: float
     available: bool = True
     best_for: List[str] = []
     notes: str = ""
+    travel_together_note: Optional[str] = None
     data_badge: str = "Estimate"
     source: str = "placeholder estimate - verify"
 
@@ -234,6 +247,7 @@ class RouteCompareResponse(BaseModel):
     traffic_multiplier: float
     options: List[RouteOption]
     recommended_mode: str
+    ride_limits: dict = {}
     transit_info: dict = {}
     data_badges: dict = {}
     disclaimer: str
@@ -267,6 +281,10 @@ class MatchOut(BaseModel):
     cost_split: int
     cab_total: int
     seats: int
+    role: str = "rider"
+    vehicle_type: Optional[str] = None
+    seats_available: int = 1
+    fuel_cost: Optional[float] = None
     has_pending_request: bool = False
     request_status: str = "none"
 

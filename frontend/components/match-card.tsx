@@ -4,20 +4,25 @@ import {
   AlertTriangle,
   BadgeCheck,
   Ban,
+  Car,
+  Check,
   Clock,
   Flag,
+  Loader2,
   MapPin,
   Phone,
   Share2,
   UserPlus,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { GlassCard } from "@/components/ui/glass-card";
 import { formatClock, inr } from "@/lib/format";
 import type { Match } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 function initials(name: string) {
   return name
@@ -26,6 +31,45 @@ function initials(name: string) {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+}
+
+function ScoreRing({ score }: { score: number }) {
+  const clamped = Math.max(0, Math.min(100, score));
+  const r = 20;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (clamped / 100) * circ;
+
+  return (
+    <div
+      className="relative flex size-14 shrink-0 items-center justify-center"
+      aria-label={`Match score ${clamped}%`}
+    >
+      <svg className="size-14 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
+        <circle
+          cx="24"
+          cy="24"
+          r={r}
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth="3.5"
+        />
+        <circle
+          cx="24"
+          cy="24"
+          r={r}
+          fill="none"
+          stroke="var(--lime)"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <span className="font-display absolute text-xs tabular-nums text-foreground">
+        {clamped}%
+      </span>
+    </div>
+  );
 }
 
 export function MatchCard({
@@ -41,15 +85,24 @@ export function MatchCard({
   onBlock?: (match: Match) => void;
   requestBusy?: boolean;
 }) {
-  const shareText = `CommuteBuddy ride (Sir MVIT): ${match.home_area} -> ${
+  const [flipping, setFlipping] = useState(false);
+
+  useEffect(() => {
+    if (!flipping) return;
+    const t = window.setTimeout(() => setFlipping(false), 620);
+    return () => clearTimeout(t);
+  }, [flipping]);
+
+  const isDriver = match.role === "driver";
+  const collegeLabel = match.college_short_name || match.college || "campus";
+
+  const shareText = `CommuteBuddy ride (${collegeLabel}): ${match.home_area} -> ${
     match.drop_area
-  } at ${formatClock(match.departure_time)} with ${
-    match.display_name
-  }. Pickup diff ${match.pickup_km} km, drop diff ${match.drop_km} km. ${
-    match.seats
-  } riders splitting ${inr(match.cab_total)} cab = ${inr(
-    match.cost_split
-  )} each (Score ${match.match_score}%).`;
+  } at ${formatClock(match.departure_time)} with ${match.display_name}. Pickup diff ${
+    match.pickup_km
+  } km, drop diff ${match.drop_km} km. Split: ${inr(match.cost_split)} each (Score ${
+    match.match_score
+  }%).`;
 
   async function copyShare() {
     try {
@@ -60,127 +113,160 @@ export function MatchCard({
     }
   }
 
+  function handleJoin() {
+    if (!onRequest) return;
+    setFlipping(true);
+    onRequest(match);
+  }
+
   return (
-    <Card className="transition-shadow hover:shadow-md">
-      <CardContent className="p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-blue-600 text-sm font-bold text-white">
-            {initials(match.display_name)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <p className="truncate text-sm font-semibold">
-                {match.display_name}
-              </p>
-              {match.verified ? (
-                <Badge
-                  variant="secondary"
-                  className="gap-1 bg-emerald-500/15 text-[10px] text-emerald-700 dark:text-emerald-300"
-                >
-                  <BadgeCheck className="size-3" /> Verified
-                </Badge>
-              ) : (
-                <Badge
-                  variant="secondary"
-                  className="gap-1 bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
-                >
-                  <AlertTriangle className="size-3" /> Unverified
-                </Badge>
-              )}
-              {match.is_other_college && (
-                <Badge
-                  variant="secondary"
-                  className="bg-blue-500/15 text-[10px] text-blue-700 dark:text-blue-300"
-                >
-                  Other college ({match.college_short_name || match.college})
-                </Badge>
-              )}
-              {match.request_status === "accepted" && (
-                <Badge className="bg-teal-600 text-[10px] text-white">
-                  Accepted
-                </Badge>
-              )}
-              {match.request_status === "pending" && (
-                <Badge variant="secondary" className="text-[10px]">
-                  Pending
-                </Badge>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {match.branch} · Semester {match.semester}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1">
-                <MapPin className="size-3.5" /> {match.home_area} → {match.drop_area}
-              </span>
-              <span className="flex items-center gap-1">
-                <Clock className="size-3.5" /> {formatClock(match.departure_time)} (±
-                {match.time_diff_min} min)
-              </span>
-            </div>
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-              <span>Pickup: {match.pickup_km} km</span>
-              <span>Drop: {match.drop_km} km</span>
-              {match.phone && (
-                <span className="flex items-center gap-1">
-                  <Phone className="size-3" />{" "}
-                  {match.request_status === "accepted" ? (
-                    <strong className="text-foreground">{match.phone}</strong>
-                  ) : (
-                    <span>{match.phone} (hidden until accepted)</span>
-                  )}
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-lg font-bold text-teal-600 dark:text-teal-300">
-              {match.match_score}%
-            </p>
-            <p className="text-[10px] text-muted-foreground">match</p>
-          </div>
-        </div>
+    <GlassCard
+      interactive
+      highlighted={match.request_status === "accepted" || isDriver}
+      className="p-5"
+    >
+      <div className="flex items-start gap-3.5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-sm text-[#0e1311]">
+          {initials(match.display_name)}
+        </span>
 
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-teal-500 to-blue-500"
-            style={{ width: `${match.match_score}%` }}
-          />
-        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="truncate font-display text-sm uppercase tracking-tight text-foreground sm:text-base">
+              {match.display_name}
+            </p>
+            {match.verified ? (
+              <Badge
+                variant="secondary"
+                className="gap-1 rounded-full bg-emerald-500/15 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+              >
+                <BadgeCheck className="size-3" aria-hidden="true" /> Verified
+              </Badge>
+            ) : (
+              <Badge
+                variant="secondary"
+                className="gap-1 rounded-full bg-amber-500/15 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+              >
+                <AlertTriangle className="size-3" aria-hidden="true" /> Unverified
+              </Badge>
+            )}
+            {isDriver && (
+              <Badge className="gap-1 rounded-full bg-[var(--lime)] text-[10px] font-bold text-[#0e1311]">
+                <Car className="size-3" aria-hidden="true" />
+                Offering {match.seats_available ?? match.seats} seat
+                {(match.seats_available ?? match.seats) > 1 ? "s" : ""}
+              </Badge>
+            )}
+            {match.is_other_college && (
+              <Badge
+                variant="secondary"
+                className="rounded-full bg-sky-500/15 text-[10px] text-sky-700 dark:text-sky-300"
+              >
+                Other college ({match.college_short_name || match.college})
+              </Badge>
+            )}
+            {match.request_status === "accepted" && (
+              <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
+                Accepted
+              </Badge>
+            )}
+            {match.request_status === "pending" && (
+              <Badge variant="secondary" className="rounded-full text-[10px]">
+                Pending
+              </Badge>
+            )}
+          </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
-          <div className="text-xs">
-            <span className="text-muted-foreground">Cost split: </span>
-            <span className="font-semibold">{inr(match.cost_split)} each</span>
-            <span className="text-muted-foreground">
-              {" "}
-              ({inr(match.cab_total)} cab ÷ {match.seats})
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {match.branch} · Semester {match.semester}
+            {match.vehicle_type ? ` · ${match.vehicle_type.toUpperCase()}` : ""}
+          </p>
+
+          {/* Corridor route chip + pickup/drop/time difference chips */}
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+              <MapPin className="size-3 lime-accent-text" aria-hidden="true" />
+              {match.home_area} → {match.drop_area}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+              <Clock className="size-3" aria-hidden="true" />
+              {formatClock(match.departure_time)} (±{match.time_diff_min} min)
+            </span>
+            <span className="inline-flex items-center rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+              Pickup {match.pickup_km} km
+            </span>
+            <span className="inline-flex items-center rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+              Drop {match.drop_km} km
             </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            <Button variant="outline" size="sm" onClick={copyShare}>
-              <Share2 className="size-3.5" /> Share
+
+          {match.phone && (
+            <p className="mt-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <Phone className="size-3" aria-hidden="true" />
+              {match.request_status === "accepted" ? (
+                <strong className="text-foreground tabular-nums">{match.phone}</strong>
+              ) : (
+                <span>{match.phone} (hidden until accepted)</span>
+              )}
+            </p>
+          )}
+        </div>
+
+        <ScoreRing score={match.match_score} />
+      </div>
+
+      {/* Cost split bar & actions */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border bg-background/55 px-3.5 py-2.5">
+        <div className="text-xs">
+          <span className="text-muted-foreground">
+            {isDriver ? "Driver fuel split: " : "Shared ride split: "}
+          </span>
+          <span className="font-display text-sm tabular-nums lime-accent-text">
+            {inr(match.cost_split)} each
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            {" "}
+            {isDriver && match.fuel_cost
+              ? `(${inr(match.fuel_cost)} fuel ÷ ${(match.seats_available ?? 1) + 1} riders)`
+              : `(${inr(match.cab_total)} cab ÷ ${match.seats} riders)`}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={copyShare}
+            className="rounded-full"
+          >
+            <Share2 className="size-3.5" aria-hidden="true" />
+            Share
+          </Button>
+          {onReport && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Report ${match.display_name}`}
+              title="Report user"
+              onClick={() => onReport(match)}
+              className="rounded-full"
+            >
+              <Flag className="size-3.5" aria-hidden="true" />
             </Button>
-            {onReport && (
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Report user"
-                onClick={() => onReport(match)}
-              >
-                <Flag className="size-3.5" />
-              </Button>
-            )}
-            {onBlock && (
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Block user"
-                onClick={() => onBlock(match)}
-              >
-                <Ban className="size-3.5" />
-              </Button>
-            )}
+          )}
+          {onBlock && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Block ${match.display_name}`}
+              title="Block user"
+              onClick={() => onBlock(match)}
+              className="rounded-full"
+            >
+              <Ban className="size-3.5" aria-hidden="true" />
+            </Button>
+          )}
+          {onRequest && (
             <Button
               size="sm"
               disabled={
@@ -188,18 +274,31 @@ export function MatchCard({
                 match.request_status === "accepted" ||
                 requestBusy
               }
-              onClick={() => onRequest?.(match)}
+              onClick={handleJoin}
+              className={cn(
+                "rounded-full font-bold transition-all",
+                match.request_status === "none" &&
+                  "bg-[var(--lime)] text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]",
+                flipping && "cb-request-flip"
+              )}
             >
-              <UserPlus className="size-3.5" />
+              {requestBusy ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : match.request_status === "accepted" ||
+                match.request_status === "pending" ? (
+                <Check className="size-3.5" aria-hidden="true" />
+              ) : (
+                <UserPlus className="size-3.5" aria-hidden="true" />
+              )}
               {match.request_status === "accepted"
                 ? "Accepted"
                 : match.request_status === "pending"
                 ? "Requested"
                 : "Request to join"}
             </Button>
-          </div>
+          )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </GlassCard>
   );
 }

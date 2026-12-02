@@ -178,6 +178,16 @@ ROAD_FACTOR = float(_THRESHOLDS["road_factor"]["value"])
 AVG_WORKING_DAYS = int(_THRESHOLDS["avg_working_days"]["value"])
 CAB_SEATS = int(_THRESHOLDS["carpool_seats"]["value"])
 CARPOOL_SEATS = CAB_SEATS
+RIDE_LIMITS = _THRESHOLDS.get(
+    "ride_limits",
+    {
+        "auto_max_riders": 3,
+        "cab_max_riders": 4,
+        "own_car_default_seats": 3,
+        "own_car_per_km": 8.5,
+        "bike_pillion_max_riders": 2,
+    },
+)
 
 MODE_PARAMS = _FARES["modes"]
 METRO_SLABS = _FARES["metro_slabs"]

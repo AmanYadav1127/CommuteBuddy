@@ -259,6 +259,22 @@
   }
 }
 
+@keyframes cb-request-flip {
+  0% {
+    transform: perspective(420px) rotateX(0deg) translateY(0);
+  }
+  45% {
+    transform: perspective(420px) rotateX(180deg) translateY(-6px);
+  }
+  100% {
+    transform: perspective(420px) rotateX(360deg) translateY(0);
+  }
+}
+
+.cb-request-flip {
+  animation: cb-request-flip 0.55s cubic-bezier(0.35, 0.8, 0.25, 1) both;
+}
+
 .cb-wordmark-rise {
   animation: cb-wordmark-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
