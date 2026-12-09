@@ -53,6 +53,7 @@ PREAUTH_PUBLIC_PATHS = {
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    print(f"[startup] Database target: {config.safe_database_target()}")
     Base.metadata.create_all(bind=engine)
     run_migration()
 

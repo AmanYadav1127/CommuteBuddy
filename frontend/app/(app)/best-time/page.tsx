@@ -12,7 +12,6 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -189,25 +188,21 @@ export default function BestTimePage() {
         eyebrow="ML departure engine"
         title="Best Time to Leave"
         description="15-minute slots (6–11 AM & 4–9 PM) using free-flow time × Kaggle area severity × direction-aware hourly multiplier."
-      >
-        <Button variant="outline" size="sm" asChild className="rounded-full">
-          <Link href="/model-report">Model Report</Link>
-        </Button>
-      </PageHeader>
+      />
 
       {/* Query Bar */}
       <GlassCard>
         <form
           onSubmit={submit}
-          className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-6"
+          className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label>Origin area</Label>
             <Select
               value={form.origin_area}
               onValueChange={(v) => setForm((f) => ({ ...f, origin_area: v }))}
             >
-              <SelectTrigger className="rounded-xl">
+              <SelectTrigger className="h-10 w-full rounded-xl">
                 <SelectValue placeholder="Choose origin" />
               </SelectTrigger>
               <SelectContent>
@@ -224,7 +219,7 @@ export default function BestTimePage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label>Destination area</Label>
             <Select
               value={form.destination_area}
@@ -232,7 +227,7 @@ export default function BestTimePage() {
                 setForm((f) => ({ ...f, destination_area: v }))
               }
             >
-              <SelectTrigger className="rounded-xl">
+              <SelectTrigger className="h-10 w-full rounded-xl">
                 <SelectValue placeholder="Choose destination" />
               </SelectTrigger>
               <SelectContent>
@@ -249,12 +244,12 @@ export default function BestTimePage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="trip-date">Date</Label>
             <Input
               id="trip-date"
               type="date"
-              className="rounded-xl"
+              className="h-10 w-full rounded-xl"
               value={form.date}
               onChange={(e) => {
                 const next = { ...form, date: e.target.value };
@@ -263,45 +258,50 @@ export default function BestTimePage() {
               }}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="usual">Usual departure</Label>
             <Input
               id="usual"
               type="time"
-              className="rounded-xl"
+              className="h-10 w-full rounded-xl"
               value={form.usual_departure}
               onChange={(e) =>
                 setForm((f) => ({ ...f, usual_departure: e.target.value }))
               }
             />
           </div>
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3 py-2">
-            <div className="flex items-center gap-2 text-sm">
-              <CloudRain className="size-4 text-sky-400" aria-hidden="true" />
-              <span>Rainy day</span>
+          <div className="min-w-0 space-y-1.5">
+            <Label>Weather condition</Label>
+            <div className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3">
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <CloudRain className="size-4 shrink-0 text-sky-400" aria-hidden="true" />
+                <span className="truncate">Rainy day</span>
+              </div>
+              <Switch
+                aria-label="Toggle rainy day prediction"
+                checked={form.rain}
+                onCheckedChange={(v) => {
+                  const next = { ...form, rain: v };
+                  setForm(next);
+                  if (next.origin_area) predict(next);
+                }}
+              />
             </div>
-            <Switch
-              aria-label="Toggle rainy day prediction"
-              checked={form.rain}
-              onCheckedChange={(v) => {
-                const next = { ...form, rain: v };
-                setForm(next);
-                if (next.origin_area) predict(next);
-              }}
-            />
           </div>
-          <Button
-            type="submit"
-            disabled={loading}
-            className="h-10 rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
-          >
-            {loading ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Sparkles className="size-4" aria-hidden="true" />
-            )}
-            Predict best time
-          </Button>
+          <div className="min-w-0 flex items-end">
+            <Button
+              type="submit"
+              disabled={loading}
+              className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            >
+              {loading ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="size-4" aria-hidden="true" />
+              )}
+              Predict best time
+            </Button>
+          </div>
         </form>
       </GlassCard>
 
@@ -338,8 +338,8 @@ export default function BestTimePage() {
           {/* SplitFlap Recommendation Hero */}
           <RevealOnScroll>
             <GlassCard highlighted>
-              <div className="grid items-center gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-                <div className="space-y-2.5">
+              <div className="grid grid-cols-1 items-center gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+                <div className="min-w-0 space-y-2.5">
                   <p className="eyebrow">
                     Recommendation · {data.direction.replace("_", " ")}
                   </p>
@@ -380,12 +380,14 @@ export default function BestTimePage() {
                   </div>
                 </div>
 
-                <SplitFlap
-                  compact
-                  lines={[boardTop, boardBottom]}
-                  label={`BEST DEPARTURE · ${data.rain ? "RAIN" : "DRY"}`}
-                  badge={`${data.best_minutes} MIN TRIP`}
-                />
+                <div className="min-w-0 overflow-x-auto pb-1">
+                  <SplitFlap
+                    compact
+                    lines={[boardTop, boardBottom]}
+                    label={`BEST DEPARTURE · ${data.rain ? "RAIN" : "DRY"}`}
+                    badge={`${data.best_minutes} MIN TRIP`}
+                  />
+                </div>
               </div>
             </GlassCard>
           </RevealOnScroll>
@@ -454,10 +456,10 @@ export default function BestTimePage() {
           )}
 
           {/* Chart & Model details */}
-          <div className="grid gap-5 lg:grid-cols-3">
-            <GlassCard className="lg:col-span-2">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+            <GlassCard className="min-w-0 xl:col-span-2">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
+                <div className="min-w-0">
                   <p className="eyebrow">15-minute slot curve</p>
                   <h3 className="font-display mt-1 text-lg uppercase tracking-tight">
                     Predicted travel time
@@ -470,7 +472,7 @@ export default function BestTimePage() {
                   value={windowTab}
                   onValueChange={(v) => setWindowTab(v as "morning" | "evening")}
                 >
-                  <TabsList className="rounded-full">
+                  <TabsList className="grid w-full grid-cols-2 rounded-full sm:inline-flex sm:w-auto">
                     <TabsTrigger value="morning" className="rounded-full text-xs">
                       Morning (6–11 AM)
                     </TabsTrigger>
@@ -590,7 +592,8 @@ export default function BestTimePage() {
                   <strong className="text-foreground">{sanity.mae_minutes} min</strong>
                 </p>
               </div>
-              <Table>
+              <div className="overflow-x-auto">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Origin → Destination</TableHead>
@@ -622,6 +625,7 @@ export default function BestTimePage() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </GlassCard>
           )}
         </div>

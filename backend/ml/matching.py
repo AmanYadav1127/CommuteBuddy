@@ -125,6 +125,7 @@ def find_matches(
     window_min: Optional[int] = None,
     rain: bool = False,
     cross_college: bool = False,
+    include_unverified: bool = False,
 ) -> dict:
     """
     Match commuters using:
@@ -171,7 +172,7 @@ def find_matches(
         else:
             query = query.filter(User.college == current_user.college)
 
-    if current_user.verified:
+    if current_user.verified and not include_unverified:
         query = query.filter(User.verified == True)
 
     others = [u for u in query.all() if u.id not in blocked_ids]
@@ -250,8 +251,9 @@ def find_matches(
         match_score = int(round(max(1.0, min(raw_score, 100.0))))
         candidates.append((other, ot, pickup_km, drop_km, time_diff, match_score))
 
-    candidates.sort(key=lambda item: item[5], reverse=True)
-    candidates = candidates[:10]
+    # Prioritize real students above demo accounts, then highest route match score
+    candidates.sort(key=lambda item: (0 if not item[0].is_demo else 1, -item[5]))
+    candidates = candidates[:25]
 
     dist_info = get_road_distance(
         my_trip["pickup_lat"],

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  BarChart3,
   Bus,
   ClipboardPlus,
   Clock,
@@ -20,7 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
@@ -35,7 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import type { CollegeItem, User } from "@/lib/types";
+import type { CollegeItem, RequestsList, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const BASE_NAV_ITEMS = [
@@ -46,7 +45,6 @@ const BASE_NAV_ITEMS = [
   { href: "/log-commute", label: "Log My Commute", icon: ClipboardPlus },
   { href: "/map", label: "Map", icon: MapIcon },
   { href: "/requests", label: "My Requests", icon: Send },
-  { href: "/model-report", label: "Model Report", icon: BarChart3 },
   { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/future", label: "Future Scope", icon: Sparkles },
 ];
@@ -70,9 +68,11 @@ function initials(name: string) {
 
 function NavLinks({
   isAdmin,
+  pendingRequestsCount = 0,
   onNavigate,
 }: {
   isAdmin: boolean;
+  pendingRequestsCount?: number;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -85,6 +85,7 @@ function NavLinks({
       {items.map((item) => {
         const active = pathname === item.href;
         const Icon = item.icon;
+        const showBadge = item.href === "/requests" && pendingRequestsCount > 0;
         return (
           <Link
             key={item.href}
@@ -105,7 +106,19 @@ function NavLinks({
               )}
               aria-hidden="true"
             />
-            <span className="truncate">{item.label}</span>
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {showBadge && (
+              <span
+                className={cn(
+                  "inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                  active
+                    ? "bg-[#0e1311] text-[var(--lime)]"
+                    : "bg-[var(--lime)] text-[#0e1311]"
+                )}
+              >
+                {pendingRequestsCount}
+              </span>
+            )}
           </Link>
         );
       })}
@@ -192,8 +205,8 @@ function UserFooter() {
     user.verification_status === "verified_college"
       ? "Verified student"
       : user.verification_status === "unverified_pending_college"
-      ? "Pending campus"
-      : "Unverified";
+        ? "Pending campus"
+        : "Unverified";
 
   return (
     <div className="rounded-2xl border border-border bg-secondary/45 p-3">
@@ -240,7 +253,74 @@ function UserFooter() {
 export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const seenIncomingRef = useRef<Set<number> | null>(null);
+  const seenAcceptedRef = useRef<Set<number> | null>(null);
+
+  const checkRequests = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await api.get<RequestsList>("/api/requests");
+      const incomingPending = res.incoming.filter((r) => r.status === "pending");
+      const acceptedOutgoing = res.outgoing.filter((r) => r.status === "accepted");
+      setPendingCount(incomingPending.length);
+
+      if (seenIncomingRef.current === null) {
+        seenIncomingRef.current = new Set(incomingPending.map((r) => r.id));
+        seenAcceptedRef.current = new Set(acceptedOutgoing.map((r) => r.id));
+        return;
+      }
+
+      for (const req of incomingPending) {
+        if (!seenIncomingRef.current.has(req.id)) {
+          seenIncomingRef.current.add(req.id);
+          toast.info(`New ride request from ${req.from_name}`, {
+            description: `${req.from_area} → ${req.to_area}${req.departure_time ? ` (${req.departure_time})` : ""}`,
+            action: {
+              label: "View",
+              onClick: () => router.push("/requests"),
+            },
+          });
+        }
+      }
+
+      if (seenAcceptedRef.current) {
+        for (const req of acceptedOutgoing) {
+          if (!seenAcceptedRef.current.has(req.id)) {
+            seenAcceptedRef.current.add(req.id);
+            toast.success(`${req.to_name} accepted your carpool request!`, {
+              description: "Open My Requests to view contact details.",
+              action: {
+                label: "Open",
+                onClick: () => router.push("/requests"),
+              },
+            });
+          }
+        }
+      }
+    } catch {
+      // Ignore silent background polling errors
+    }
+  }, [user, router]);
+
+  useEffect(() => {
+    if (!user) {
+      seenIncomingRef.current = null;
+      seenAcceptedRef.current = null;
+      setPendingCount(0);
+      return;
+    }
+    checkRequests();
+    const interval = window.setInterval(checkRequests, 10000);
+    const onFocus = () => checkRequests();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user, pathname, checkRequests]);
 
   const collegeShort = user?.college_short_name || user?.college || "Bengaluru";
   const collegeFull = user?.college || "Bengaluru Colleges";
@@ -263,7 +343,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <div className="mt-4 flex-1 overflow-y-auto pr-0.5">
           <AdminCollegeSwitcher />
-          <NavLinks isAdmin={Boolean(user?.is_admin)} />
+          <NavLinks isAdmin={Boolean(user?.is_admin)} pendingRequestsCount={pendingCount} />
         </div>
         <div className="pt-3">
           <UserFooter />
@@ -337,6 +417,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <AdminCollegeSwitcher />
               <NavLinks
                 isAdmin={Boolean(user?.is_admin)}
+                pendingRequestsCount={pendingCount}
                 onNavigate={() => setOpen(false)}
               />
             </div>
@@ -374,7 +455,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
-              <Icon className="size-4" aria-hidden="true" />
+              <span className="relative">
+                <Icon className="size-4" aria-hidden="true" />
+                {tab.href === "/requests" && pendingCount > 0 && (
+                  <span
+                    aria-label={`${pendingCount} pending requests`}
+                    className="absolute -right-2 -top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[#0e1311] px-1 text-[9px] font-bold text-[var(--lime)] ring-1 ring-[var(--lime)]"
+                  >
+                    {pendingCount}
+                  </span>
+                )}
+              </span>
               <span className="truncate">{tab.label}</span>
             </Link>
           );

@@ -507,9 +507,6 @@ export default function LandingPage() {
               CommuteBuddy · Multi-college Bengaluru mini project · No paid APIs
             </p>
             <div className="flex flex-wrap items-center gap-4">
-              <Link href="/model-report" className="hover:text-foreground">
-                Model Report
-              </Link>
               <Link href="/future" className="hover:text-foreground">
                 Future Scope
               </Link>

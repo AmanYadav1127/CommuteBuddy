@@ -29,13 +29,17 @@ from database import Base, SessionLocal, engine
 from models import College
 
 
-def _backup_db(db_path: str) -> Optional[str]:
-    if not os.path.exists(db_path):
+def _backup_db(db_path: str, is_sqlite: bool = True) -> Optional[str]:
+    if not is_sqlite or not db_path or not os.path.exists(db_path):
         return None
     backup_path = db_path + ".pre_multicollege.bak"
     if not os.path.exists(backup_path):
         shutil.copy2(db_path, backup_path)
     return backup_path
+
+
+def _dialect_sql_type(dialect_name: str, sqlite_type: str, pg_type: str) -> str:
+    return pg_type if dialect_name == "postgresql" else sqlite_type
 
 
 def _ensure_column(conn, table: str, column: str, sql_type: str) -> bool:
@@ -89,32 +93,34 @@ def seed_colleges_from_config(db) -> dict:
 
 def run_migration(target_engine=None, db_file_path: Optional[str] = None) -> dict:
     eng = target_engine or engine
+    dialect_name = eng.dialect.name
     path = db_file_path if db_file_path is not None else DB_PATH
-    backup = _backup_db(path)
+    backup = _backup_db(path, is_sqlite=(dialect_name == "sqlite"))
 
     # Create any missing tables (e.g. `colleges`)
     Base.metadata.create_all(bind=eng)
 
     added_columns = []
     with eng.begin() as conn:
-        for table, col, typ in [
-            ("users", "college_id", "INTEGER"),
-            ("users", "is_admin", "BOOLEAN DEFAULT 0"),
-            ("users", "role", "VARCHAR(32) DEFAULT 'user'"),
-            ("users", "failed_login_attempts", "INTEGER DEFAULT 0"),
-            ("users", "locked_until", "DATETIME"),
-            ("otp_codes", "code_hash", "VARCHAR(128)"),
-            ("otp_codes", "purpose", "VARCHAR(32) DEFAULT 'signup'"),
-            ("otp_codes", "attempts", "INTEGER DEFAULT 0"),
-            ("trips", "college_id", "INTEGER"),
-            ("trips", "role", "TEXT DEFAULT 'rider'"),
-            ("trips", "vehicle_type", "TEXT"),
-            ("trips", "seats_available", "INTEGER DEFAULT 1"),
-            ("trips", "fuel_cost", "REAL"),
-            ("carpool_requests", "college_id", "INTEGER"),
-            ("commute_logs", "college_id", "INTEGER"),
-            ("distance_cache", "college_id", "INTEGER"),
+        for table, col, sqlite_typ, pg_typ in [
+            ("users", "college_id", "INTEGER", "INTEGER"),
+            ("users", "is_admin", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+            ("users", "role", "VARCHAR(32) DEFAULT 'user'", "VARCHAR(32) DEFAULT 'user'"),
+            ("users", "failed_login_attempts", "INTEGER DEFAULT 0", "INTEGER DEFAULT 0"),
+            ("users", "locked_until", "DATETIME", "TIMESTAMP"),
+            ("otp_codes", "code_hash", "VARCHAR(128)", "VARCHAR(128)"),
+            ("otp_codes", "purpose", "VARCHAR(32) DEFAULT 'signup'", "VARCHAR(32) DEFAULT 'signup'"),
+            ("otp_codes", "attempts", "INTEGER DEFAULT 0", "INTEGER DEFAULT 0"),
+            ("trips", "college_id", "INTEGER", "INTEGER"),
+            ("trips", "role", "TEXT DEFAULT 'rider'", "VARCHAR DEFAULT 'rider'"),
+            ("trips", "vehicle_type", "TEXT", "VARCHAR"),
+            ("trips", "seats_available", "INTEGER DEFAULT 1", "INTEGER DEFAULT 1"),
+            ("trips", "fuel_cost", "REAL", "DOUBLE PRECISION"),
+            ("carpool_requests", "college_id", "INTEGER", "INTEGER"),
+            ("commute_logs", "college_id", "INTEGER", "INTEGER"),
+            ("distance_cache", "college_id", "INTEGER", "INTEGER"),
         ]:
+            typ = _dialect_sql_type(dialect_name, sqlite_typ, pg_typ)
             if _ensure_column(conn, table, col, typ):
                 added_columns.append(f"{table}.{col}")
 

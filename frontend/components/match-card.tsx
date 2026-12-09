@@ -123,16 +123,16 @@ export function MatchCard({
     <GlassCard
       interactive
       highlighted={match.request_status === "accepted" || isDriver}
-      className="p-5"
+      className="min-w-0 p-5"
     >
-      <div className="flex items-start gap-3.5">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-sm text-[#0e1311]">
+      <div className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-sm text-[#0e1311] sm:size-11">
           {initials(match.display_name)}
         </span>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="truncate font-display text-sm uppercase tracking-tight text-foreground sm:text-base">
+            <p className="max-w-full truncate font-display text-sm uppercase tracking-tight text-foreground sm:text-base">
               {match.display_name}
             </p>
             {match.verified ? (
@@ -184,9 +184,11 @@ export function MatchCard({
 
           {/* Corridor route chip + pickup/drop/time difference chips */}
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-              <MapPin className="size-3 lime-accent-text" aria-hidden="true" />
-              {match.home_area} → {match.drop_area}
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+              <MapPin className="size-3 shrink-0 lime-accent-text" aria-hidden="true" />
+              <span className="truncate">
+                {match.home_area} → {match.drop_area}
+              </span>
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
               <Clock className="size-3" aria-hidden="true" />

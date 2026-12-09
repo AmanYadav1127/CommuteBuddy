@@ -167,15 +167,15 @@ export default function PlannerPage() {
       <GlassCard>
         <form
           onSubmit={submit}
-          className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-12"
         >
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5 sm:col-span-1 lg:col-span-6">
             <Label>Origin area</Label>
             <Select
               value={form.home_area}
               onValueChange={(v) => setForm((f) => ({ ...f, home_area: v }))}
             >
-              <SelectTrigger className="rounded-xl">
+              <SelectTrigger className="h-10 w-full rounded-xl">
                 <SelectValue placeholder="Choose origin" />
               </SelectTrigger>
               <SelectContent>
@@ -188,7 +188,7 @@ export default function PlannerPage() {
             </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5 sm:col-span-1 lg:col-span-6">
             <Label>Destination</Label>
             <Select
               value={form.destination_area}
@@ -196,7 +196,7 @@ export default function PlannerPage() {
                 setForm((f) => ({ ...f, destination_area: v }))
               }
             >
-              <SelectTrigger className="rounded-xl">
+              <SelectTrigger className="h-10 w-full rounded-xl">
                 <SelectValue placeholder={user?.college_short_name || "Choose destination"} />
               </SelectTrigger>
               <SelectContent>
@@ -214,12 +214,12 @@ export default function PlannerPage() {
             </Select>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5 sm:col-span-1 lg:col-span-4">
             <Label htmlFor="departure">Departure time</Label>
             <Input
               id="departure"
               type="time"
-              className="rounded-xl"
+              className="h-10 w-full rounded-xl"
               value={form.departure_time}
               onChange={(e) =>
                 setForm((f) => ({ ...f, departure_time: e.target.value }))
@@ -227,34 +227,39 @@ export default function PlannerPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3 py-2">
-            <div className="flex items-center gap-2 text-sm">
-              <CloudRain className="size-4 text-sky-400" aria-hidden="true" />
-              <span>Rainy day</span>
+          <div className="min-w-0 space-y-1.5 sm:col-span-1 lg:col-span-4">
+            <Label>Weather condition</Label>
+            <div className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3">
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <CloudRain className="size-4 shrink-0 text-sky-400" aria-hidden="true" />
+                <span className="truncate">Rainy day</span>
+              </div>
+              <Switch
+                aria-label="Toggle rainy day traffic"
+                checked={form.rain}
+                onCheckedChange={(v) => {
+                  const next = { ...form, rain: v };
+                  setForm(next);
+                  if (next.home_area) runCompare(next);
+                }}
+              />
             </div>
-            <Switch
-              aria-label="Toggle rainy day traffic"
-              checked={form.rain}
-              onCheckedChange={(v) => {
-                const next = { ...form, rain: v };
-                setForm(next);
-                if (next.home_area) runCompare(next);
-              }}
-            />
           </div>
 
-          <Button
-            type="submit"
-            disabled={loading}
-            className="h-10 rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
-          >
-            {loading ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Route className="size-4" aria-hidden="true" />
-            )}
-            Compare routes
-          </Button>
+          <div className="min-w-0 sm:col-span-2 lg:col-span-4">
+            <Button
+              type="submit"
+              disabled={loading}
+              className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            >
+              {loading ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Route className="size-4" aria-hidden="true" />
+              )}
+              Compare routes
+            </Button>
+          </div>
         </form>
 
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs">
@@ -285,7 +290,7 @@ export default function PlannerPage() {
       </GlassCard>
 
       {loading && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-60 rounded-[24px]" />
           ))}
@@ -392,7 +397,7 @@ export default function PlannerPage() {
 
               <div
                 key={`shared-${compareSeq}`}
-                className="grid gap-5 py-2 sm:grid-cols-2 lg:grid-cols-3"
+                className="grid gap-5 py-2 sm:grid-cols-2 xl:grid-cols-3"
               >
                 {sharedOptions.map((option, idx) => {
                   const recommended = option.mode === result.recommended_mode;
@@ -511,7 +516,7 @@ export default function PlannerPage() {
 
               <div
                 key={`solo-${compareSeq}`}
-                className="grid gap-5 py-2 sm:grid-cols-2 lg:grid-cols-3"
+                className="grid gap-5 py-2 sm:grid-cols-2 xl:grid-cols-3"
               >
                 {soloOptions.map((option, idx) => {
                   const recommended = option.mode === result.recommended_mode;
