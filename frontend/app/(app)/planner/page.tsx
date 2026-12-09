@@ -1,30 +1,50 @@
 "use client";
 
 import {
-  AlertTriangle,
   Car,
+  Check,
+  Clock,
   CloudRain,
   Compass,
   IndianRupee,
   Loader2,
   MapPin,
+  Plus,
   RefreshCw,
   Route,
+  Send,
+  Sparkles,
   Timer,
   TrendingUp,
   Users,
+  X,
 } from "lucide-react";
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { toast } from "sonner";
 
+import { AreaAutocomplete } from "@/components/area-autocomplete";
 import { useAuth } from "@/components/auth-provider";
-import { DataBadge } from "@/components/data-badge";
 import { EmptyState } from "@/components/empty-state";
+import { MatchCard } from "@/components/match-card";
 import { ModeIcon } from "@/components/mode-icon";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,77 +57,163 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SplitFlap } from "@/components/ui/split-flap";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { formatClock, inr } from "@/lib/format";
-import type { Area, RouteCompareResponse, RouteOption } from "@/lib/types";
+import type {
+  Area,
+  BestTimeResponse,
+  Match,
+  MatchResponse,
+  RequestsList,
+  RouteCompareResponse,
+  RouteOption,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TAG_STYLES: Record<string, string> = {
   cheapest: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   fastest: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-  balanced: "bg-[var(--lime)] text-[#0e1311] font-bold",
+  balanced: "bg-[var(--lime)] text-[var(--lime-ink)] font-bold",
 };
 
-const AIRPORT_PRESETS = ["Yelahanka", "Jakkur", "Hebbal", "Devanahalli"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SHARED_TILTS = [-1.6, 0.8, -1.0];
 const SOLO_TILTS = [-1.2, 1.4, -0.8];
 
-export default function PlannerPage() {
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function mapRouteModeToVehicle(mode: string): "car" | "cab" | "auto" | "bike" {
+  if (mode === "auto") return "auto";
+  if (mode === "bike") return "bike";
+  if (mode === "cab") return "cab";
+  return "car";
+}
+
+function CommuteHubInner() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<string>(
+    initialTab === "matches" || initialTab === "best-time" ? initialTab : "routes"
+  );
+
   const [areas, setAreas] = useState<Area[]>([]);
-  const [commonAreas, setCommonAreas] = useState<string[]>([]);
   const [form, setForm] = useState({
     home_area: "",
     destination_area: "",
     departure_time: "08:15",
+    date: todayIso(),
     rain: false,
   });
+
+  // Route Planner state
   const [result, setResult] = useState<RouteCompareResponse | null>(null);
   const [compareSeq, setCompareSeq] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Carpool Matches & Requests state
+  const [crossCollege, setCrossCollege] = useState(false);
+  const [matchesData, setMatchesData] = useState<MatchResponse | null>(null);
+  const [requestsData, setRequestsData] = useState<RequestsList | null>(null);
+  const [matchesLoading, setMatchesLoading] = useState(false);
+  const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  const [reqMessage, setReqMessage] = useState("");
+  const [sendingReq, setSendingReq] = useState(false);
+  const [respondingId, setRespondingId] = useState<number | null>(null);
+
+  // Create / Offer Ride Dialog state
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creatingRide, setCreatingRide] = useState(false);
+  const [rideForm, setRideForm] = useState({
+    role: "driver" as "driver" | "rider",
+    pickup_area: "",
+    drop_area: "",
+    departure_time: "08:15",
+    vehicle_type: "car" as "car" | "cab" | "auto" | "bike",
+    seats_available: "3",
+    fuel_cost: "120",
+    days_of_week: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+  });
+
+  // Best Time to Leave state
+  const [bestTimeData, setBestTimeData] = useState<BestTimeResponse | null>(null);
+  const [bestTimeLoading, setBestTimeLoading] = useState(false);
+
   const autoRan = useRef(false);
 
   useEffect(() => {
-    api
-      .get<Area[]>("/api/areas")
-      .then(setAreas)
-      .catch(() => toast.error("Could not load areas. Is the backend running?"));
-    api
-      .get<{ common_areas?: string[] }>("/api/college")
-      .then((c) => setCommonAreas(c.common_areas ?? []))
-      .catch(() => undefined);
+    api.get<Area[]>("/api/areas").then(setAreas).catch(() => undefined);
   }, []);
 
-  const runCompare = useCallback(
-    async (payload: {
-      home_area: string;
-      destination_area: string;
-      departure_time: string;
-      rain: boolean;
-    }) => {
-      if (!payload.home_area) {
-        toast.error("Choose a starting area first");
-        return;
-      }
-      setLoading(true);
-      setError(null);
+  const loadMatchesAndRequests = useCallback(
+    async (cross: boolean, origin?: string, destination?: string) => {
+      setMatchesLoading(true);
       try {
-        const res = await api.post<RouteCompareResponse>(
-          "/api/route/compare",
-          payload
-        );
-        setResult(res);
-        setCompareSeq((s) => s + 1);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not compare routes");
+        const params = new URLSearchParams({
+          window: "20",
+          cross_college: String(cross),
+          posted_only: "true",
+        });
+        if (origin) params.set("origin", origin);
+        if (destination) params.set("destination", destination);
+        const [mRes, rRes] = await Promise.all([
+          api.get<MatchResponse>(`/api/matches?${params.toString()}`),
+          api.get<RequestsList>("/api/requests").catch(() => null),
+        ]);
+        setMatchesData(mRes);
+        if (rRes) setRequestsData(rRes);
+      } catch {
+        // handled gracefully in empty state
       } finally {
-        setLoading(false);
+        setMatchesLoading(false);
       }
     },
     []
   );
+
+  const runAll = useCallback(async (payload: typeof form) => {
+    if (!payload.home_area) {
+      toast.error("Choose an origin area first");
+      return;
+    }
+    setLoading(true);
+    setBestTimeLoading(true);
+    setError(null);
+    try {
+      const [routeRes, bestRes] = await Promise.all([
+        api.post<RouteCompareResponse>("/api/route/compare", {
+          home_area: payload.home_area,
+          destination_area: payload.destination_area,
+          departure_time: payload.departure_time,
+          rain: payload.rain,
+        }),
+        api
+          .post<BestTimeResponse>("/api/ml/best-time", {
+            origin_area: payload.home_area,
+            destination_area: payload.destination_area,
+            date: payload.date,
+            usual_departure: payload.departure_time,
+            rain: payload.rain,
+          })
+          .catch(() => null),
+      ]);
+      setResult(routeRes);
+      setCompareSeq((s) => s + 1);
+      if (bestRes) setBestTimeData(bestRes);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not compare routes");
+    } finally {
+      setLoading(false);
+      setBestTimeLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (user && !autoRan.current) {
@@ -116,16 +222,119 @@ export default function PlannerPage() {
         home_area: user.home_area,
         destination_area: user.college,
         departure_time: user.usual_departure,
+        date: todayIso(),
         rain: false,
       };
       setForm(initial);
-      runCompare(initial);
+      setRideForm((rf) => ({
+        ...rf,
+        pickup_area: user.home_area,
+        drop_area: user.college,
+        departure_time: user.usual_departure,
+      }));
+      runAll(initial);
+      loadMatchesAndRequests(crossCollege, initial.home_area, initial.destination_area);
     }
-  }, [user, runCompare]);
+  }, [user, runAll, loadMatchesAndRequests, crossCollege]);
+
+  useEffect(() => {
+    if (user && form.home_area) {
+      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+    }
+  }, [crossCollege, user, form.home_area, form.destination_area, loadMatchesAndRequests]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    runCompare(form);
+    runAll(form);
+    loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+  }
+
+  function openCreateRide(opts?: {
+    mode?: string;
+    seats?: number;
+    cost?: number;
+    role?: "driver" | "rider";
+  }) {
+    setRideForm({
+      role: opts?.role ?? "driver",
+      pickup_area: form.home_area || user?.home_area || "",
+      drop_area: form.destination_area || user?.college || "",
+      departure_time: form.departure_time || user?.usual_departure || "08:15",
+      vehicle_type: opts?.mode ? mapRouteModeToVehicle(opts.mode) : "car",
+      seats_available: String(opts?.seats ?? 3),
+      fuel_cost: String(Math.round(opts?.cost ?? 120)),
+      days_of_week: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    });
+    setCreateOpen(true);
+  }
+
+  async function saveRide(event: React.FormEvent) {
+    event.preventDefault();
+    if (!rideForm.pickup_area || !rideForm.drop_area) {
+      toast.error("Please select both From and To locations");
+      return;
+    }
+    setCreatingRide(true);
+    try {
+      await api.post("/api/trips", {
+        pickup_area: rideForm.pickup_area,
+        drop_area: rideForm.drop_area,
+        departure_time: rideForm.departure_time,
+        days_of_week: rideForm.days_of_week.length
+          ? rideForm.days_of_week
+          : ["Mon", "Tue", "Wed", "Thu", "Fri"],
+        role: rideForm.role,
+        vehicle_type: rideForm.vehicle_type,
+        seats_available: Number(rideForm.seats_available) || 1,
+        fuel_cost: rideForm.fuel_cost ? Number(rideForm.fuel_cost) : undefined,
+      });
+      toast.success(
+        rideForm.role === "driver"
+          ? `Ride published (${rideForm.seats_available} seats available)!`
+          : "Ride request posted to your corridor!"
+      );
+      setCreateOpen(false);
+      setActiveTab("matches");
+      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save ride");
+    } finally {
+      setCreatingRide(false);
+    }
+  }
+
+  async function sendCarpoolRequest() {
+    if (!selectedMatch) return;
+    setSendingReq(true);
+    try {
+      await api.post("/api/requests", {
+        to_user_id: selectedMatch.user_id,
+        message: reqMessage.trim() || "Hey! Would love to share the commute.",
+      });
+      toast.success(`Request sent to ${selectedMatch.display_name}`);
+      setSelectedMatch(null);
+      setReqMessage("");
+      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send request");
+    } finally {
+      setSendingReq(false);
+    }
+  }
+
+  async function respondRequest(requestId: number, action: "accept" | "decline") {
+    setRespondingId(requestId);
+    try {
+      await api.post(`/api/requests/${requestId}/respond`, { action });
+      toast.success(
+        action === "accept" ? "Ride request accepted!" : "Ride request declined."
+      );
+      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Action failed");
+    } finally {
+      setRespondingId(null);
+    }
   }
 
   const sortOptions = (opts: RouteOption[], recommendedMode: string) =>
@@ -155,67 +364,71 @@ export default function PlannerPage() {
       )
     : [];
 
+  const pendingIncoming =
+    requestsData?.incoming.filter((r) => r.status === "pending") ?? [];
+
+  const boardTop = bestTimeData ? `LEAVE ${bestTimeData.best_time}` : "LEAVE --:--";
+  const boardBottom = bestTimeData
+    ? bestTimeData.savings_minutes > 0
+      ? `SAVE ${bestTimeData.savings_minutes} MIN`
+      : "ALREADY BEST"
+    : "CHECKING";
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Corridor comparison"
-        title="Compare ways to commute"
-        description="Shared rides split cost cleanly among riders; solo transit never splits fares and lets you travel together with classmates."
-      />
+      <PageHeader eyebrow="Unified commute" title="Commute Hub">
+        <Button
+          type="button"
+          onClick={() => openCreateRide()}
+          className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:opacity-90"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          Create / Offer Ride
+        </Button>
+      </PageHeader>
 
-      {/* Form Card */}
+      {/* Shared Query Bar */}
       <GlassCard>
         <form
           onSubmit={submit}
-          className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid items-end gap-3.5 sm:grid-cols-2 lg:grid-cols-12"
         >
-          <div className="space-y-1.5">
-            <Label>Origin area</Label>
-            <Select
+          <div className="min-w-0 space-y-1.5 lg:col-span-3">
+            <Label htmlFor="planner-origin">Origin</Label>
+            <AreaAutocomplete
+              id="planner-origin"
+              areas={areas}
               value={form.home_area}
-              onValueChange={(v) => setForm((f) => ({ ...f, home_area: v }))}
-            >
-              <SelectTrigger className="rounded-xl">
-                <SelectValue placeholder="Choose origin" />
-              </SelectTrigger>
-              <SelectContent>
-                {areas.map((area) => (
-                  <SelectItem key={area.id} value={area.name}>
-                    {area.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={(v) => setForm((f) => ({ ...f, home_area: v }))}
+              placeholder="City, bus stop, or pin code..."
+            />
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Destination</Label>
-            <Select
+          <div className="min-w-0 space-y-1.5 lg:col-span-3">
+            <Label htmlFor="planner-dest">Destination</Label>
+            <AreaAutocomplete
+              id="planner-dest"
+              areas={areas}
               value={form.destination_area}
-              onValueChange={(v) =>
-                setForm((f) => ({ ...f, destination_area: v }))
+              onChange={(v) => setForm((f) => ({ ...f, destination_area: v }))}
+              extraOption={
+                user
+                  ? {
+                      value: user.college,
+                      label: user.college_short_name
+                        ? `${user.college_short_name} (Campus)`
+                        : user.college,
+                      sublabel: "Campus",
+                      searchTerms: [user.college, user.college_short_name || ""],
+                    }
+                  : null
               }
-            >
-              <SelectTrigger className="rounded-xl">
-                <SelectValue placeholder={user?.college_short_name || "Choose destination"} />
-              </SelectTrigger>
-              <SelectContent>
-                {user && (
-                  <SelectItem value={user.college}>
-                    {user.college} ({user.college_short_name || "Campus"})
-                  </SelectItem>
-                )}
-                {areas.map((area) => (
-                  <SelectItem key={area.id} value={area.name}>
-                    {area.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder="Campus, area, or pin code..."
+            />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="departure">Departure time</Label>
+          <div className="space-y-1.5 lg:col-span-2">
+            <Label htmlFor="departure">Time</Label>
             <Input
               id="departure"
               type="time"
@@ -227,10 +440,10 @@ export default function PlannerPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3 py-2 lg:col-span-2">
             <div className="flex items-center gap-2 text-sm">
               <CloudRain className="size-4 text-sky-400" aria-hidden="true" />
-              <span>Rainy day</span>
+              <span>Rain</span>
             </div>
             <Switch
               aria-label="Toggle rainy day traffic"
@@ -238,7 +451,7 @@ export default function PlannerPage() {
               onCheckedChange={(v) => {
                 const next = { ...form, rain: v };
                 setForm(next);
-                if (next.home_area) runCompare(next);
+                if (next.home_area) runAll(next);
               }}
             />
           </div>
@@ -246,393 +459,741 @@ export default function PlannerPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="h-10 rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            className="h-10 rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:opacity-90 lg:col-span-2"
           >
             {loading ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
               <Route className="size-4" aria-hidden="true" />
             )}
-            Compare routes
+            Update
           </Button>
         </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs">
-          <span className="font-medium text-muted-foreground">
-            Common pickups → {user?.college_short_name || "campus"}:
-          </span>
-          {(commonAreas.length > 0 ? commonAreas : AIRPORT_PRESETS).map((preset) => (
-            <Button
-              key={preset}
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 rounded-full text-xs"
-              onClick={() => {
-                const next = {
-                  ...form,
-                  home_area: preset,
-                  destination_area: user?.college || form.destination_area,
-                };
-                setForm(next);
-                runCompare(next);
-              }}
-            >
-              {preset}
-            </Button>
-          ))}
-        </div>
       </GlassCard>
 
-      {loading && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-60 rounded-[24px]" />
-          ))}
-        </div>
-      )}
-
-      {!loading && error && (
-        <EmptyState
-          icon={RefreshCw}
-          title="Could not compare routes"
-          description={error}
-          action={
-            <Button onClick={() => runCompare(form)} className="rounded-full">
-              <RefreshCw className="size-4" aria-hidden="true" /> Retry
-            </Button>
-          }
-        />
-      )}
-
-      {!loading && !error && !result && (
-        <EmptyState
-          icon={Compass}
-          title="Plan your trip"
-          description="Choose your origin, destination and departure time, then press Compare routes."
-        />
-      )}
-
-      {!loading && result && (
-        <div className="space-y-6">
-          {/* Context pills & data source badges */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge variant="secondary" className="gap-1 rounded-full">
-              <MapPin className="size-3" aria-hidden="true" /> {result.home_area} →{" "}
-              {result.destination_area}
-            </Badge>
-            <Badge variant="secondary" className="gap-1 rounded-full tabular-nums">
-              <Timer className="size-3" aria-hidden="true" />{" "}
-              {formatClock(result.departure_time)}
-            </Badge>
-            <Badge variant="secondary" className="rounded-full tabular-nums">
-              {result.distance_km} km (
-              {result.distance_source === "osrm" ? "OSRM road" : "Haversine × 1.3"})
-            </Badge>
-            <Badge variant="secondary" className="gap-1 rounded-full tabular-nums">
-              <TrendingUp className="size-3" aria-hidden="true" />{" "}
-              {result.traffic_multiplier}× traffic
-            </Badge>
-            {result.rain && (
-              <Badge variant="secondary" className="gap-1 rounded-full">
-                <CloudRain className="size-3" aria-hidden="true" /> Rain included
+      {/* Merged Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
+        <TabsList className="rounded-full">
+          <TabsTrigger value="routes" className="gap-1.5 rounded-full">
+            <Route className="size-3.5" aria-hidden="true" />
+            Route Planner
+          </TabsTrigger>
+          <TabsTrigger value="matches" className="gap-1.5 rounded-full">
+            <Users className="size-3.5" aria-hidden="true" />
+            Carpool Matches ({matchesData?.matches.length ?? 0})
+            {pendingIncoming.length > 0 && (
+              <Badge className="ml-1 rounded-full bg-[var(--lime)] px-1.5 py-0 text-[10px] text-[var(--lime-ink)]">
+                {pendingIncoming.length}
               </Badge>
             )}
-            <DataBadge kind={result.data_badges?.distance ?? "Assumed"} label="Distance" />
-            <DataBadge kind={result.data_badges?.fares ?? "Estimate"} label="Fares" />
-            <DataBadge kind={result.data_badges?.hourly_profile ?? "Assumed"} label="Hourly" />
+          </TabsTrigger>
+          <TabsTrigger value="best-time" className="gap-1.5 rounded-full">
+            <Clock className="size-3.5" aria-hidden="true" />
+            Best Time to Leave
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: ROUTE PLANNER */}
+        <TabsContent value="routes" className="space-y-6">
+          {loading && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-56 rounded-[24px]" />
+              ))}
+            </div>
+          )}
+
+          {!loading && error && (
+            <EmptyState
+              icon={RefreshCw}
+              title="Could not compare routes"
+              description={error}
+              action={
+                <Button onClick={() => runAll(form)} className="rounded-full">
+                  Retry
+                </Button>
+              }
+            />
+          )}
+
+          {!loading && !error && !result && (
+            <EmptyState
+              icon={Compass}
+              title="Plan your trip"
+              description="Choose origin, destination, and time above."
+            />
+          )}
+
+          {!loading && result && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Badge variant="secondary" className="gap-1 rounded-full">
+                  <MapPin className="size-3" aria-hidden="true" /> {result.home_area} →{" "}
+                  {user?.college_short_name && result.destination_area === user.college
+                    ? user.college_short_name
+                    : result.destination_area}
+                </Badge>
+                <Badge variant="secondary" className="gap-1 rounded-full tabular-nums">
+                  <Timer className="size-3" aria-hidden="true" />{" "}
+                  {formatClock(result.departure_time)}
+                </Badge>
+                <Badge variant="secondary" className="rounded-full tabular-nums">
+                  {result.distance_km} km
+                </Badge>
+                <Badge variant="secondary" className="gap-1 rounded-full tabular-nums">
+                  <TrendingUp className="size-3" aria-hidden="true" />{" "}
+                  {result.traffic_multiplier}× traffic
+                </Badge>
+              </div>
+
+              <RevealOnScroll>
+                <section aria-labelledby="shared-heading" className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="shared-heading"
+                      className="font-display text-lg uppercase tracking-tight"
+                    >
+                      Shared rides (click to create or join)
+                    </h2>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {sharedOptions.map((option, idx) => {
+                      const recommended = option.mode === result.recommended_mode;
+                      const perRider = option.per_rider_cost ?? option.cost;
+                      return (
+                        <div
+                          key={`${compareSeq}-${option.mode}`}
+                          style={
+                            {
+                              "--cb-tilt": `${SHARED_TILTS[idx % SHARED_TILTS.length]}deg`,
+                            } as CSSProperties
+                          }
+                          className="cb-tilt"
+                        >
+                          <GlassCard
+                            highlighted={recommended}
+                            interactive
+                            className="flex h-full flex-col justify-between p-5"
+                          >
+                            <div className="space-y-3">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex size-10 items-center justify-center rounded-2xl bg-[var(--lime)]/15 lime-accent-text">
+                                    <ModeIcon mode={option.mode} className="size-5" />
+                                  </span>
+                                  <div>
+                                    <h3 className="font-display text-base uppercase tracking-tight">
+                                      {option.label}
+                                    </h3>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {option.max_riders
+                                        ? `Up to ${option.max_riders} riders`
+                                        : "Shared"}
+                                    </p>
+                                  </div>
+                                </div>
+                                {option.best_for?.[0] && (
+                                  <Badge
+                                    className={cn(
+                                      "rounded-full text-[10px]",
+                                      TAG_STYLES[option.best_for[0]] || ""
+                                    )}
+                                  >
+                                    {option.best_for[0]}
+                                  </Badge>
+                                )}
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary/45 p-3">
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    Per rider
+                                  </p>
+                                  <p className="font-display text-xl tabular-nums">
+                                    {inr(perRider)}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    Time
+                                  </p>
+                                  <p className="font-display text-xl tabular-nums">
+                                    {option.time_minutes}m
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="flex-1 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)] hover:opacity-90"
+                                onClick={() =>
+                                  openCreateRide({
+                                    mode: option.mode,
+                                    seats: Math.max(1, (option.max_riders ?? 3) - 1),
+                                    cost: option.cost,
+                                    role: "driver",
+                                  })
+                                }
+                              >
+                                <Car className="size-3.5" aria-hidden="true" />
+                                Offer Ride
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={(matchesData?.matches.length ?? 0) === 0}
+                                className="flex-1 rounded-full text-xs"
+                                onClick={() => setActiveTab("matches")}
+                              >
+                                <Users className="size-3.5" aria-hidden="true" />
+                                {(matchesData?.matches.length ?? 0) > 0
+                                  ? `Join (${matchesData?.matches.length})`
+                                  : "No active rides"}
+                              </Button>
+                            </div>
+                          </GlassCard>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </RevealOnScroll>
+
+              <RevealOnScroll delayMs={60}>
+                <section aria-labelledby="solo-heading" className="space-y-3">
+                  <h2
+                    id="solo-heading"
+                    className="font-display text-lg uppercase tracking-tight"
+                  >
+                    Solo transit
+                  </h2>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {soloOptions.map((option, idx) => {
+                      const recommended = option.mode === result.recommended_mode;
+                      return (
+                        <div
+                          key={`${compareSeq}-solo-${option.mode}`}
+                          style={
+                            {
+                              "--cb-tilt": `${SOLO_TILTS[idx % SOLO_TILTS.length]}deg`,
+                            } as CSSProperties
+                          }
+                          className="cb-tilt"
+                        >
+                          <GlassCard
+                            highlighted={recommended}
+                            className="flex h-full flex-col justify-between p-5"
+                          >
+                            <div className="space-y-3">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex size-10 items-center justify-center rounded-2xl bg-secondary text-foreground">
+                                    <ModeIcon mode={option.mode} className="size-5" />
+                                  </span>
+                                  <div>
+                                    <h3 className="font-display text-base uppercase tracking-tight">
+                                      {option.label}
+                                    </h3>
+                                  </div>
+                                </div>
+                                {option.best_for?.[0] && (
+                                  <Badge
+                                    className={cn(
+                                      "rounded-full text-[10px]",
+                                      TAG_STYLES[option.best_for[0]] || ""
+                                    )}
+                                  >
+                                    {option.best_for[0]}
+                                  </Badge>
+                                )}
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary/45 p-3">
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    Fare
+                                  </p>
+                                  <p className="font-display flex items-center gap-0.5 text-xl tabular-nums">
+                                    <IndianRupee className="size-4" aria-hidden="true" />
+                                    {Math.round(option.cost)}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    Time
+                                  </p>
+                                  <p className="font-display text-xl tabular-nums">
+                                    {option.time_minutes}m
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {option.notes && (
+                              <p className="mt-3 text-xs text-muted-foreground">
+                                {option.notes}
+                              </p>
+                            )}
+                          </GlassCard>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </RevealOnScroll>
+            </div>
+          )}
+        </TabsContent>
+
+        {/* TAB 2: CARPOOL MATCHES + CREATE + ACCEPT/DECLINE */}
+        <TabsContent value="matches" className="space-y-5">
+          {/* Incoming Ride Requests (Accept / Decline) */}
+          {pendingIncoming.length > 0 && (
+            <GlassCard highlighted className="space-y-3 p-5">
+              <h3 className="font-display text-base uppercase tracking-tight">
+                Incoming Ride Requests ({pendingIncoming.length})
+              </h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                {pendingIncoming.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-border bg-background/60 p-3.5"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold">{req.from_name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {req.from_area} → {req.to_area}
+                      </p>
+                      {req.message && (
+                        <p className="mt-1.5 text-xs italic text-muted-foreground">
+                          &ldquo;{req.message}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        disabled={respondingId === req.id}
+                        onClick={() => respondRequest(req.id, "accept")}
+                        className="flex-1 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+                      >
+                        <Check className="size-3.5" aria-hidden="true" />
+                        Accept
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={respondingId === req.id}
+                        onClick={() => respondRequest(req.id, "decline")}
+                        className="flex-1 rounded-full text-xs"
+                      >
+                        <X className="size-3.5" aria-hidden="true" />
+                        Decline
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg uppercase tracking-tight">
+                Active Rides ({matchesData?.matches.length ?? 0})
+              </h2>
+              {form.home_area && (
+                <p className="text-xs text-muted-foreground">
+                  Showing posted rides for {form.home_area} →{" "}
+                  {user?.college_short_name && form.destination_area === user.college
+                    ? user.college_short_name
+                    : form.destination_area}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => openCreateRide()}
+                className="rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                Create / Offer Ride
+              </Button>
+              <div className="flex items-center gap-2 rounded-full border border-border bg-secondary/40 px-3.5 py-1.5 text-xs">
+                <span>Cross-college</span>
+                <Switch
+                  aria-label="Toggle cross-college matches"
+                  checked={crossCollege}
+                  onCheckedChange={setCrossCollege}
+                />
+              </div>
+            </div>
           </div>
 
-          {result.transit_info?.metro_reason && (
-            <GlassCard className="border-amber-500/35 bg-amber-500/5 p-4">
-              <div className="flex items-start gap-3 text-xs text-amber-800 dark:text-amber-200">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold">Namma Metro not shown for this route</p>
-                  <p className="mt-0.5">{result.transit_info.metro_reason}</p>
-                </div>
-              </div>
-            </GlassCard>
-          )}
-
-          {result.transit_info?.airport_corridor && (
-            <GlassCard className="border-[#e8ff59]/30 p-4">
-              <div className="text-xs">
-                <p className="font-semibold text-foreground">
-                  {result.transit_info.airport_corridor.name}
-                </p>
-                <p className="mt-0.5 text-muted-foreground">
-                  {result.transit_info.airport_corridor.description} Key stops:{" "}
-                  {result.transit_info.airport_corridor.stops.join(" → ")}
-                </p>
-              </div>
-            </GlassCard>
-          )}
-
-          {/* GROUP 1: Shared rides */}
-          <RevealOnScroll>
-            <section aria-labelledby="shared-heading" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="eyebrow">Cost-sharing modes</p>
-                  <h2
-                    id="shared-heading"
-                    className="font-display text-xl uppercase tracking-tight sm:text-2xl"
-                  >
-                    Shared rides
-                  </h2>
-                </div>
-                <Button variant="outline" size="sm" asChild className="rounded-full">
-                  <Link href="/matches">
-                    <Car className="size-3.5" aria-hidden="true" />
-                    Offer a seat / Find riders
-                  </Link>
-                </Button>
-              </div>
-
-              <div
-                key={`shared-${compareSeq}`}
-                className="grid gap-5 py-2 sm:grid-cols-2 lg:grid-cols-3"
-              >
-                {sharedOptions.map((option, idx) => {
-                  const recommended = option.mode === result.recommended_mode;
-                  const perRider = option.per_rider_cost ?? option.cost;
-                  const riders = option.shared_riders ?? option.max_riders ?? 1;
-                  const cardStyle = {
-                    "--card-tilt": `${SHARED_TILTS[idx % SHARED_TILTS.length]}deg`,
-                    animationDelay: `${idx * 70}ms`,
-                  } as CSSProperties;
-
-                  return (
-                    <div
-                      key={option.mode}
-                      style={cardStyle}
-                      className={cn(
-                        "cb-mode-card glass-card flex flex-col justify-between p-5",
-                        recommended && "glass-card--highlight"
-                      )}
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className={cn(
-                              "flex size-10 items-center justify-center rounded-2xl border",
-                              recommended
-                                ? "border-[#e8ff59] bg-[#e8ff59] text-[#0e1311]"
-                                : "border-border bg-secondary/70 text-foreground"
-                            )}
-                          >
-                            <ModeIcon mode={option.mode} className="size-5" />
-                          </span>
-                          <div className="flex flex-wrap justify-end gap-1">
-                            {recommended && (
-                              <span className="rounded-full bg-[var(--lime)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#0e1311]">
-                                Best pick
-                              </span>
-                            )}
-                            {option.best_for.map((tag) => (
-                              <span
-                                key={tag}
-                                className={cn(
-                                  "rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize",
-                                  TAG_STYLES[tag] ?? "bg-secondary text-foreground"
-                                )}
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <h3 className="font-display mt-4 text-lg uppercase tracking-tight">
-                          {option.label}
-                        </h3>
-                        <p className="mt-0.5 text-xs font-semibold lime-accent-text">
-                          Split among {riders} riders
-                          {option.max_riders ? ` (max ${option.max_riders})` : ""}
-                        </p>
-
-                        <div className="mt-3 grid grid-cols-2 gap-2.5">
-                          <div className="rounded-2xl border border-border bg-background/55 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                              <Timer className="size-3" aria-hidden="true" /> Time
-                            </p>
-                            <p className="font-display mt-0.5 text-lg tabular-nums">
-                              {option.time_minutes}
-                              <span className="font-sans text-xs font-normal text-muted-foreground">
-                                {" "}
-                                min
-                              </span>
-                            </p>
-                          </div>
-                          <div className="rounded-2xl border border-border bg-background/55 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                              <IndianRupee className="size-3" aria-hidden="true" /> Per rider
-                            </p>
-                            <p className="font-display mt-0.5 text-lg tabular-nums lime-accent-text">
-                              {inr(perRider)}
-                            </p>
-                            <p className="text-[10px] text-muted-foreground tabular-nums">
-                              {inr(option.cost)} total
-                            </p>
-                          </div>
-                        </div>
-
-                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                          {option.notes}
-                        </p>
-                      </div>
-
-                      <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-                        <DataBadge kind={option.data_badge} />
-                        <span className="text-[11px] font-medium text-muted-foreground">
-                          Shared fare split
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </RevealOnScroll>
-
-          {/* GROUP 2: Solo options */}
-          <RevealOnScroll delayMs={100}>
-            <section aria-labelledby="solo-heading" className="space-y-4">
-              <div>
-                <p className="eyebrow">Individual ticket / No fare split</p>
-                <h2
-                  id="solo-heading"
-                  className="font-display text-xl uppercase tracking-tight sm:text-2xl"
+          {matchesLoading ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-36 rounded-[24px]" />
+              ))}
+            </div>
+          ) : !matchesData || matchesData.matches.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No matching riders right now"
+              description="Create a ride or enable cross-college matches."
+              action={
+                <Button
+                  type="button"
+                  onClick={() => openCreateRide()}
+                  className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
                 >
-                  Solo options
-                </h2>
+                  <Plus className="size-4" aria-hidden="true" />
+                  Create Ride
+                </Button>
+              }
+            />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {matchesData.matches.map((match) => (
+                <MatchCard
+                  key={match.user_id}
+                  match={match}
+                  onRequest={(m) => {
+                    setSelectedMatch(m);
+                    setReqMessage(
+                      `Hi ${m.display_name.split(" ")[0]}, heading from ${m.home_area} around ${formatClock(m.departure_time)}. Want to share a ride?`
+                    );
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* TAB 3: BEST TIME TO LEAVE */}
+        <TabsContent value="best-time" className="space-y-5">
+          {bestTimeLoading ? (
+            <Skeleton className="h-56 rounded-[24px]" />
+          ) : !bestTimeData ? (
+            <EmptyState
+              icon={Sparkles}
+              title="No timing data"
+              description="Click Calculate to run predictions."
+              action={
+                <Button onClick={() => runAll(form)} className="rounded-full">
+                  Calculate
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-5">
+              <GlassCard highlighted className="p-6">
+                <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                  <div className="space-y-2">
+                    <p className="eyebrow">Recommended departure</p>
+                    <SplitFlap lines={[boardTop, boardBottom]} />
+                    <p className="text-sm font-semibold lime-accent-text">
+                      {boardBottom} · {bestTimeData.best_minutes} min trip
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+                    <div className="rounded-2xl bg-secondary/50 p-3">
+                      <p className="text-muted-foreground">Best slot</p>
+                      <p className="font-display mt-0.5 text-lg tabular-nums">
+                        {formatClock(bestTimeData.best_time)}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-secondary/50 p-3">
+                      <p className="text-muted-foreground">Usual</p>
+                      <p className="font-display mt-0.5 text-lg tabular-nums">
+                        {formatClock(form.departure_time)}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl bg-secondary/50 p-3">
+                      <p className="text-muted-foreground">Savings</p>
+                      <p className="font-display mt-0.5 text-lg tabular-nums">
+                        {bestTimeData.savings_minutes} min
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </GlassCard>
+
+              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+                {bestTimeData.slots.slice(0, 12).map((slot) => (
+                  <GlassCard
+                    key={slot.time}
+                    highlighted={slot.is_best}
+                    className="flex items-center justify-between p-4"
+                  >
+                    <div>
+                      <p className="font-display text-base tabular-nums">
+                        {formatClock(slot.time)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {slot.hourly_multiplier}× traffic
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-display text-lg tabular-nums">
+                        {slot.predicted_minutes}m
+                      </p>
+                      {slot.is_best && (
+                        <Badge className="rounded-full bg-[var(--lime)] text-[10px] font-bold text-[var(--lime-ink)]">
+                          Best
+                        </Badge>
+                      )}
+                    </div>
+                  </GlassCard>
+                ))}
+              </div>
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      {/* Create / Offer Ride Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create or Offer a Ride</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveRide} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>I want to</Label>
+                <Select
+                  value={rideForm.role}
+                  onValueChange={(v) =>
+                    setRideForm((f) => ({ ...f, role: v as "driver" | "rider" }))
+                  }
+                >
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="driver">Offer a Ride (Host)</SelectItem>
+                    <SelectItem value="rider">Join a Ride (Rider)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              <div
-                key={`solo-${compareSeq}`}
-                className="grid gap-5 py-2 sm:grid-cols-2 lg:grid-cols-3"
-              >
-                {soloOptions.map((option, idx) => {
-                  const recommended = option.mode === result.recommended_mode;
-                  const cardStyle = {
-                    "--card-tilt": `${SOLO_TILTS[idx % SOLO_TILTS.length]}deg`,
-                    animationDelay: `${idx * 70 + 120}ms`,
-                  } as CSSProperties;
+              <div className="space-y-1.5">
+                <Label>How many people (seats)</Label>
+                <Select
+                  value={rideForm.seats_available}
+                  onValueChange={(v) =>
+                    setRideForm((f) => ({ ...f, seats_available: v }))
+                  }
+                >
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["1", "2", "3", "4", "5", "6"].map((n) => (
+                      <SelectItem key={n} value={n}>
+                        {n} {n === "1" ? "person" : "people"}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
 
+            <div className="space-y-1.5">
+              <Label>From (Origin)</Label>
+              <AreaAutocomplete
+                areas={areas}
+                value={rideForm.pickup_area}
+                onChange={(v) => setRideForm((f) => ({ ...f, pickup_area: v }))}
+                placeholder="City, bus stop, or pin code..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>To (Destination)</Label>
+              <AreaAutocomplete
+                areas={areas}
+                value={rideForm.drop_area}
+                onChange={(v) => setRideForm((f) => ({ ...f, drop_area: v }))}
+                extraOption={
+                  user
+                    ? {
+                        value: user.college,
+                        label: user.college_short_name
+                          ? `${user.college_short_name} (Campus)`
+                          : user.college,
+                        sublabel: "Campus",
+                        searchTerms: [user.college, user.college_short_name || ""],
+                      }
+                    : null
+                }
+                placeholder="Campus, area, or pin code..."
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="ride-time">Time</Label>
+                <Input
+                  id="ride-time"
+                  type="time"
+                  className="rounded-xl"
+                  value={rideForm.departure_time}
+                  onChange={(e) =>
+                    setRideForm((f) => ({ ...f, departure_time: e.target.value }))
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Vehicle</Label>
+                <Select
+                  value={rideForm.vehicle_type}
+                  onValueChange={(v) =>
+                    setRideForm((f) => ({
+                      ...f,
+                      vehicle_type: v as "car" | "cab" | "auto" | "bike",
+                    }))
+                  }
+                >
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="car">Own Car</SelectItem>
+                    <SelectItem value="cab">Cab Pool</SelectItem>
+                    <SelectItem value="auto">Auto Share</SelectItem>
+                    <SelectItem value="bike">Bike</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ride-cost">Total / Fuel (₹)</Label>
+                <Input
+                  id="ride-cost"
+                  type="number"
+                  min={0}
+                  max={5000}
+                  className="rounded-xl"
+                  value={rideForm.fuel_cost}
+                  onChange={(e) =>
+                    setRideForm((f) => ({ ...f, fuel_cost: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Days</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAYS.map((day) => {
+                  const active = rideForm.days_of_week.includes(day);
                   return (
-                    <div
-                      key={option.mode}
-                      style={cardStyle}
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() =>
+                        setRideForm((f) => ({
+                          ...f,
+                          days_of_week: active
+                            ? f.days_of_week.filter((d) => d !== day)
+                            : [...f.days_of_week, day],
+                        }))
+                      }
                       className={cn(
-                        "cb-mode-card glass-card flex flex-col justify-between p-5",
-                        recommended && "glass-card--highlight"
+                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                        active
+                          ? "border-[var(--lime)] bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+                          : "border-border text-muted-foreground hover:text-foreground"
                       )}
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className={cn(
-                              "flex size-10 items-center justify-center rounded-2xl border",
-                              recommended
-                                ? "border-[#e8ff59] bg-[#e8ff59] text-[#0e1311]"
-                                : "border-border bg-secondary/70 text-foreground"
-                            )}
-                          >
-                            <ModeIcon mode={option.mode} className="size-5" />
-                          </span>
-                          <div className="flex flex-wrap justify-end gap-1">
-                            {recommended && (
-                              <span className="rounded-full bg-[var(--lime)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#0e1311]">
-                                Recommended
-                              </span>
-                            )}
-                            {option.best_for.map((tag) => (
-                              <span
-                                key={tag}
-                                className={cn(
-                                  "rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize",
-                                  TAG_STYLES[tag] ?? "bg-secondary text-foreground"
-                                )}
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <h3 className="font-display mt-4 text-lg uppercase tracking-tight">
-                          {option.label}
-                        </h3>
-
-                        <div className="mt-3 grid grid-cols-2 gap-2.5">
-                          <div className="rounded-2xl border border-border bg-background/55 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                              <Timer className="size-3" aria-hidden="true" /> Time
-                            </p>
-                            <p className="font-display mt-0.5 text-lg tabular-nums">
-                              {option.time_minutes}
-                              <span className="font-sans text-xs font-normal text-muted-foreground">
-                                {" "}
-                                min
-                              </span>
-                            </p>
-                          </div>
-                          <div className="rounded-2xl border border-border bg-background/55 p-3">
-                            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                              <IndianRupee className="size-3" aria-hidden="true" /> Ticket / Cost
-                            </p>
-                            <p className="font-display mt-0.5 text-lg tabular-nums">
-                              {inr(option.cost)}
-                            </p>
-                            <p className="text-[10px] text-muted-foreground">
-                              Individual fare
-                            </p>
-                          </div>
-                        </div>
-
-                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                          {option.notes}
-                        </p>
-
-                        {option.travel_together_note && (
-                          <div className="mt-3 flex items-start justify-between gap-2 rounded-2xl border border-[#e8ff59]/30 bg-[#e8ff59]/8 p-2.5 text-[11px]">
-                            <div className="flex items-start gap-2">
-                              <Users
-                                className="mt-0.5 size-3.5 shrink-0 lime-accent-text"
-                                aria-hidden="true"
-                              />
-                              <span className="text-foreground">
-                                {option.travel_together_note}
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                        <DataBadge kind={option.data_badge} />
-                        {option.travel_together_note ? (
-                          <Link
-                            href="/matches"
-                            className="text-[11px] font-semibold lime-accent-text hover:underline"
-                          >
-                            Travel together →
-                          </Link>
-                        ) : (
-                          <span className="text-[11px] text-muted-foreground">Solo ride</span>
-                        )}
-                      </div>
-                    </div>
+                      {day}
+                    </button>
                   );
                 })}
               </div>
-            </section>
-          </RevealOnScroll>
+            </div>
 
-          <p className="text-xs text-muted-foreground">{result.disclaimer}</p>
-        </div>
-      )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateOpen(false)}
+                className="rounded-full"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={creatingRide}
+                className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+              >
+                {creatingRide ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Plus className="size-4" />
+                )}
+                Publish Ride
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Carpool Request Dialog */}
+      <Dialog
+        open={Boolean(selectedMatch)}
+        onOpenChange={(open) => !open && setSelectedMatch(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Join ride with {selectedMatch?.display_name}</DialogTitle>
+          </DialogHeader>
+          <Textarea
+            rows={3}
+            value={reqMessage}
+            onChange={(e) => setReqMessage(e.target.value)}
+            placeholder="Add a short note..."
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setSelectedMatch(null)}
+              className="rounded-full"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={sendCarpoolRequest}
+              disabled={sendingReq}
+              className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+            >
+              {sendingReq ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Send className="size-4" />
+              )}
+              Send Request
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+export default function PlannerPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-96 rounded-[24px]" />}>
+      <CommuteHubInner />
+    </Suspense>
   );
 }

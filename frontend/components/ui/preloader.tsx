@@ -165,7 +165,7 @@ export function Preloader() {
         <button
           type="button"
           onClick={() => setPhase("done")}
-          className="mt-8 rounded-full border border-white/15 px-3.5 py-1 text-[11px] font-semibold tracking-[0.18em] uppercase text-[#b2b5ab] transition-colors hover:border-[#e8ff59] hover:text-[#e8ff59]"
+          className="mt-8 rounded-full border border-white/15 px-3.5 py-1 text-[11px] font-semibold tracking-[0.18em] uppercase text-[#b2b5ab] transition-colors hover:border-[var(--lime)] hover:text-[#e8ff59]"
         >
           Skip intro
         </button>

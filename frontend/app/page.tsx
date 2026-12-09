@@ -100,7 +100,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--lime)] text-[#0e1311] shadow-sm">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)] shadow-sm">
               <GraduationCap className="size-5" aria-hidden="true" />
             </span>
             <span className="font-display text-sm uppercase tracking-tight sm:text-base">
@@ -142,7 +142,7 @@ export default function LandingPage() {
             <Button
               size="sm"
               asChild
-              className="rounded-full bg-[var(--lime)] px-4 font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+              className="rounded-full bg-[var(--lime)] px-4 font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
             >
               <Link href="/signup">Sign up</Link>
             </Button>
@@ -202,7 +202,7 @@ export default function LandingPage() {
         {/* Continuous kinetic ticker */}
         <div
           aria-hidden="true"
-          className="overflow-hidden border-b border-border bg-[var(--lime)] py-3 text-[#0e1311]"
+          className="overflow-hidden border-b border-border bg-[var(--lime)] py-3 text-[var(--lime-ink)]"
         >
           <div className="cb-ticker-track font-display text-sm uppercase tracking-[0.08em] sm:text-base">
             {[0, 1].map((dup) => (
@@ -248,7 +248,7 @@ export default function LandingPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="eyebrow">Route preview</span>
-                  <Badge className="rounded-full bg-[var(--lime)] text-[#0e1311] font-bold">
+                  <Badge className="rounded-full bg-[var(--lime)] text-[var(--lime-ink)] font-bold">
                     Sample estimate
                   </Badge>
                 </div>
@@ -296,7 +296,7 @@ export default function LandingPage() {
                   <div className="flex flex-col items-end gap-1.5">
                     <Badge
                       variant="secondary"
-                      className="rounded-full border border-[#e8ff59]/45 bg-[#e8ff59]/12 text-[11px] font-bold lime-accent-text"
+                      className="rounded-full border border-[var(--lime)]/45 bg-[var(--lime)]/12 text-[11px] font-bold lime-accent-text"
                     >
                       Sample estimate
                     </Badge>
@@ -379,7 +379,7 @@ export default function LandingPage() {
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <Button
                     asChild
-                    className="rounded-full bg-[var(--lime)] px-5 font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+                    className="rounded-full bg-[var(--lime)] px-5 font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
                   >
                     <Link href="/best-time">
                       <Clock className="size-4" aria-hidden="true" />

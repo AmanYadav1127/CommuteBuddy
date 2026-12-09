@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bus, Loader2, LogIn } from "lucide-react";
+import { ArrowLeft, Bus, Loader2, LogIn, Shield } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -18,7 +18,6 @@ const DEMO_PRESETS = [
   { label: "MVIT Student", email: "1mv23cs001@sirmvit.edu.in", pass: "demo123" },
   { label: "RVCE Student", email: "1rv23cs001@rvce.edu.in", pass: "demo123" },
   { label: "BMSCE Student", email: "1bm23cs001@bmsce.ac.in", pass: "demo123" },
-  { label: "Admin", email: "admin@commutebuddy.in", pass: "admin123" },
 ];
 
 export default function LoginPage() {
@@ -30,7 +29,9 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && user) router.replace("/dashboard");
+    if (!authLoading && user) {
+      router.replace(user.is_admin ? "/admin" : "/dashboard");
+    }
   }, [authLoading, user, router]);
 
   async function onSubmit(event: React.FormEvent) {
@@ -49,7 +50,7 @@ export default function LoginPage() {
     try {
       const loggedIn = await login(email.trim(), password);
       toast.success(`Welcome back, ${loggedIn.name.split(" ")[0]}!`);
-      router.push("/dashboard");
+      router.push(loggedIn.is_admin ? "/admin" : "/dashboard");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Login failed";
       setError(msg);
@@ -80,7 +81,7 @@ export default function LoginPage() {
 
       <GlassCard highlighted className="w-full max-w-md p-6 sm:p-8">
         <div className="text-center">
-          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[#0e1311]">
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[var(--lime-ink)]">
             <Bus className="size-6" aria-hidden="true" />
           </span>
           <p className="eyebrow">Welcome back</p>
@@ -135,7 +136,7 @@ export default function LoginPage() {
           </div>
           <Button
             type="submit"
-            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
             disabled={loading}
           >
             {loading ? (
@@ -178,6 +179,16 @@ export default function LoginPage() {
             Create an account
           </Link>
         </p>
+
+        <div className="mt-4 flex items-center justify-center border-t border-border pt-4">
+          <Link
+            href="/admin/login"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Shield className="size-3.5" aria-hidden="true" />
+            Admin Portal Login
+          </Link>
+        </div>
       </GlassCard>
     </div>
   );

@@ -58,6 +58,25 @@ class AdminMergePayload(BaseModel):
     target_college_id: int
 
 
+class AdminUserOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    usn: Optional[str] = None
+    college: str
+    college_short_name: Optional[str] = None
+    branch: str
+    semester: int
+    home_area: str
+    role: str = "user"
+    is_admin: bool = False
+    verified: bool = False
+    is_demo: bool = False
+    failed_login_attempts: int = 0
+    is_locked: bool = False
+    created_at: Optional[datetime] = None
+
+
 # ---------------------------------------------------------------------------
 # Auth, OTP & profile
 # ---------------------------------------------------------------------------
@@ -200,6 +219,8 @@ class AreaOut(BaseModel):
     lng: float
     corridor: Optional[str] = None
     has_metro: bool
+    pincode: Optional[str] = None
+    aliases: List[str] = []
 
 
 # ---------------------------------------------------------------------------

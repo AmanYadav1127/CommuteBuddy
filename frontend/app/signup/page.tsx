@@ -16,7 +16,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { AreaAutocomplete } from "@/components/area-autocomplete";
 import { useAuth } from "@/components/auth-provider";
+import { CollegeAutocomplete } from "@/components/college-autocomplete";
 import { CollegePinPicker } from "@/components/college-pin-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +48,6 @@ export default function SignupPage() {
   const router = useRouter();
   const [areas, setAreas] = useState<Area[]>([]);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
-  const [collegeSearch, setCollegeSearch] = useState("");
   const [addCollegeMode, setAddCollegeMode] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -217,15 +218,6 @@ export default function SignupPage() {
     }
   }
 
-  const filteredColleges = colleges.filter((c) => {
-    const q = collegeSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      c.name.toLowerCase().includes(q) ||
-      c.short_name.toLowerCase().includes(q)
-    );
-  });
-
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground">
       <div
@@ -248,7 +240,7 @@ export default function SignupPage() {
 
       <GlassCard highlighted className="w-full max-w-2xl p-6 sm:p-8">
         <div className="mb-6 text-center">
-          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[#0e1311]">
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[var(--lime-ink)]">
             <Bus className="size-6" aria-hidden="true" />
           </span>
           <p className="eyebrow">Multi-college onboarding</p>
@@ -410,28 +402,11 @@ export default function SignupPage() {
                   </div>
 
                   {!addCollegeMode ? (
-                    <div className="space-y-2">
-                      <Input
-                        placeholder="Search colleges (e.g. RVCE, PES, Christ)..."
-                        value={collegeSearch}
-                        onChange={(e) => setCollegeSearch(e.target.value)}
-                      />
-                      <Select
-                        value={form.college_id}
-                        onValueChange={(v) => update("college_id", v)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Choose college" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {filteredColleges.map((c) => (
-                            <SelectItem key={c.id} value={String(c.id)}>
-                              {c.name} ({c.short_name})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <CollegeAutocomplete
+                      colleges={colleges}
+                      value={form.college_id}
+                      onChange={(v) => update("college_id", v)}
+                    />
                   ) : (
                     <div className="space-y-3 pt-1">
                       <p className="text-xs text-muted-foreground">
@@ -534,22 +509,14 @@ export default function SignupPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Home area</Label>
-                <Select
+                <Label htmlFor="home-area">Home area / City / Bus stop / Pin code</Label>
+                <AreaAutocomplete
+                  id="home-area"
+                  areas={areas}
                   value={form.home_area}
-                  onValueChange={(v) => update("home_area", v)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose area" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {areas.map((area) => (
-                      <SelectItem key={area.id} value={area.name}>
-                        {area.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  onChange={(v) => update("home_area", v)}
+                  placeholder="Type city, bus stop, short name, or pin code..."
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -602,7 +569,7 @@ export default function SignupPage() {
 
             <Button
               type="submit"
-              className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+              className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
               disabled={loading}
             >
               {loading ? (

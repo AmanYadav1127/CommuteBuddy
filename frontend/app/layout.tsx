@@ -3,6 +3,7 @@ import { Archivo_Black, Geist_Mono, Inter } from "next/font/google";
 
 import { AuthProvider } from "@/components/auth-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ScrollProgressBar } from "@/components/ui/scroll-progress";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full bg-background text-foreground selection:bg-primary selection:text-primary-foreground">
         <ThemeProvider>
+          <ScrollProgressBar />
           <AuthProvider>
             {children}
             <Toaster richColors position="top-right" />

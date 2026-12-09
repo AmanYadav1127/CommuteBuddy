@@ -3,11 +3,11 @@
   "note": "ASSUMED default curve: off-peak baseline >= 1.0, peaks 8-10 AM and 5-8 PM. No traffic_real.csv and fewer than 5 user-logged commutes.",
   "sample_count": 0,
   "traffic_real_sha256": null,
-  "path": "/Users/aman/Desktop/CommuteBuddy/backend/data/hourly_profile.csv",
+  "path": "E:\\MiniProjectFinal\\CommuteBuddy\\backend\\data\\hourly_profile.csv",
   "slots": 96,
   "step_minutes": 15,
   "min_multiplier": 1.0,
   "max_multiplier": 1.7217,
   "baseline": "off-peak >= 1.0",
-  "generated_at": "2026-12-02T20:30:05Z"
+  "generated_at": "2026-12-09T21:45:43Z"
 }

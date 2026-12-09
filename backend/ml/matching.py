@@ -125,6 +125,9 @@ def find_matches(
     window_min: Optional[int] = None,
     rain: bool = False,
     cross_college: bool = False,
+    origin: Optional[str] = None,
+    destination: Optional[str] = None,
+    posted_only: bool = False,
 ) -> dict:
     """
     Match commuters using:
@@ -177,6 +180,35 @@ def find_matches(
     others = [u for u in query.all() if u.id not in blocked_ids]
 
     my_trip = _active_trip_for(current_user, areas, db)
+    if origin and origin.strip():
+        o_name = origin.strip()
+        o_area = areas.get(o_name)
+        if o_area is not None:
+            my_trip["pickup_area"] = o_area.name
+            my_trip["pickup_lat"] = float(o_area.lat)
+            my_trip["pickup_lng"] = float(o_area.lng)
+    if destination and destination.strip():
+        d_name = destination.strip()
+        d_area = areas.get(d_name)
+        if d_area is not None:
+            my_trip["drop_area"] = d_area.name
+            my_trip["drop_lat"] = float(d_area.lat)
+            my_trip["drop_lng"] = float(d_area.lng)
+        else:
+            d_col = next(
+                (
+                    c
+                    for c in colleges_by_id.values()
+                    if c.name.lower() == d_name.lower()
+                    or c.short_name.lower() == d_name.lower()
+                ),
+                None,
+            )
+            if d_col is not None:
+                my_trip["drop_area"] = d_col.short_name
+                my_trip["drop_lat"] = float(d_col.lat)
+                my_trip["drop_lng"] = float(d_col.lng)
+
     other_trips = {u.id: _active_trip_for(u, areas, db) for u in others}
 
     everyone_trips = [(current_user.id, my_trip)] + [
@@ -206,6 +238,8 @@ def find_matches(
     candidates = []
     for other in others:
         ot = other_trips[other.id]
+        if posted_only and ot["trip_id"] is None:
+            continue
         if not (my_trip["days"] & ot["days"]):
             continue
 

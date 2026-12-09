@@ -22,10 +22,10 @@ export function GlassCard({
   return (
     <div
       className={cn(
-        "glass-card relative p-5 sm:p-6 transition-[border-color,box-shadow,transform] duration-300",
+        "glass-card relative p-5 sm:p-6",
         highlighted && "glass-card--highlight",
         interactive &&
-          "hover:-translate-y-0.5 hover:border-foreground/25 dark:hover:border-[color-mix(in_oklab,var(--lime)_45%,transparent)]",
+          "hover:-translate-y-1 hover:scale-[1.012]",
         className
       )}
       {...props}

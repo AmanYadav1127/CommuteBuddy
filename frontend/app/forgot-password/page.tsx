@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
 
       <GlassCard highlighted className="w-full max-w-md p-6 sm:p-8">
         <div className="text-center">
-          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[#0e1311]">
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[var(--lime-ink)]">
             <KeyRound className="size-6" aria-hidden="true" />
           </span>
           <p className="eyebrow">Account recovery</p>
@@ -104,7 +104,7 @@ export default function ForgotPasswordPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
           >
             {loading ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -116,7 +116,7 @@ export default function ForgotPasswordPage() {
         </form>
 
         {sent && (
-          <div className="mt-4 space-y-3 rounded-2xl border border-[#e8ff59]/35 bg-[#e8ff59]/8 p-3.5 text-xs">
+          <div className="mt-4 space-y-3 rounded-2xl border border-[var(--lime)]/35 bg-[var(--lime)]/8 p-3.5 text-xs">
             <p className="text-foreground">
               If an account exists for <strong>{email}</strong>, check the
               backend terminal console for your 6-digit OTP.

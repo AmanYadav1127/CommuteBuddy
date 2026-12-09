@@ -100,6 +100,27 @@ export interface Area {
   lng: number;
   corridor: string | null;
   has_metro: boolean;
+  pincode?: string | null;
+  aliases?: string[];
+}
+
+export interface AdminUserItem {
+  id: number;
+  name: string;
+  email: string;
+  usn?: string | null;
+  college: string;
+  college_short_name?: string | null;
+  branch: string;
+  semester: number;
+  home_area: string;
+  role: string;
+  is_admin: boolean;
+  verified: boolean;
+  is_demo: boolean;
+  failed_login_attempts: number;
+  is_locked: boolean;
+  created_at?: string | null;
 }
 
 export interface College {

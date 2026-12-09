@@ -40,7 +40,7 @@ export function DemoButton({
     <Button
       size={size}
       className={cn(
-        "rounded-full bg-[var(--lime)] px-6 font-bold text-[#0e1311] shadow-[0_12px_32px_-12px_rgba(232,255,89,0.55)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]",
+        "rounded-full bg-[var(--lime)] px-6 font-bold text-[var(--lime-ink)] shadow-[0_12px_32px_-12px_rgba(232,255,89,0.55)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]",
         className
       )}
       onClick={tryDemo}

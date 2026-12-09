@@ -24,9 +24,9 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from sqlalchemy import inspect, text
 
 import models  # noqa: F401
-from config import DB_PATH, get_colleges_config
+from config import DB_PATH, get_areas_config, get_colleges_config
 from database import Base, SessionLocal, engine
-from models import College
+from models import Area, College
 
 
 def _backup_db(db_path: str) -> Optional[str]:
@@ -47,6 +47,31 @@ def _ensure_column(conn, table: str, column: str, sql_type: str) -> bool:
         return False
     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
     return True
+
+
+def seed_areas_from_config(db) -> int:
+    """Ensure all areas, bus stops, and satellite cities from areas.json exist in `areas`."""
+    cfg = get_areas_config()
+    created = 0
+    existing_names = {a.name for a in db.query(Area.name).all()}
+    for item in cfg.get("areas", []):
+        name = item["name"]
+        if name in existing_names:
+            continue
+        db.add(
+            Area(
+                name=name,
+                lat=float(item["lat"]),
+                lng=float(item["lng"]),
+                corridor=item.get("corridor"),
+                has_metro=bool(item.get("has_metro", False)),
+            )
+        )
+        existing_names.add(name)
+        created += 1
+    if created:
+        db.commit()
+    return created
 
 
 def seed_colleges_from_config(db) -> dict:
@@ -121,6 +146,7 @@ def run_migration(target_engine=None, db_file_path: Optional[str] = None) -> dic
     db = SessionLocal() if target_engine is None else SessionLocal(bind=eng)
     try:
         col_info = seed_colleges_from_config(db)
+        seed_areas_from_config(db)
         mvit_id = col_info["mvit_id"]
 
         # Assign existing NULL college_id rows to MVIT (or matched college name)

@@ -118,7 +118,7 @@ export function LandingModeWall() {
       <GlassCard className="mx-auto max-w-3xl py-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--lime)] text-[#0e1311]">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)]">
               {modeIcon(active.id)}
             </span>
             <div>

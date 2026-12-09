@@ -1,5 +1,7 @@
 """Carpool matching endpoint."""
 
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -17,6 +19,9 @@ def get_matches(
     window: int = Query(default=20, ge=5, le=60),
     rain: bool = False,
     cross_college: bool = False,
+    origin: Optional[str] = Query(default=None),
+    destination: Optional[str] = Query(default=None),
+    posted_only: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -26,4 +31,7 @@ def get_matches(
         window_min=window,
         rain=rain,
         cross_college=cross_college,
+        origin=origin,
+        destination=destination,
+        posted_only=posted_only,
     )

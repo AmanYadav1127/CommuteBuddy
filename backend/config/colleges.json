@@ -9,10 +9,22 @@
       "city": "Bengaluru",
       "lat": 13.151302,
       "lng": 77.609974,
-      "email_domains": ["sirmvit.edu.in", "mvit.com"],
+      "email_domains": [
+        "sirmvit.edu.in",
+        "mvit.com"
+      ],
       "usn_college_code": "MV",
       "usn_pattern": "^[1-4]MV(\\d{2})([A-Z]{2,3})(\\d{3})$",
-      "branches": ["CS", "IS", "EC", "AI", "EE", "ME", "CV", "DS"],
+      "branches": [
+        "CS",
+        "IS",
+        "EC",
+        "AI",
+        "EE",
+        "ME",
+        "CV",
+        "DS"
+      ],
       "source": "Google Maps pin, verified by user",
       "data_badge": "Real data",
       "last_verified": "2026-12-01"
@@ -25,7 +37,9 @@
       "city": "Bengaluru",
       "lat": 12.9237,
       "lng": 77.4987,
-      "email_domains": ["rvce.edu.in"],
+      "email_domains": [
+        "rvce.edu.in"
+      ],
       "usn_college_code": "RV",
       "usn_pattern": "^[1-4]RV(\\d{2})([A-Z]{2,3})(\\d{3})$",
       "source": "seed estimate - verify",
@@ -38,9 +52,11 @@
       "short_name": "BMSCE",
       "area": "Basavanagudi (Bull Temple Road)",
       "city": "Bengaluru",
-      "lat": 12.9410,
+      "lat": 12.941,
       "lng": 77.5655,
-      "email_domains": ["bmsce.ac.in"],
+      "email_domains": [
+        "bmsce.ac.in"
+      ],
       "usn_college_code": "BM",
       "usn_pattern": "^[1-4]BM(\\d{2})([A-Z]{2,3})(\\d{3})$",
       "source": "seed estimate - verify",
@@ -55,8 +71,28 @@
       "city": "Bengaluru",
       "lat": 12.9345,
       "lng": 77.5345,
-      "email_domains": ["pes.edu", "pesu.pes.edu"],
+      "email_domains": [
+        "pes.edu",
+        "pesu.pes.edu"
+      ],
       "usn_college_code": "PE",
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "pesu-ec",
+      "name": "PES University (Electronic City Campus)",
+      "short_name": "PESU EC",
+      "area": "Electronic City",
+      "city": "Bengaluru",
+      "lat": 12.8615,
+      "lng": 77.6647,
+      "email_domains": [
+        "pes.edu"
+      ],
+      "usn_college_code": null,
       "usn_pattern": null,
       "source": "seed estimate - verify",
       "data_badge": "Estimate",
@@ -70,9 +106,28 @@
       "city": "Bengaluru",
       "lat": 12.9092,
       "lng": 77.5666,
-      "email_domains": ["dayanandasagar.edu"],
+      "email_domains": [
+        "dayanandasagar.edu"
+      ],
       "usn_college_code": "DS",
       "usn_pattern": "^[1-4]DS(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "dsatm",
+      "name": "Dayananda Sagar Academy of Technology & Management (DSATM)",
+      "short_name": "DSATM",
+      "area": "Kanakapura Road",
+      "city": "Bengaluru",
+      "lat": 12.8256,
+      "lng": 77.5142,
+      "email_domains": [
+        "dsatm.edu.in"
+      ],
+      "usn_college_code": "DT",
+      "usn_pattern": "^[1-4]DT(\\d{2})([A-Z]{2,3})(\\d{3})$",
       "source": "seed estimate - verify",
       "data_badge": "Estimate",
       "last_verified": null
@@ -85,9 +140,28 @@
       "city": "Bengaluru",
       "lat": 13.0306,
       "lng": 77.5649,
-      "email_domains": ["msrit.edu"],
+      "email_domains": [
+        "msrit.edu"
+      ],
       "usn_college_code": "MS",
       "usn_pattern": "^[1-4]MS(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "msruas",
+      "name": "M S Ramaiah University of Applied Sciences (MSRUAS)",
+      "short_name": "MSRUAS",
+      "area": "Peenya / Mathikere",
+      "city": "Bengaluru",
+      "lat": 13.0301,
+      "lng": 77.5655,
+      "email_domains": [
+        "msruas.ac.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
       "source": "seed estimate - verify",
       "data_badge": "Estimate",
       "last_verified": null
@@ -100,9 +174,402 @@
       "city": "Bengaluru",
       "lat": 12.9219,
       "lng": 77.5672,
-      "email_domains": ["bnmit.in"],
+      "email_domains": [
+        "bnmit.in"
+      ],
       "usn_college_code": "BG",
       "usn_pattern": "^[1-4]BG(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "bmsit",
+      "name": "BMS Institute of Technology & Management (BMSIT)",
+      "short_name": "BMSIT",
+      "area": "Avalahalli / Yelahanka",
+      "city": "Bengaluru",
+      "lat": 13.1338,
+      "lng": 77.5676,
+      "email_domains": [
+        "bmsit.in"
+      ],
+      "usn_college_code": "BY",
+      "usn_pattern": "^[1-4]BY(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "nmit",
+      "name": "Nitte Meenakshi Institute of Technology (NMIT)",
+      "short_name": "NMIT",
+      "area": "Yelahanka (Gollahalli)",
+      "city": "Bengaluru",
+      "lat": 13.1285,
+      "lng": 77.5874,
+      "email_domains": [
+        "nmit.ac.in"
+      ],
+      "usn_college_code": "NT",
+      "usn_pattern": "^[1-4]NT(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "reva",
+      "name": "REVA University",
+      "short_name": "REVA",
+      "area": "Kattigenahalli / Yelahanka",
+      "city": "Bengaluru",
+      "lat": 13.1169,
+      "lng": 77.6346,
+      "email_domains": [
+        "reva.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "rnsit",
+      "name": "RNS Institute of Technology (RNSIT)",
+      "short_name": "RNSIT",
+      "area": "Channasandra / RR Nagar",
+      "city": "Bengaluru",
+      "lat": 12.9022,
+      "lng": 77.5186,
+      "email_domains": [
+        "rnsit.ac.in"
+      ],
+      "usn_college_code": "RN",
+      "usn_pattern": "^[1-4]RN(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "jssate",
+      "name": "JSS Academy of Technical Education (JSSATE)",
+      "short_name": "JSSATE",
+      "area": "Uttarahalli-Kengeri Road",
+      "city": "Bengaluru",
+      "lat": 12.9026,
+      "lng": 77.5037,
+      "email_domains": [
+        "jssateb.ac.in"
+      ],
+      "usn_college_code": "JS",
+      "usn_pattern": "^[1-4]JS(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "cmrit",
+      "name": "CMR Institute of Technology (CMRIT)",
+      "short_name": "CMRIT",
+      "area": "Brookefield / Marathahalli",
+      "city": "Bengaluru",
+      "lat": 12.9665,
+      "lng": 77.7126,
+      "email_domains": [
+        "cmrit.ac.in"
+      ],
+      "usn_college_code": "CR",
+      "usn_pattern": "^[1-4]CR(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "nhce",
+      "name": "New Horizon College of Engineering (NHCE)",
+      "short_name": "NHCE",
+      "area": "Bellandur / Outer Ring Road",
+      "city": "Bengaluru",
+      "lat": 12.9337,
+      "lng": 77.6924,
+      "email_domains": [
+        "newhorizonindia.edu"
+      ],
+      "usn_college_code": "NH",
+      "usn_pattern": "^[1-4]NH(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "bit",
+      "name": "Bangalore Institute of Technology (BIT)",
+      "short_name": "BIT",
+      "area": "VV Puram / KR Road",
+      "city": "Bengaluru",
+      "lat": 12.9547,
+      "lng": 77.5743,
+      "email_domains": [
+        "bit-bangalore.edu.in"
+      ],
+      "usn_college_code": "BI",
+      "usn_pattern": "^[1-4]BI(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "uvce",
+      "name": "University of Visvesvaraya College of Engineering (UVCE)",
+      "short_name": "UVCE",
+      "area": "KR Circle",
+      "city": "Bengaluru",
+      "lat": 12.9756,
+      "lng": 77.5872,
+      "email_domains": [
+        "uvce.ac.in"
+      ],
+      "usn_college_code": "UV",
+      "usn_pattern": "^[1-4]UV(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "mvjce",
+      "name": "MVJ College of Engineering (MVJCE)",
+      "short_name": "MVJCE",
+      "area": "Whitefield",
+      "city": "Bengaluru",
+      "lat": 12.9841,
+      "lng": 77.7621,
+      "email_domains": [
+        "mvjce.edu.in"
+      ],
+      "usn_college_code": "MJ",
+      "usn_pattern": "^[1-4]MJ(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "sjbit",
+      "name": "SJB Institute of Technology (SJBIT)",
+      "short_name": "SJBIT",
+      "area": "Kengeri",
+      "city": "Bengaluru",
+      "lat": 12.9001,
+      "lng": 77.4959,
+      "email_domains": [
+        "sjbit.edu.in"
+      ],
+      "usn_college_code": "JB",
+      "usn_pattern": "^[1-4]JB(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "acharya",
+      "name": "Acharya Institute of Technology (AIT)",
+      "short_name": "Acharya",
+      "area": "Soladevanahalli / Hessarghatta",
+      "city": "Bengaluru",
+      "lat": 13.0846,
+      "lng": 77.4852,
+      "email_domains": [
+        "acharya.ac.in"
+      ],
+      "usn_college_code": "AY",
+      "usn_pattern": "^[1-4]AY(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "drait",
+      "name": "Dr. Ambedkar Institute of Technology (Dr. AIT)",
+      "short_name": "Dr. AIT",
+      "area": "Mallathahalli / Nagarbhavi",
+      "city": "Bengaluru",
+      "lat": 12.9631,
+      "lng": 77.5063,
+      "email_domains": [
+        "drait.edu.in"
+      ],
+      "usn_college_code": "DA",
+      "usn_pattern": "^[1-4]DA(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "gat",
+      "name": "Global Academy of Technology (GAT)",
+      "short_name": "GAT",
+      "area": "Rajarajeshwari Nagar",
+      "city": "Bengaluru",
+      "lat": 12.9277,
+      "lng": 77.5269,
+      "email_domains": [
+        "gat.ac.in"
+      ],
+      "usn_college_code": "GA",
+      "usn_pattern": "^[1-4]GA(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "cit",
+      "name": "Cambridge Institute of Technology (CIT)",
+      "short_name": "CIT",
+      "area": "KR Puram",
+      "city": "Bengaluru",
+      "lat": 13.0144,
+      "lng": 77.7038,
+      "email_domains": [
+        "cambridge.edu.in"
+      ],
+      "usn_college_code": "CD",
+      "usn_pattern": "^[1-4]CD(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "atria",
+      "name": "Atria Institute of Technology (Atria)",
+      "short_name": "Atria",
+      "area": "Hebbal / Anandnagar",
+      "city": "Bengaluru",
+      "lat": 13.0326,
+      "lng": 77.5922,
+      "email_domains": [
+        "atria.edu"
+      ],
+      "usn_college_code": "AT",
+      "usn_pattern": "^[1-4]AT(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "oxford",
+      "name": "The Oxford College of Engineering (TOCE)",
+      "short_name": "TOCE",
+      "area": "Bommanahalli / Hosur Road",
+      "city": "Bengaluru",
+      "lat": 12.8998,
+      "lng": 77.6288,
+      "email_domains": [
+        "theoxford.edu"
+      ],
+      "usn_college_code": "OX",
+      "usn_pattern": "^[1-4]OX(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "epcet",
+      "name": "East Point College of Engineering and Technology (EPCET)",
+      "short_name": "EPCET",
+      "area": "Avalahalli / Virgo Nagar",
+      "city": "Bengaluru",
+      "lat": 13.0507,
+      "lng": 77.7204,
+      "email_domains": [
+        "eastpoint.ac.in"
+      ],
+      "usn_college_code": "EP",
+      "usn_pattern": "^[1-4]EP(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "sjcit",
+      "name": "SJC Institute of Technology (SJCIT)",
+      "short_name": "SJCIT",
+      "area": "Chikkaballapur",
+      "city": "Chikkaballapur",
+      "lat": 13.4017,
+      "lng": 77.7267,
+      "email_domains": [
+        "sjcit.ac.in"
+      ],
+      "usn_college_code": "SJ",
+      "usn_pattern": "^[1-4]SJ(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "iiitb",
+      "name": "International Institute of Information Technology Bangalore (IIIT-B)",
+      "short_name": "IIIT-B",
+      "area": "Electronic City Phase 1",
+      "city": "Bengaluru",
+      "lat": 12.8449,
+      "lng": 77.6632,
+      "email_domains": [
+        "iiitb.ac.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "iisc",
+      "name": "Indian Institute of Science (IISc)",
+      "short_name": "IISc",
+      "area": "Malleshwaram / Yeshwanthpur",
+      "city": "Bengaluru",
+      "lat": 13.0219,
+      "lng": 77.5671,
+      "email_domains": [
+        "iisc.ac.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "rvu",
+      "name": "RV University (RVU)",
+      "short_name": "RVU",
+      "area": "Mysore Road",
+      "city": "Bengaluru",
+      "lat": 12.9235,
+      "lng": 77.4992,
+      "email_domains": [
+        "rvu.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "mit-blr",
+      "name": "Manipal Institute of Technology Bengaluru (MIT-BLR)",
+      "short_name": "MIT-BLR",
+      "area": "Yelahanka (Govindapura)",
+      "city": "Bengaluru",
+      "lat": 13.1243,
+      "lng": 77.5903,
+      "email_domains": [
+        "manipal.edu"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
       "source": "seed estimate - verify",
       "data_badge": "Estimate",
       "last_verified": null
@@ -115,7 +582,9 @@
       "city": "Bengaluru",
       "lat": 12.9344,
       "lng": 77.6062,
-      "email_domains": ["christuniversity.in"],
+      "email_domains": [
+        "christuniversity.in"
+      ],
       "usn_college_code": null,
       "usn_pattern": null,
       "source": "seed estimate - verify",
@@ -130,7 +599,9 @@
       "city": "Bengaluru",
       "lat": 12.9182,
       "lng": 77.5906,
-      "email_domains": ["jainuniversity.ac.in"],
+      "email_domains": [
+        "jainuniversity.ac.in"
+      ],
       "usn_college_code": null,
       "usn_pattern": null,
       "source": "seed estimate - verify",
@@ -145,13 +616,473 @@
       "city": "Bengaluru",
       "lat": 13.1717,
       "lng": 77.5361,
-      "email_domains": ["presidencyuniversity.in"],
+      "email_domains": [
+        "presidencyuniversity.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "ksit",
+      "name": "Kammavari Sangha Institute of Technology (KSIT)",
+      "short_name": "KSIT",
+      "area": "Kanakapura Road / Raghuvanahalli",
+      "city": "Bengaluru",
+      "lat": 12.8788,
+      "lng": 77.545,
+      "email_domains": [
+        "ksit.edu.in"
+      ],
+      "usn_college_code": "KS",
+      "usn_pattern": "^[1-4]KS(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "knsit",
+      "name": "KNS Institute of Technology (KNSIT)",
+      "short_name": "KNSIT",
+      "area": "Thirumenahalli / Yelahanka",
+      "city": "Bengaluru",
+      "lat": 13.0815,
+      "lng": 77.6242,
+      "email_domains": [
+        "knsit.com"
+      ],
+      "usn_college_code": "KN",
+      "usn_pattern": "^[1-4]KN(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "hkbk",
+      "name": "HKBK College of Engineering (HKBK)",
+      "short_name": "HKBK",
+      "area": "Nagawara",
+      "city": "Bengaluru",
+      "lat": 13.0359,
+      "lng": 77.6203,
+      "email_domains": [
+        "hkbk.edu.in"
+      ],
+      "usn_college_code": "HK",
+      "usn_pattern": "^[1-4]HK(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "sapthagiri",
+      "name": "Sapthagiri College of Engineering (SCE)",
+      "short_name": "SCE",
+      "area": "Hessarghatta Road",
+      "city": "Bengaluru",
+      "lat": 13.0695,
+      "lng": 77.5036,
+      "email_domains": [
+        "sapthagiri.edu.in"
+      ],
+      "usn_college_code": "SG",
+      "usn_pattern": "^[1-4]SG(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "vemana",
+      "name": "Vemana Institute of Technology (Vemana IT)",
+      "short_name": "Vemana IT",
+      "area": "Koramangala 3rd Block",
+      "city": "Bengaluru",
+      "lat": 12.9296,
+      "lng": 77.6223,
+      "email_domains": [
+        "vemanait.edu.in"
+      ],
+      "usn_college_code": "VI",
+      "usn_pattern": "^[1-4]VI(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "dbit",
+      "name": "Don Bosco Institute of Technology (DBIT)",
+      "short_name": "DBIT",
+      "area": "Kumbalgodu / Mysore Road",
+      "city": "Bengaluru",
+      "lat": 12.8824,
+      "lng": 77.4488,
+      "email_domains": [
+        "dbit.co.in"
+      ],
+      "usn_college_code": "DB",
+      "usn_pattern": "^[1-4]DB(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "rrce",
+      "name": "RajaRajeswari College of Engineering (RRCE)",
+      "short_name": "RRCE",
+      "area": "Mysore Road / Kumbalgodu",
+      "city": "Bengaluru",
+      "lat": 12.8878,
+      "lng": 77.4494,
+      "email_domains": [
+        "rrce.org"
+      ],
+      "usn_college_code": "RR",
+      "usn_pattern": "^[1-4]RR(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "sambhram",
+      "name": "Sambhram Institute of Technology (SaIT)",
+      "short_name": "SaIT",
+      "area": "Vidyaranyapura / MS Palya",
+      "city": "Bengaluru",
+      "lat": 13.0842,
+      "lng": 77.5425,
+      "email_domains": [
+        "sambhram.org"
+      ],
+      "usn_college_code": "ST",
+      "usn_pattern": "^[1-4]ST(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "saividya",
+      "name": "Sai Vidya Institute of Technology (SVIT)",
+      "short_name": "SVIT",
+      "area": "Rajanukunte / Doddaballapur Road",
+      "city": "Bengaluru",
+      "lat": 13.1731,
+      "lng": 77.5471,
+      "email_domains": [
+        "saividya.ac.in"
+      ],
+      "usn_college_code": "VA",
+      "usn_pattern": "^[1-4]VA(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "svce",
+      "name": "Sri Venkateshwara College of Engineering (SVCE)",
+      "short_name": "SVCE",
+      "area": "Vidyanagar / Airport Road",
+      "city": "Bengaluru",
+      "lat": 13.1682,
+      "lng": 77.6305,
+      "email_domains": [
+        "svcengg.edu.in"
+      ],
+      "usn_college_code": "VE",
+      "usn_pattern": "^[1-4]VE(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "ncet",
+      "name": "Nagarjuna College of Engineering and Technology (NCET)",
+      "short_name": "NCET",
+      "area": "Devanahalli",
+      "city": "Bengaluru",
+      "lat": 13.2856,
+      "lng": 77.7279,
+      "email_domains": [
+        "ncetmail.com"
+      ],
+      "usn_college_code": "NC",
+      "usn_pattern": "^[1-4]NC(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "brindavan",
+      "name": "Brindavan College of Engineering",
+      "short_name": "Brindavan",
+      "area": "Yelahanka / Bagalur Main Road",
+      "city": "Bengaluru",
+      "lat": 13.1129,
+      "lng": 77.6327,
+      "email_domains": [
+        "brindavancollege.com"
+      ],
+      "usn_college_code": "BR",
+      "usn_pattern": "^[1-4]BR(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "amc",
+      "name": "AMC Engineering College (AMCEC)",
+      "short_name": "AMCEC",
+      "area": "Bannerghatta Road / Kalkere",
+      "city": "Bengaluru",
+      "lat": 12.8364,
+      "lng": 77.5892,
+      "email_domains": [
+        "amcgroup.edu.in"
+      ],
+      "usn_college_code": "AM",
+      "usn_pattern": "^[1-4]AM(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "acs",
+      "name": "ACS College of Engineering (ACSCE)",
+      "short_name": "ACSCE",
+      "area": "Mysore Road / Kambipura",
+      "city": "Bengaluru",
+      "lat": 12.8749,
+      "lng": 77.4545,
+      "email_domains": [
+        "acsce.edu.in"
+      ],
+      "usn_college_code": "AH",
+      "usn_pattern": "^[1-4]AH(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "tjohn",
+      "name": "T. John Institute of Technology (TJIT)",
+      "short_name": "TJIT",
+      "area": "Bannerghatta Road / Gottigere",
+      "city": "Bengaluru",
+      "lat": 12.8529,
+      "lng": 77.5861,
+      "email_domains": [
+        "tjohngroup.com"
+      ],
+      "usn_college_code": "TJ",
+      "usn_pattern": "^[1-4]TJ(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "kjc",
+      "name": "Kristu Jayanti College (KJC)",
+      "short_name": "KJC",
+      "area": "Kothanur / Hennur",
+      "city": "Bengaluru",
+      "lat": 13.0581,
+      "lng": 77.6431,
+      "email_domains": [
+        "kristujayanti.com"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "sju",
+      "name": "St. Joseph University (SJU)",
+      "short_name": "SJU",
+      "area": "Lalbagh Road / Langford",
+      "city": "Bengaluru",
+      "lat": 12.9624,
+      "lng": 77.5964,
+      "email_domains": [
+        "sju.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "mcc",
+      "name": "Mount Carmel College (MCC)",
+      "short_name": "MCC",
+      "area": "Vasanth Nagar",
+      "city": "Bengaluru",
+      "lat": 12.9893,
+      "lng": 77.5906,
+      "email_domains": [
+        "mccblr.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "dsu",
+      "name": "Dayananda Sagar University (DSU)",
+      "short_name": "DSU",
+      "area": "Harohalli / Kudlu Gate",
+      "city": "Bengaluru",
+      "lat": 12.8886,
+      "lng": 77.6416,
+      "email_domains": [
+        "dsu.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "cmru",
+      "name": "CMR University (CMRU)",
+      "short_name": "CMRU",
+      "area": "Bagalur / Hennur",
+      "city": "Bengaluru",
+      "lat": 13.1194,
+      "lng": 77.6612,
+      "email_domains": [
+        "cmr.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "alliance",
+      "name": "Alliance University",
+      "short_name": "Alliance",
+      "area": "Anekal / Chandapura",
+      "city": "Bengaluru",
+      "lat": 12.7308,
+      "lng": 77.7056,
+      "email_domains": [
+        "alliance.edu.in"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "gcu",
+      "name": "Garden City University (GCU)",
+      "short_name": "GCU",
+      "area": "KR Puram / Bhattarahalli",
+      "city": "Bengaluru",
+      "lat": 13.0149,
+      "lng": 77.7077,
+      "email_domains": [
+        "gardencity.university"
+      ],
+      "usn_college_code": null,
+      "usn_pattern": null,
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "gopalan",
+      "name": "Gopalan College of Engineering and Management (GCEM)",
+      "short_name": "GCEM",
+      "area": "Whitefield / Hoodi",
+      "city": "Bengaluru",
+      "lat": 12.9906,
+      "lng": 77.7043,
+      "email_domains": [
+        "gopalancolleges.com"
+      ],
+      "usn_college_code": "GD",
+      "usn_pattern": "^[1-4]GD(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "cityeng",
+      "name": "City Engineering College (CEC)",
+      "short_name": "CEC",
+      "area": "Kanakapura Road / Doddakallasandra",
+      "city": "Bengaluru",
+      "lat": 12.8806,
+      "lng": 77.5477,
+      "email_domains": [
+        "cityengineeringcollege.ac.in"
+      ],
+      "usn_college_code": "CE",
+      "usn_pattern": "^[1-4]CE(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "btl",
+      "name": "BTL Institute of Technology & Management (BTLIT)",
+      "short_name": "BTLIT",
+      "area": "Bommasandra / Hosur Road",
+      "city": "Bengaluru",
+      "lat": 12.8152,
+      "lng": 77.6844,
+      "email_domains": [
+        "btlit.ac.in"
+      ],
+      "usn_college_code": "BT",
+      "usn_pattern": "^[1-4]BT(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "impact",
+      "name": "Impact College of Engineering & Applied Sciences (ICEAS)",
+      "short_name": "ICEAS",
+      "area": "Sahakarnagar / Kodigehalli",
+      "city": "Bengaluru",
+      "lat": 13.0638,
+      "lng": 77.5754,
+      "email_domains": [
+        "iceas.ac.in"
+      ],
+      "usn_college_code": "IC",
+      "usn_pattern": "^[1-4]IC(\\d{2})([A-Z]{2,3})(\\d{3})$",
+      "source": "seed estimate - verify",
+      "data_badge": "Estimate",
+      "last_verified": null
+    },
+    {
+      "id": "kle",
+      "name": "KLE Technological University / KLEIT",
+      "short_name": "KLE",
+      "area": "Rajajinagar",
+      "city": "Bengaluru",
+      "lat": 12.9912,
+      "lng": 77.5542,
+      "email_domains": [
+        "kletech.ac.in"
+      ],
       "usn_college_code": null,
       "usn_pattern": null,
       "source": "seed estimate - verify",
       "data_badge": "Estimate",
       "last_verified": null
     }
-  ],
-  "other_college_label": "Other"
+  ]
 }

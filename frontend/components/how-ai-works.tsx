@@ -17,7 +17,7 @@ export function HowAiWorks({ metrics }: { metrics?: ModelMetrics }) {
   return (
     <GlassCard>
       <div className="mb-3 flex items-center gap-2.5">
-        <span className="flex size-8 items-center justify-center rounded-xl bg-[var(--lime)] text-[#0e1311]">
+        <span className="flex size-8 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)]">
           <Brain className="size-4" aria-hidden="true" />
         </span>
         <h3 className="font-display text-sm uppercase tracking-tight text-foreground">

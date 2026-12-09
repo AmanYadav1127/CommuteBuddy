@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T20:47:38Z",
+  "generated_at": "2026-12-09T21:45:43Z",
   "dataset": {
     "source": "Kaggle \u2014 Bangalore City Traffic Dataset (preethamgouda)",
     "files": [
@@ -108,7 +108,7 @@
       "r2": 0.0385,
       "tuned": false,
       "params": {},
-      "fit_seconds": 0.0
+      "fit_seconds": 0.1
     },
     {
       "name": "RandomForest",
@@ -119,7 +119,7 @@
       "r2": 0.0118,
       "tuned": false,
       "params": {},
-      "fit_seconds": 0.2
+      "fit_seconds": 0.6
     },
     {
       "name": "GradientBoosting",
@@ -130,7 +130,7 @@
       "r2": 0.0336,
       "tuned": false,
       "params": {},
-      "fit_seconds": 0.4
+      "fit_seconds": 3.2
     },
     {
       "name": "Tuned GradientBoosting",
@@ -147,7 +147,7 @@
         "model__max_depth": 3,
         "model__learning_rate": 0.02
       },
-      "fit_seconds": 4.5
+      "fit_seconds": 13.8
     }
   ],
   "best_model": {
@@ -259,11 +259,11 @@
       "importance": 0.09843
     },
     {
-      "feature": "roadwork: Yes",
+      "feature": "roadwork: No",
       "importance": 0.07935
     },
     {
-      "feature": "roadwork: No",
+      "feature": "roadwork: Yes",
       "importance": 0.07935
     },
     {
@@ -299,20 +299,20 @@
       "importance": 0.00543
     }
   ],
-  "reference_speed_kmph": 50.0,
+  "reference_speed_kmph": 38.0,
   "severity_formula": "severity = clamp(reference_speed / predicted_speed, 1.0, 3.0); travel_minutes = (distance_km / reference_speed * 60) * severity * hourly_multiplier",
   "hourly_profile": {
     "source": "assumed",
-    "note": "ASSUMED default curve: peaks 8-10 AM and 5-8 PM. No traffic_real.csv and fewer than 5 user-logged commutes.",
+    "note": "ASSUMED default curve: off-peak baseline >= 1.0, peaks 8-10 AM and 5-8 PM. No traffic_real.csv and fewer than 5 user-logged commutes.",
     "sample_count": 0,
     "traffic_real_sha256": null,
-    "path": "/Users/aman/Desktop/CommuteBuddy/backend/data/hourly_profile.csv",
+    "path": "E:\\MiniProjectFinal\\CommuteBuddy\\backend\\data\\hourly_profile.csv",
     "slots": 96,
     "step_minutes": 15,
-    "min_multiplier": 0.7341,
-    "max_multiplier": 1.5943,
-    "normalised_window": "06:00-21:00 mean = 1.0",
-    "generated_at": "2026-11-30T20:47:38Z"
+    "min_multiplier": 1.0,
+    "max_multiplier": 1.7217,
+    "baseline": "off-peak >= 1.0",
+    "generated_at": "2026-12-09T21:45:43Z"
   },
   "data_sources": {
     "area_model": "real Kaggle data (daily, pre-trip features only)",

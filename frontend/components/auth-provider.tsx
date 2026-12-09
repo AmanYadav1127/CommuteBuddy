@@ -49,6 +49,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
+  adminLogin: (email: string, password: string) => Promise<User>;
   signup: (payload: SignupPayload) => Promise<User>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
@@ -61,6 +62,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const PUBLIC_PATHS = new Set([
   "/",
   "/login",
+  "/admin/login",
   "/signup",
   "/forgot-password",
   "/reset-password",
@@ -111,6 +113,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user;
   }, []);
 
+  const adminLogin = useCallback(async (email: string, password: string) => {
+    const res = await api.post<TokenResponse>("/api/auth/admin-login", {
+      email,
+      password,
+    });
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   const signup = useCallback(async (payload: SignupPayload) => {
     const res = await api.post<TokenResponse>("/api/auth/signup", payload);
     setUser(res.user);
@@ -139,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, signup, logout, logoutAll, refresh, setUser }}
+      value={{ user, loading, login, adminLogin, signup, logout, logoutAll, refresh, setUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -2,16 +2,20 @@
 
 import json
 from collections import Counter
+import time
 from typing import Optional
+import urllib.parse
+import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from auth import get_current_user, require_admin
 from database import get_db
 from models import AuditLog, CarpoolRequest, College, CommuteLog, DistanceCache, Trip, User
-from schemas import AdminCollegeUpdate, AdminMergePayload, AuditLogOut, CollegeOut, UserOut
-from security import write_audit_log
+from schemas import AdminCollegeUpdate, AdminMergePayload, AdminUserOut, AuditLogOut, CollegeOut, UserOut
+from security import utcnow_naive, write_audit_log
 from serializers import college_to_out, user_to_out
 
 router = APIRouter(tags=["colleges"])
@@ -53,6 +57,146 @@ def list_colleges(
         common = _common_areas_for(db, col.id)
         out.append(college_to_out(col, student_count=count, common_areas=common))
     return out
+
+
+_COLLEGE_SEARCH_CACHE: dict[str, tuple[float, list[dict]]] = {}
+
+
+class LiveCollegeOut(BaseModel):
+    id: Optional[int] = None
+    name: str
+    short_name: str
+    area: Optional[str] = None
+    city: str = "Bengaluru"
+    lat: float
+    lng: float
+    source: str = "local"
+
+
+class EnsureCollegePayload(BaseModel):
+    name: str = Field(min_length=2, max_length=140)
+    short_name: Optional[str] = Field(default=None, max_length=24)
+    area: Optional[str] = None
+    city: str = "Bengaluru"
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+
+
+def _search_osm_colleges(query: str) -> list[dict]:
+    try:
+        encoded = urllib.parse.quote(f"{query} college Bengaluru, Karnataka, India")
+        url = (
+            f"https://nominatim.openstreetmap.org/search?q={encoded}"
+            "&format=jsonv2&addressdetails=1&limit=10&countrycodes=in"
+            "&viewbox=77.25,13.45,77.90,12.65&bounded=1"
+        )
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "CommuteBuddy/1.0 (Bengaluru Student Commute App)",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=4.0) as resp:
+            rows = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        if not isinstance(rows, list):
+            return []
+        out: list[dict] = []
+        seen: set[str] = set()
+        for r in rows:
+            name = (r.get("name") or (r.get("display_name") or "").split(",")[0]).strip()
+            lat = float(r.get("lat", 0))
+            lng = float(r.get("lon", 0))
+            if not name or not lat or not lng or name.lower() in seen:
+                continue
+            seen.add(name.lower())
+            addr = r.get("address") or {}
+            area = addr.get("suburb") or addr.get("city_district") or addr.get("city") or "Bengaluru"
+            words = [w for w in name.replace("(", " ").replace(")", " ").split() if w and w[0].isalpha()]
+            short = "".join(w[0].upper() for w in words[:5]) if len(words) >= 2 else name[:12]
+            out.append(
+                {
+                    "id": None,
+                    "name": name[:120],
+                    "short_name": short[:24],
+                    "area": str(area)[:80],
+                    "city": "Bengaluru",
+                    "lat": round(lat, 6),
+                    "lng": round(lng, 6),
+                    "source": "osm",
+                }
+            )
+        return out
+    except Exception:
+        return []
+
+
+@router.get("/api/colleges/search", response_model=list[LiveCollegeOut])
+def search_colleges(
+    q: str = Query(..., min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+):
+    """Search local colleges DB + live OSM Nominatim for any Bengaluru college."""
+    needle = q.strip().lower()
+    cols = db.query(College).filter(College.is_active == True).order_by(College.name.asc()).all()
+    local: list[dict] = []
+    seen: set[str] = set()
+    for c in cols:
+        hay = " ".join([c.name, c.short_name, c.area or "", c.email_domains or ""]).lower()
+        if needle in hay:
+            seen.add(c.name.lower())
+            local.append(
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "short_name": c.short_name,
+                    "area": c.area,
+                    "city": c.city,
+                    "lat": float(c.lat),
+                    "lng": float(c.lng),
+                    "source": "local",
+                }
+            )
+
+    if len(needle) >= 2 and len(local) < 6:
+        now = time.time()
+        cached = _COLLEGE_SEARCH_CACHE.get(needle)
+        if cached and (now - cached[0]) < 3600:
+            live = cached[1]
+        else:
+            live = _search_osm_colleges(q.strip())
+            _COLLEGE_SEARCH_CACHE[needle] = (now, live)
+        for item in live:
+            if item["name"].lower() not in seen:
+                seen.add(item["name"].lower())
+                local.append(item)
+
+    return [LiveCollegeOut(**m) for m in local[:20]]
+
+
+@router.post("/api/colleges/ensure", response_model=CollegeOut)
+def ensure_college(payload: EnsureCollegePayload, db: Session = Depends(get_db)):
+    """Save a live-selected OSM college into `colleges` so it can be selected immediately."""
+    clean = payload.name.strip()
+    existing = db.query(College).filter(College.name == clean).first()
+    if existing:
+        return college_to_out(existing, student_count=0, common_areas=[])
+    short = (payload.short_name or clean[:12]).strip()[:24]
+    col = College(
+        name=clean,
+        short_name=short,
+        city=payload.city,
+        area=payload.area or "Bengaluru",
+        lat=payload.lat,
+        lng=payload.lng,
+        email_domains="[]",
+        is_active=True,
+        source="OpenStreetMap Nominatim",
+    )
+    db.add(col)
+    db.commit()
+    db.refresh(col)
+    return college_to_out(col, student_count=0, common_areas=[])
 
 
 @router.get("/api/colleges/{college_id}/common-areas")
@@ -233,6 +377,132 @@ def admin_audit_logs(
     ]
 
 
+def _admin_user_out(u: User, college_short_map: dict[int, str]) -> AdminUserOut:
+    now = utcnow_naive()
+    is_locked = bool(u.locked_until and u.locked_until > now)
+    return AdminUserOut(
+        id=u.id,
+        name=u.name,
+        email=u.email,
+        usn=u.usn,
+        college=u.college,
+        college_short_name=college_short_map.get(u.college_id) if u.college_id else None,
+        branch=u.branch,
+        semester=u.semester,
+        home_area=u.home_area,
+        role=u.role or "user",
+        is_admin=bool(u.is_admin),
+        verified=bool(u.verified),
+        is_demo=bool(u.is_demo),
+        failed_login_attempts=int(u.failed_login_attempts or 0),
+        is_locked=is_locked,
+        created_at=u.created_at,
+    )
+
+
+@router.get("/api/admin/users", response_model=list[AdminUserOut])
+def admin_list_users(
+    q: Optional[str] = Query(default=None),
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """List all students and users for single-admin management."""
+    cols = db.query(College).all()
+    short_map = {c.id: c.short_name for c in cols}
+    users = db.query(User).order_by(User.is_admin.desc(), User.id.asc()).all()
+    if q:
+        needle = q.strip().lower()
+        users = [
+            u
+            for u in users
+            if needle in (u.name or "").lower()
+            or needle in (u.email or "").lower()
+            or needle in (u.usn or "").lower()
+            or needle in (u.college or "").lower()
+            or needle in (short_map.get(u.college_id, "") or "").lower()
+            or needle in (u.home_area or "").lower()
+        ]
+    return [_admin_user_out(u, short_map) for u in users]
+
+
+@router.post("/api/admin/users/{user_id}/unlock", response_model=AdminUserOut)
+def admin_unlock_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Unlock a locked student/user account and reset failed login attempts."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    target.failed_login_attempts = 0
+    target.locked_until = None
+    write_audit_log(
+        db,
+        "admin_unlock_user",
+        user_id=admin.id,
+        details=f"Unlocked user #{target.id} ({target.email})",
+    )
+    db.commit()
+    db.refresh(target)
+    cols = db.query(College).all()
+    return _admin_user_out(target, {c.id: c.short_name for c in cols})
+
+
+@router.post("/api/admin/users/{user_id}/verify", response_model=AdminUserOut)
+def admin_toggle_verify_user(
+    user_id: int,
+    verified: Optional[bool] = Query(default=None),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Verify or unverify a student account."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    target.verified = (not target.verified) if verified is None else bool(verified)
+    write_audit_log(
+        db,
+        "admin_verify_user",
+        user_id=admin.id,
+        details=f"Set user #{target.id} verified={target.verified}",
+    )
+    db.commit()
+    db.refresh(target)
+    cols = db.query(College).all()
+    return _admin_user_out(target, {c.id: c.short_name for c in cols})
+
+
+@router.delete("/api/admin/users/{user_id}")
+def admin_delete_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Remove a student/user account (cannot delete the single primary admin)."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.id == admin.id or target.is_admin:
+        raise HTTPException(status_code=403, detail="Cannot delete the primary admin account")
+
+    db.query(CarpoolRequest).filter(
+        (CarpoolRequest.from_user_id == target.id) | (CarpoolRequest.to_user_id == target.id)
+    ).delete(synchronize_session=False)
+    db.query(Trip).filter(Trip.user_id == target.id).delete(synchronize_session=False)
+    db.query(CommuteLog).filter(CommuteLog.user_id == target.id).delete(synchronize_session=False)
+    email = target.email
+    db.delete(target)
+    write_audit_log(
+        db,
+        "admin_delete_user",
+        user_id=admin.id,
+        details=f"Deleted user #{user_id} ({email})",
+    )
+    db.commit()
+    return {"deleted": True, "id": user_id}
+
+
 @router.post("/api/admin/users/{user_id}/role", response_model=UserOut)
 def admin_set_user_role(
     user_id: int,
@@ -240,9 +510,20 @@ def admin_set_user_role(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    """Single-admin policy: only one primary admin controls all students and users."""
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
+    if role == "admin" and target.id != admin.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Single-admin policy: only one admin account is permitted.",
+        )
+    if target.id == admin.id and role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot demote the primary admin account.",
+        )
     target.role = role
     target.is_admin = role == "admin"
     write_audit_log(

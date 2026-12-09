@@ -10,6 +10,10 @@ import {
   RefreshCw,
   Shield,
   ShieldAlert,
+  Trash2,
+  Unlock,
+  UserCheck,
+  Users,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -49,11 +53,13 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import type { AuditLogItem, CollegeItem } from "@/lib/types";
+import type { AdminUserItem, AuditLogItem, CollegeItem } from "@/lib/types";
 
 export default function AdminCollegesPage() {
   const { user } = useAuth();
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [userSearch, setUserSearch] = useState("");
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CollegeItem | null>(null);
@@ -71,11 +77,13 @@ export default function AdminCollegesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [cols, logs] = await Promise.all([
+      const [cols, userRows, logs] = await Promise.all([
         api.get<CollegeItem[]>("/api/admin/colleges"),
+        api.get<AdminUserItem[]>("/api/admin/users").catch(() => []),
         api.get<AuditLogItem[]>("/api/admin/audit-logs").catch(() => []),
       ]);
       setColleges(cols);
+      setUsers(userRows);
       setAuditLogs(logs);
     } catch (err) {
       toast.error(
@@ -107,6 +115,59 @@ export default function AdminCollegesPage() {
       </div>
     );
   }
+
+  async function unlockUser(u: AdminUserItem) {
+    setBusy(true);
+    try {
+      await api.post(`/api/admin/users/${u.id}/unlock`);
+      toast.success(`Unlocked ${u.email}`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unlock failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleVerifyUser(u: AdminUserItem) {
+    setBusy(true);
+    try {
+      await api.post(`/api/admin/users/${u.id}/verify`);
+      toast.success(
+        u.verified ? `Marked ${u.email} as unverified` : `Verified ${u.email}`
+      );
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteUser(u: AdminUserItem) {
+    setBusy(true);
+    try {
+      await api.delete(`/api/admin/users/${u.id}`);
+      toast.success(`Removed ${u.email}`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const filteredUsers = users.filter((u) => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.usn || "").toLowerCase().includes(q) ||
+      (u.college_short_name || u.college).toLowerCase().includes(q) ||
+      u.home_area.toLowerCase().includes(q)
+    );
+  });
 
   async function approve(col: CollegeItem) {
     setBusy(true);
@@ -183,7 +244,7 @@ export default function AdminCollegesPage() {
         </Button>
       </PageHeader>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total campuses"
           value={String(colleges.length)}
@@ -207,6 +268,13 @@ export default function AdminCollegesPage() {
           icon={Clock}
           highlighted={pendingCount > 0}
         />
+        <StatCard
+          title="Students & users"
+          value={String(users.length)}
+          numericValue={users.length}
+          subtitle="managed by single admin"
+          icon={Users}
+        />
       </div>
 
       {loading ? (
@@ -216,6 +284,9 @@ export default function AdminCollegesPage() {
           <TabsList className="rounded-full">
             <TabsTrigger value="colleges" className="rounded-full">
               Colleges ({colleges.length})
+            </TabsTrigger>
+            <TabsTrigger value="users" className="rounded-full">
+              Students &amp; Users ({users.length})
             </TabsTrigger>
             <TabsTrigger value="audit" className="rounded-full">
               Security Audit Log ({auditLogs.length})
@@ -283,7 +354,7 @@ export default function AdminCollegesPage() {
                               <Button
                                 size="sm"
                                 disabled={busy}
-                                className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+                                className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
                                 onClick={() => approve(col)}
                               >
                                 <Check className="size-3.5" aria-hidden="true" />{" "}
@@ -333,6 +404,120 @@ export default function AdminCollegesPage() {
                 </Table>
               </GlassCard>
             </RevealOnScroll>
+          </TabsContent>
+
+          <TabsContent value="users">
+            <GlassCard>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="eyebrow">Single-admin directory</p>
+                  <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
+                    Students &amp; Users ({filteredUsers.length})
+                  </h2>
+                </div>
+                <Input
+                  placeholder="Search by name, email, USN, college, or area..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  className="max-w-xs rounded-xl"
+                />
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Student / User</TableHead>
+                    <TableHead>Campus</TableHead>
+                    <TableHead>Area</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Controls</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredUsers.map((u) => (
+                    <TableRow key={u.id}>
+                      <TableCell>
+                        <p className="text-xs font-semibold">{u.name}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {u.email}
+                          {u.usn ? ` · ${u.usn}` : ""}
+                        </p>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {u.college_short_name || u.college}
+                      </TableCell>
+                      <TableCell className="text-xs">{u.home_area}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {u.is_admin ? (
+                            <Badge className="rounded-full bg-[var(--lime)] text-[10px] font-bold text-[var(--lime-ink)]">
+                              Primary Admin
+                            </Badge>
+                          ) : u.verified ? (
+                            <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
+                              Verified
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="rounded-full text-[10px]">
+                              Unverified
+                            </Badge>
+                          )}
+                          {u.is_locked && (
+                            <Badge variant="destructive" className="rounded-full text-[10px]">
+                              Locked
+                            </Badge>
+                          )}
+                          {u.is_demo && (
+                            <Badge variant="outline" className="rounded-full text-[10px]">
+                              Demo
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {!u.is_admin && (
+                          <div className="flex justify-end gap-1.5">
+                            {u.is_locked && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                className="h-7 rounded-full text-xs"
+                                onClick={() => unlockUser(u)}
+                              >
+                                <Unlock className="size-3" aria-hidden="true" />
+                                Unlock
+                              </Button>
+                            )}
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              disabled={busy}
+                              title={u.verified ? "Mark unverified" : "Verify student"}
+                              aria-label={u.verified ? `Unverify ${u.email}` : `Verify ${u.email}`}
+                              className="rounded-full"
+                              onClick={() => toggleVerifyUser(u)}
+                            >
+                              <UserCheck className="size-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              size="icon-sm"
+                              variant="outline"
+                              disabled={busy}
+                              title="Delete user"
+                              aria-label={`Delete ${u.email}`}
+                              className="rounded-full text-destructive hover:text-destructive"
+                              onClick={() => deleteUser(u)}
+                            >
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </GlassCard>
           </TabsContent>
 
           <TabsContent value="audit">
@@ -453,7 +638,7 @@ export default function AdminCollegesPage() {
             <Button
               onClick={saveEdit}
               disabled={busy}
-              className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+              className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
             >
               {busy && (
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />

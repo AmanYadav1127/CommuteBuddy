@@ -1,5 +1,5 @@
 {
-  "source": "Approximate neighbourhood centre coordinates (verify)",
+  "source": "Approximate neighbourhood, city & BMTC bus stop centre coordinates",
   "data_badge": "Estimate",
   "last_verified": null,
   "areas": [
@@ -8,6 +8,8 @@
       "lat": 13.151302,
       "lng": 77.609974,
       "corridor": "Airport Road / NH-44",
+      "pincode": "562157",
+      "aliases": ["mvit", "sir mvit", "nellukunte", "sirmvit"],
       "is_campus": true,
       "source": "Google Maps pin, verified by user",
       "data_badge": "Real data",
@@ -18,216 +20,408 @@
       "lat": 13.1007,
       "lng": 77.5963,
       "corridor": "Airport Road / NH-44",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560064",
+      "aliases": ["yel", "ykh", "yelahanka new town", "yelahanka old town"]
+    },
+    {
+      "name": "Yelahanka Satellite Town (Bus Stand)",
+      "lat": 13.0968,
+      "lng": 77.5844,
+      "corridor": "Airport Road / NH-44",
+      "pincode": "560064",
+      "aliases": ["yst", "yelahanka bus stand", "satellite town"]
     },
     {
       "name": "Hebbal",
       "lat": 13.0358,
       "lng": 77.5970,
       "corridor": "Airport Road / NH-44",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560024",
+      "aliases": ["hbl", "hebbal flyover", "hebbal bus stop", "esteem mall"]
     },
     {
       "name": "Jakkur",
       "lat": 13.0785,
       "lng": 77.6068,
       "corridor": "Airport Road / NH-44",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560064",
+      "aliases": ["jkr", "jakkur aerodrome"]
+    },
+    {
+      "name": "Kogilu Cross",
+      "lat": 13.1021,
+      "lng": 77.6143,
+      "corridor": "Airport Road / NH-44",
+      "pincode": "560064",
+      "aliases": ["kogilu", "kogilu gate", "bus stop"]
+    },
+    {
+      "name": "Bagalur Cross",
+      "lat": 13.1337,
+      "lng": 77.6194,
+      "corridor": "Airport Road / NH-44",
+      "pincode": "562149",
+      "aliases": ["bagalur", "bagalur cross bus stop", "iaf"]
     },
     {
       "name": "Thanisandra",
       "lat": 13.0628,
       "lng": 77.6327,
       "corridor": "North Bengaluru / Outer Ring",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560077",
+      "aliases": ["thn", "thanisandra main road"]
     },
     {
       "name": "Devanahalli",
       "lat": 13.2466,
       "lng": 77.7112,
       "corridor": "Airport Road / NH-44",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "562110",
+      "aliases": ["dvh", "devanahalli bus stand", "kempegowda airport", "kia"]
     },
     {
       "name": "Airport Road (Chikkajala)",
       "lat": 13.1731,
       "lng": 77.6347,
       "corridor": "Airport Road / NH-44",
-      "source": "Approximate corridor junction estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "562157",
+      "aliases": ["chikkajala", "chk", "bb road"]
     },
     {
       "name": "Yeshwanthpur",
       "lat": 13.0280,
       "lng": 77.5540,
       "corridor": "West / Tumkur Road",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560022",
+      "aliases": ["ypur", "ypr", "yeshwanthpur ttmc", "yeshwanthpur bus stand"]
     },
     {
       "name": "Majestic",
       "lat": 12.9767,
       "lng": 77.5713,
       "corridor": "Central Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560009",
+      "aliases": ["kbs", "kempegowda bus station", "majestic bus stand", "sbc"]
+    },
+    {
+      "name": "Shivajinagar (Bus Stand)",
+      "lat": 12.9857,
+      "lng": 77.6057,
+      "corridor": "Central Bengaluru",
+      "pincode": "560051",
+      "aliases": ["svn", "shivajinagar ttmc", "russell market"]
+    },
+    {
+      "name": "Shantinagar (TTMC Bus Stand)",
+      "lat": 12.9554,
+      "lng": 77.5936,
+      "corridor": "Central Bengaluru",
+      "pincode": "560027",
+      "aliases": ["shantinagar", "snt", "bmtc ttmc"]
+    },
+    {
+      "name": "MG Road (Metro & Bus Stop)",
+      "lat": 12.9756,
+      "lng": 77.6066,
+      "corridor": "Central Bengaluru",
+      "pincode": "560001",
+      "aliases": ["mg road", "mgr", "brigade road", "trinity"]
+    },
+    {
+      "name": "KR Market (City Market)",
+      "lat": 12.9635,
+      "lng": 77.5772,
+      "corridor": "Central Bengaluru",
+      "pincode": "560002",
+      "aliases": ["kr market", "city market", "kalasipalyam"]
     },
     {
       "name": "Whitefield",
       "lat": 12.9698,
       "lng": 77.7500,
       "corridor": "East Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560066",
+      "aliases": ["wf", "wfd", "whitefield ttmc", "itpl"]
     },
     {
       "name": "Indiranagar",
       "lat": 12.9784,
       "lng": 77.6408,
       "corridor": "East / Central Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560038",
+      "aliases": ["ind", "indiranagar 100ft", "cmh road"]
+    },
+    {
+      "name": "Domlur (TTMC Bus Stand)",
+      "lat": 12.9610,
+      "lng": 77.6387,
+      "corridor": "East / Central Bengaluru",
+      "pincode": "560071",
+      "aliases": ["domlur", "dml", "domlur flyover"]
     },
     {
       "name": "Malleshwaram",
       "lat": 13.0035,
       "lng": 77.5645,
       "corridor": "North-West Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560003",
+      "aliases": ["mlm", "malleshwaram 18th cross", "sampige road"]
     },
     {
       "name": "Rajajinagar",
       "lat": 12.9915,
       "lng": 77.5525,
       "corridor": "West Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560010",
+      "aliases": ["rjn", "navrang", "rajajinagar metro"]
     },
     {
       "name": "Jayanagar",
       "lat": 12.9308,
       "lng": 77.5838,
       "corridor": "South Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560011",
+      "aliases": ["jyn", "jayanagar 4th block", "jayanagar ttmc"]
     },
     {
       "name": "Koramangala",
       "lat": 12.9352,
       "lng": 77.6245,
       "corridor": "South-East Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560034",
+      "aliases": ["krm", "kora", "koramangala ttmc", "sony world"]
     },
     {
       "name": "Electronic City",
       "lat": 12.8452,
       "lng": 77.6602,
       "corridor": "South Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560100",
+      "aliases": ["ecity", "ec", "electronic city phase 1", "e-city"]
     },
     {
       "name": "KR Puram",
       "lat": 13.0070,
       "lng": 77.6960,
       "corridor": "East / Outer Ring",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560036",
+      "aliases": ["krp", "tin factory", "kr puram railway station"]
     },
     {
       "name": "Marathahalli",
       "lat": 12.9591,
       "lng": 77.6974,
       "corridor": "East / Outer Ring",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560037",
+      "aliases": ["mth", "marathahalli bridge", "orr"]
+    },
+    {
+      "name": "Bellandur",
+      "lat": 12.9259,
+      "lng": 77.6762,
+      "corridor": "East / Outer Ring",
+      "pincode": "560103",
+      "aliases": ["bld", "bellandur gate", "ecospace"]
     },
     {
       "name": "HSR Layout",
       "lat": 12.9121,
       "lng": 77.6446,
       "corridor": "South-East Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560102",
+      "aliases": ["hsr", "hsr sector 2", "agara"]
     },
     {
       "name": "BTM Layout",
       "lat": 12.9166,
       "lng": 77.6101,
       "corridor": "South Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560076",
+      "aliases": ["btm", "btm 2nd stage", "udupi garden"]
+    },
+    {
+      "name": "Silk Board (Bus Junction)",
+      "lat": 12.9176,
+      "lng": 77.6238,
+      "corridor": "South-East Bengaluru",
+      "pincode": "560068",
+      "aliases": ["silk board", "sb", "central silk board"]
     },
     {
       "name": "Kengeri",
       "lat": 12.9170,
       "lng": 77.4850,
       "corridor": "Mysore Road",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560060",
+      "aliases": ["kng", "kengeri ttmc", "kengeri bus terminal"]
     },
     {
       "name": "Basavanagudi",
       "lat": 12.9420,
       "lng": 77.5730,
       "corridor": "South Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560004",
+      "aliases": ["bsg", "bull temple", "gandhi bazaar"]
     },
     {
       "name": "Banashankari",
       "lat": 12.9255,
       "lng": 77.5468,
       "corridor": "South Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560070",
+      "aliases": ["bsk", "banashankari ttmc", "bsk 2nd stage", "bsk 3rd stage"]
     },
     {
       "name": "JP Nagar",
       "lat": 12.9077,
       "lng": 77.5851,
       "corridor": "South Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560078",
+      "aliases": ["jpn", "jp nagar metro", "puttenahalli"]
     },
     {
       "name": "Vijayanagar",
       "lat": 12.9719,
       "lng": 77.5330,
       "corridor": "West Bengaluru",
-      "source": "Approximate neighbourhood centre estimate",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "pincode": "560040",
+      "aliases": ["vjn", "vijayanagar ttmc", "vijayanagar bus stand"]
+    },
+    {
+      "name": "Mathikere",
+      "lat": 13.0334,
+      "lng": 77.5640,
+      "corridor": "North-West Bengaluru",
+      "pincode": "560054",
+      "aliases": ["mtk", "msrit", "bel circle"]
+    },
+    {
+      "name": "Vidyaranyapura",
+      "lat": 13.0792,
+      "lng": 77.5588,
+      "corridor": "North Bengaluru",
+      "pincode": "560097",
+      "aliases": ["vdp", "vidyaranyapura bus stand"]
+    },
+    {
+      "name": "Sahakarnagar",
+      "lat": 13.0623,
+      "lng": 77.5871,
+      "corridor": "North Bengaluru",
+      "pincode": "560092",
+      "aliases": ["skn", "sahakara nagar", "kodigehalli"]
+    },
+    {
+      "name": "RT Nagar",
+      "lat": 13.0247,
+      "lng": 77.5948,
+      "corridor": "North Bengaluru",
+      "pincode": "560032",
+      "aliases": ["rtn", "rt nagar bus stand", "mekhri circle"]
+    },
+    {
+      "name": "Banaswadi",
+      "lat": 13.0104,
+      "lng": 77.6550,
+      "corridor": "North-East Bengaluru",
+      "pincode": "560043",
+      "aliases": ["bnw", "kalyan nagar", "kammanahalli"]
+    },
+    {
+      "name": "Hennur",
+      "lat": 13.0445,
+      "lng": 77.6485,
+      "corridor": "North-East Bengaluru",
+      "pincode": "560043",
+      "aliases": ["hnr", "hennur cross", "nagawara"]
+    },
+    {
+      "name": "Peenya",
+      "lat": 13.0285,
+      "lng": 77.5197,
+      "corridor": "West / Tumkur Road",
+      "pincode": "560058",
+      "aliases": ["pny", "peenya industry", "jalahalli cross"]
+    },
+    {
+      "name": "Rajarajeshwari Nagar (RR Nagar)",
+      "lat": 12.9279,
+      "lng": 77.5155,
+      "corridor": "South-West Bengaluru",
+      "pincode": "560098",
+      "aliases": ["rrn", "rr nagar", "rajarajeshwari nagar"]
+    },
+    {
+      "name": "Bommanahalli",
+      "lat": 12.9032,
+      "lng": 77.6243,
+      "corridor": "South Bengaluru",
+      "pincode": "560068",
+      "aliases": ["bmh", "hosur road", "garvebhavipalya"]
+    },
+    {
+      "name": "Bannerghatta Road",
+      "lat": 12.8875,
+      "lng": 77.5970,
+      "corridor": "South Bengaluru",
+      "pincode": "560076",
+      "aliases": ["bgr", "meenkashi mall", "hulimavu"]
+    },
+    {
+      "name": "Sarjapur Road",
+      "lat": 12.9102,
+      "lng": 77.6844,
+      "corridor": "South-East Bengaluru",
+      "pincode": "560035",
+      "aliases": ["sjp", "sarjapur", "kaikondrahalli"]
+    },
+    {
+      "name": "Doddaballapur",
+      "lat": 13.2950,
+      "lng": 77.5430,
+      "corridor": "North Satellite City",
+      "pincode": "561203",
+      "aliases": ["dbp", "doddaballapura", "city"]
+    },
+    {
+      "name": "Chikkaballapur",
+      "lat": 13.4355,
+      "lng": 77.7315,
+      "corridor": "North Satellite City",
+      "pincode": "562101",
+      "aliases": ["cbp", "chikkaballapura", "city"]
+    },
+    {
+      "name": "Hoskote",
+      "lat": 13.0707,
+      "lng": 77.7982,
+      "corridor": "East Satellite City",
+      "pincode": "562114",
+      "aliases": ["hsk", "hoskote bus stand", "city"]
+    },
+    {
+      "name": "Nelamangala",
+      "lat": 13.0998,
+      "lng": 77.3936,
+      "corridor": "West Satellite City",
+      "pincode": "562123",
+      "aliases": ["nmg", "nelamangala bus stand", "city"]
+    },
+    {
+      "name": "Anekal",
+      "lat": 12.7111,
+      "lng": 77.6956,
+      "corridor": "South Satellite City",
+      "pincode": "562106",
+      "aliases": ["ank", "attibele", "city"]
+    },
+    {
+      "name": "Ramanagara",
+      "lat": 12.7150,
+      "lng": 77.2814,
+      "corridor": "South-West Satellite City",
+      "pincode": "562159",
+      "aliases": ["rmn", "bidadi", "city"]
     }
   ]
 }

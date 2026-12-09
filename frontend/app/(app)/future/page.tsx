@@ -106,7 +106,7 @@ export default function FutureScopePage() {
 
           <div className="mt-4 space-y-3 text-sm text-muted-foreground">
             <div className="flex items-start gap-3">
-              <Badge className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]">
+              <Badge className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]">
                 Now
               </Badge>
               <p>

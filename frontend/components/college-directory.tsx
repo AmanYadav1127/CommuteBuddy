@@ -82,7 +82,7 @@ export function CollegeDirectory() {
                   "group inline-flex items-center gap-3 rounded-full border px-4 py-2.5 text-left transition-all duration-200",
                   "hover:-translate-y-0.5 backdrop-blur-md",
                   isMvit
-                    ? "border-[#e8ff59]/60 bg-[#e8ff59]/12 shadow-[0_12px_28px_-14px_rgba(232,255,89,0.4)]"
+                    ? "border-[var(--lime)]/60 bg-[var(--lime)]/12 shadow-[0_12px_28px_-14px_rgba(232,255,89,0.4)]"
                     : "border-border bg-[var(--glass-bg)] hover:border-foreground/30"
                 )}
               >
@@ -90,7 +90,7 @@ export function CollegeDirectory() {
                   className={cn(
                     "inline-flex size-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] uppercase",
                     isMvit
-                      ? "bg-[#e8ff59] text-[#0e1311]"
+                      ? "bg-[var(--lime)] text-[var(--lime-ink)]"
                       : "bg-secondary text-foreground"
                   )}
                 >
@@ -127,7 +127,7 @@ export function CollegeDirectory() {
 
           <Link
             href="/signup?addCollege=1"
-            className="inline-flex items-center gap-2 rounded-full border border-dashed border-[var(--lime)]/70 bg-background/60 px-5 py-3 text-xs font-bold tracking-[0.14em] uppercase transition-all hover:-translate-y-0.5 hover:bg-[var(--lime)] hover:text-[#0e1311]"
+            className="inline-flex items-center gap-2 rounded-full border border-dashed border-[var(--lime)]/70 bg-background/60 px-5 py-3 text-xs font-bold tracking-[0.14em] uppercase transition-all hover:-translate-y-0.5 hover:bg-[var(--lime)] hover:text-[var(--lime-ink)]"
           >
             <Plus className="size-4" aria-hidden="true" />
             Add my college

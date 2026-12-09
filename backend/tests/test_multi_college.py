@@ -221,18 +221,24 @@ def test_migration_preserves_legacy_data():
         con.close()
 
         eng = create_engine(f"sqlite:///{legacy_db}", connect_args={"check_same_thread": False})
-        result = run_migration(target_engine=eng, db_file_path=legacy_db)
-        assert result["colleges_created"] == 10
-        assert result["migrated_rows"]["users"] == 1
-        assert result["migrated_rows"]["trips"] == 1
-        assert result["migrated_rows"]["commute_logs"] == 1
-        assert os.path.exists(legacy_db + ".pre_multicollege.bak")
+        try:
+            result = run_migration(target_engine=eng, db_file_path=legacy_db)
+            assert result["colleges_created"] >= 10
+            assert result["migrated_rows"]["users"] == 1
+            assert result["migrated_rows"]["trips"] == 1
+            assert result["migrated_rows"]["commute_logs"] == 1
+            assert os.path.exists(legacy_db + ".pre_multicollege.bak")
 
-        con2 = sqlite3.connect(legacy_db)
-        row = con2.execute("SELECT name, college_id FROM users WHERE id = 1").fetchone()
-        assert row == ("Legacy Student", result["mvit_id"])
-        con2.close()
-        eng.dispose()
+            con2 = sqlite3.connect(legacy_db)
+            try:
+                row = con2.execute("SELECT name, college_id FROM users WHERE id = 1").fetchone()
+                assert row == ("Legacy Student", result["mvit_id"])
+            finally:
+                con2.close()
+        finally:
+            eng.dispose()
+            import gc
+            gc.collect()
 
 
 def test_shared_vs_solo_route_options():

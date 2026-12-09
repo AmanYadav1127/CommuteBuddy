@@ -55,7 +55,7 @@ export function ModeCard({
         "min-h-[230px] sm:min-h-[268px]",
         "bg-[var(--glass-bg)] backdrop-blur-xl",
         selected
-          ? "border-[#e8ff59] ring-2 ring-[#e8ff59]/40 shadow-[0_26px_54px_-22px_rgba(232,255,89,0.28)]"
+          ? "border-[var(--lime)] ring-2 ring-[#e8ff59]/40 shadow-[0_26px_54px_-22px_rgba(232,255,89,0.28)]"
           : "border-[var(--glass-border)] shadow-[var(--glass-shadow)] hover:border-foreground/30",
         className
       )}
@@ -75,7 +75,7 @@ export function ModeCard({
           className={cn(
             "inline-flex size-10 items-center justify-center rounded-2xl border transition-transform duration-300 group-hover:scale-105",
             selected
-              ? "border-[#e8ff59] bg-[#e8ff59] text-[#0e1311]"
+              ? "border-[var(--lime)] bg-[var(--lime)] text-[var(--lime-ink)]"
               : "border-border bg-background/70 text-foreground"
           )}
         >

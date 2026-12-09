@@ -244,7 +244,7 @@ export default function ProfilePage() {
                 <GlassCard highlighted={user.verified}>
                   <p className="eyebrow">Student identity</p>
                   <div className="mt-3 flex items-center gap-3.5">
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-lg text-[#0e1311]">
+                    <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-lg text-[var(--lime-ink)]">
                       {user.name
                         .split(" ")
                         .map((p) => p[0])
@@ -312,7 +312,7 @@ export default function ProfilePage() {
                     </p>
                   </div>
 
-                  <div className="mt-3 rounded-2xl border border-[#e8ff59]/30 bg-[#e8ff59]/8 p-3.5 text-xs text-muted-foreground">
+                  <div className="mt-3 rounded-2xl border border-[var(--lime)]/30 bg-[var(--lime)]/8 p-3.5 text-xs text-muted-foreground">
                     <p className="flex items-center gap-1.5 font-semibold text-foreground">
                       <ShieldCheck
                         className="size-4 lime-accent-text"
@@ -504,7 +504,7 @@ export default function ProfilePage() {
                   <Button
                     type="submit"
                     disabled={saving}
-                    className="h-10 rounded-full bg-[var(--lime)] px-6 font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+                    className="h-10 rounded-full bg-[var(--lime)] px-6 font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
                   >
                     {saving ? (
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -522,7 +522,7 @@ export default function ProfilePage() {
         <TabsContent value="password">
           <GlassCard className="max-w-lg">
             <div className="mb-4 flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--lime)] text-[#0e1311]">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)]">
                 <KeyRound className="size-4" aria-hidden="true" />
               </span>
               <div>
@@ -575,7 +575,7 @@ export default function ProfilePage() {
               <Button
                 type="submit"
                 disabled={pwSaving}
-                className="h-10 rounded-full bg-[var(--lime)] px-6 font-bold text-[#0e1311]"
+                className="h-10 rounded-full bg-[var(--lime)] px-6 font-bold text-[var(--lime-ink)]"
               >
                 {pwSaving && (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -642,7 +642,7 @@ export default function ProfilePage() {
                             {sess.user_agent}
                           </p>
                           {sess.is_current && (
-                            <Badge className="rounded-full bg-[var(--lime)] text-[10px] font-bold text-[#0e1311]">
+                            <Badge className="rounded-full bg-[var(--lime)] text-[10px] font-bold text-[var(--lime-ink)]">
                               This device
                             </Badge>
                           )}

@@ -262,7 +262,7 @@ function RequestRow({
         <div className="flex gap-2">
           <Button
             size="sm"
-            className="rounded-full bg-[var(--lime)] font-bold text-[#0e1311]"
+            className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
             disabled={busy}
             onClick={() => onRespond(request, "accepted")}
           >

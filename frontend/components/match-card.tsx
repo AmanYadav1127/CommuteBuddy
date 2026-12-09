@@ -126,7 +126,7 @@ export function MatchCard({
       className="p-5"
     >
       <div className="flex items-start gap-3.5">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-sm text-[#0e1311]">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--lime)] font-display text-sm text-[var(--lime-ink)]">
           {initials(match.display_name)}
         </span>
 
@@ -151,7 +151,7 @@ export function MatchCard({
               </Badge>
             )}
             {isDriver && (
-              <Badge className="gap-1 rounded-full bg-[var(--lime)] text-[10px] font-bold text-[#0e1311]">
+              <Badge className="gap-1 rounded-full bg-[var(--lime)] text-[10px] font-bold text-[var(--lime-ink)]">
                 <Car className="size-3" aria-hidden="true" />
                 Offering {match.seats_available ?? match.seats} seat
                 {(match.seats_available ?? match.seats) > 1 ? "s" : ""}
@@ -278,7 +278,7 @@ export function MatchCard({
               className={cn(
                 "rounded-full font-bold transition-all",
                 match.request_status === "none" &&
-                  "bg-[var(--lime)] text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]",
+                  "bg-[var(--lime)] text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]",
                 flipping && "cb-request-flip"
               )}
             >

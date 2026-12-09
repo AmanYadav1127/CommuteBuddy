@@ -112,7 +112,7 @@ export function StatCard({
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-xl border",
             highlighted
-              ? "border-[#e8ff59] bg-[#e8ff59] text-[#0e1311]"
+              ? "border-[var(--lime)] bg-[var(--lime)] text-[var(--lime-ink)]"
               : "border-border bg-secondary/70 text-foreground"
           )}
         >

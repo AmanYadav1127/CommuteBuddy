@@ -397,7 +397,7 @@ def peak_hours(db=None) -> List[dict]:
     results = []
     for hour in range(6, 22):
         multiplier = hourly_average_multiplier(hour)
-        label = datetime(2024, 1, 1, hour).strftime("%-I %p")
+        label = datetime(2024, 1, 1, hour).strftime("%I %p").lstrip("0")
         results.append(
             {
                 "hour": hour,
@@ -416,7 +416,7 @@ def peak_windows(peak_rows: List[dict]) -> List[str]:
     previous: Optional[int] = None
 
     def label(hour: int) -> str:
-        return datetime(2024, 1, 1, hour).strftime("%-I:%M %p")
+        return datetime(2024, 1, 1, hour).strftime("%I:%M %p").lstrip("0")
 
     for row in peak_rows:
         if row["is_peak"]:

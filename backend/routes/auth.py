@@ -434,6 +434,57 @@ def login(
     return token_res
 
 
+@router.post("/admin-login", response_model=TokenResponse)
+def admin_login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Dedicated single-admin login endpoint. Never blocked by DEMO_MODE or stale demo sessions."""
+    email = payload.email.strip().lower()
+    ip = client_ip(request)
+    rate_limiter.check("admin_login_ip", ip, limit=25, window_seconds=900)
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user or not (user.role == "admin" and user.is_admin):
+        write_audit_log(
+            db,
+            "failed_admin_login",
+            user_id=user.id if user else None,
+            request=request,
+            details=f"Non-admin or unknown account attempted admin login: {email}",
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=403,
+            detail="Admin credentials required. Students must sign in on /login.",
+        )
+
+    if not verify_password(payload.password, user.password_hash):
+        write_audit_log(
+            db,
+            "failed_admin_login",
+            user_id=user.id,
+            request=request,
+            details="Invalid admin password",
+        )
+        db.commit()
+        raise HTTPException(status_code=401, detail="Invalid admin email or password")
+
+    # Ensure prior demo/lockout state never locks out the single admin when valid credentials are provided
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    if needs_password_rehash(user.password_hash):
+        user.password_hash = hash_password(payload.password)
+
+    clear_auth_cookies(response)
+    write_audit_log(db, "admin_login", user_id=user.id, request=request)
+    token_res = _issue_session_and_tokens(db, user, request, response)
+    db.commit()
+    return token_res
+
+
 @router.post("/refresh", response_model=TokenResponse)
 def refresh_session(
     request: Request,

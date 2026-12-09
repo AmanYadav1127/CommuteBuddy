@@ -42,12 +42,15 @@ from seed import seed
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PREAUTH_PUBLIC_PATHS = {
     "/api/auth/login",
+    "/api/auth/admin-login",
     "/api/auth/signup",
     "/api/auth/request-otp",
     "/api/auth/forgot-password",
     "/api/auth/reset-password",
     "/api/ml/best-time",
     "/api/route/compare",
+    "/api/areas/ensure",
+    "/api/colleges/ensure",
 }
 
 

@@ -88,7 +88,7 @@ export default function ResetPasswordPage() {
 
       <GlassCard highlighted className="w-full max-w-md p-6 sm:p-8">
         <div className="text-center">
-          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[#0e1311]">
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[var(--lime)] text-[var(--lime-ink)]">
             <KeyRound className="size-6" aria-hidden="true" />
           </span>
           <p className="eyebrow">Single-use OTP reset</p>
@@ -150,7 +150,7 @@ export default function ResetPasswordPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[#0e1311] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
+            className="h-10 w-full rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:bg-[color-mix(in_oklab,var(--lime)_88%,#fff)]"
           >
             {loading ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />

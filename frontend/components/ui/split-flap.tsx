@@ -125,7 +125,7 @@ export function SplitFlap({
           {label}
         </span>
         {badge ? (
-          <span className="inline-flex items-center rounded-full border border-[#e8ff59]/35 bg-[#e8ff59]/12 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#e8ff59]">
+          <span className="inline-flex items-center rounded-full border border-[var(--lime)]/35 bg-[var(--lime)]/12 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#e8ff59]">
             {badge}
           </span>
         ) : null}
