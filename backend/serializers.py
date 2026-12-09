@@ -89,6 +89,25 @@ def request_to_out(
     if viewer_college_id is not None and from_cid is not None and to_cid is not None:
         is_other = from_cid != to_cid
 
+    # Resolve the actual commute route (pickup -> drop + departure time) from requester's trip
+    from_area = req.from_user.home_area if req.from_user else ""
+    to_area = (
+        (req.to_user.college_obj.short_name if getattr(req.to_user, "college_obj", None) else req.to_user.college)
+        if req.to_user
+        else ""
+    )
+    departure_time = req.from_user.usual_departure if req.from_user else None
+
+    route_trip = None
+    if req.from_user and getattr(req.from_user, "trips", None):
+        active_trips = [t for t in req.from_user.trips if t.is_active]
+        pool = active_trips or req.from_user.trips
+        route_trip = max(pool, key=lambda t: t.id)
+    if route_trip is not None:
+        from_area = route_trip.pickup_area or from_area
+        to_area = route_trip.drop_area or to_area
+        departure_time = route_trip.departure_time or departure_time
+
     return RequestOut(
         id=req.id,
         college_id=req.college_id,
@@ -97,8 +116,9 @@ def request_to_out(
         trip_id=req.trip_id,
         from_name=req.from_user.name if req.from_user else "Unknown",
         to_name=req.to_user.name if req.to_user else "Unknown",
-        from_area=req.from_user.home_area if req.from_user else "",
-        to_area=req.to_user.home_area if req.to_user else "",
+        from_area=from_area,
+        to_area=to_area,
+        departure_time=departure_time,
         from_college=req.from_user.college if req.from_user else None,
         to_college=req.to_user.college if req.to_user else None,
         is_other_college=is_other,

@@ -16,6 +16,7 @@ import secrets
 from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
+from sqlalchemy.engine import URL, make_url
 
 CONFIG_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_DIR = os.path.dirname(CONFIG_DIR)
@@ -45,21 +46,79 @@ DEMO_MODE_OTP_BANNER = (
 )
 
 # ---------------------------------------------------------------------------
-# Database & ML paths (database-agnostic: swap DATABASE_URL for MySQL/Postgres)
+# Database & ML paths (PostgreSQL via DB_URL/DB_USERNAME/DB_PASSWORD or DATABASE_URL; SQLite fallback)
 # ---------------------------------------------------------------------------
 _explicit_db_path = os.getenv("COMMUTEBUDDY_DB_PATH")
 DB_PATH = _explicit_db_path or os.path.join(BASE_DIR, "commutebuddy.db")
-_env_db_url = os.getenv("DATABASE_URL")
-if _explicit_db_path:
-    DATABASE_URL = f"sqlite:///{_explicit_db_path}"
-elif _env_db_url:
-    if _env_db_url.startswith("sqlite:///./"):
-        rel = _env_db_url[len("sqlite:///./"):]
-        DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, rel)}"
-    else:
-        DATABASE_URL = _env_db_url
-else:
-    DATABASE_URL = f"sqlite:///{DB_PATH}"
+
+
+def _normalize_postgres_url(raw_url: str) -> str:
+    cleaned = raw_url.strip()
+    if cleaned.startswith("jdbc:"):
+        cleaned = cleaned[len("jdbc:"):]
+    if cleaned.startswith("postgres://"):
+        cleaned = "postgresql+psycopg://" + cleaned[len("postgres://"):]
+    elif cleaned.startswith("postgresql://"):
+        cleaned = "postgresql+psycopg://" + cleaned[len("postgresql://"):]
+    return cleaned
+
+
+def _resolve_database_url() -> str:
+    if _explicit_db_path:
+        return f"sqlite:///{_explicit_db_path}"
+
+    env_database_url = (os.getenv("DATABASE_URL") or "").strip()
+    env_db_url = (os.getenv("DB_URL") or "").strip()
+    db_user = (os.getenv("DB_USERNAME") or os.getenv("PGUSER") or "").strip() or None
+    db_password = os.getenv("DB_PASSWORD") or os.getenv("PGPASSWORD") or None
+    db_host = (os.getenv("DB_HOST") or os.getenv("PGHOST") or "").strip()
+    db_port = (os.getenv("DB_PORT") or os.getenv("PGPORT") or "5432").strip()
+    db_name = (os.getenv("DB_NAME") or os.getenv("PGDATABASE") or "commute_buddy").strip()
+
+    # Prefer DB_URL whenever it is provided and DATABASE_URL is absent or still SQLite.
+    candidate = env_db_url if (env_db_url and (not env_database_url or env_database_url.startswith("sqlite"))) else (env_database_url or env_db_url)
+
+    if candidate:
+        if candidate.startswith("sqlite:///./"):
+            rel = candidate[len("sqlite:///./"):]
+            return f"sqlite:///{os.path.join(BASE_DIR, rel)}"
+        if candidate.startswith("sqlite"):
+            return candidate
+
+        normalized = _normalize_postgres_url(candidate)
+        parsed = make_url(normalized)
+        if parsed.drivername.startswith("postgresql"):
+            if db_user and not parsed.username:
+                parsed = parsed.set(username=db_user)
+            elif db_user:
+                parsed = parsed.set(username=db_user)
+            if db_password is not None:
+                parsed = parsed.set(password=db_password)
+        return parsed.render_as_string(hide_password=False)
+
+    if db_user or db_password is not None or db_host:
+        url = URL.create(
+            drivername="postgresql+psycopg",
+            username=db_user or "root",
+            password=db_password,
+            host=db_host or "localhost",
+            port=int(db_port or 5432),
+            database=db_name,
+        )
+        return url.render_as_string(hide_password=False)
+
+    return f"sqlite:///{DB_PATH}"
+
+
+DATABASE_URL = _resolve_database_url()
+
+
+def safe_database_target() -> str:
+    """Return DATABASE_URL with any password redacted for safe logging."""
+    try:
+        return make_url(DATABASE_URL).render_as_string(hide_password=True)
+    except Exception:
+        return "sqlite"
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 KAGGLE_DIR = os.path.join(DATA_DIR, "kaggle")

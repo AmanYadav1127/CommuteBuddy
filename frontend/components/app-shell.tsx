@@ -41,7 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import type { CollegeItem, User } from "@/lib/types";
+import type { CollegeItem, RequestsList, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const MOBILE_BOTTOM_TABS = [

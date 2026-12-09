@@ -432,7 +432,7 @@ function CommuteHubInner() {
             <Input
               id="departure"
               type="time"
-              className="rounded-xl"
+              className="h-10 w-full rounded-xl"
               value={form.departure_time}
               onChange={(e) =>
                 setForm((f) => ({ ...f, departure_time: e.target.value }))

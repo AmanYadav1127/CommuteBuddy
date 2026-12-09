@@ -369,7 +369,21 @@ class RequestCreate(BaseModel):
     to_user_id: int
     trip_id: Optional[int] = None
     allow_cross_college: bool = False
-    message: Optional[str] = None
+    allow_unverified: bool = False
+    message: Optional[str] = Field(default=None, max_length=500)
+
+
+class RequestBroadcastCreate(BaseModel):
+    window: int = Field(default=20, ge=5, le=60)
+    cross_college: bool = False
+    include_unverified: bool = False
+    message: Optional[str] = Field(default=None, max_length=500)
+
+
+class RequestBroadcastResponse(BaseModel):
+    sent_count: int
+    skipped_count: int
+    requests: List["RequestOut"]
 
 
 class RequestRespond(BaseModel):
@@ -386,6 +400,7 @@ class RequestOut(BaseModel):
     to_name: str
     from_area: str
     to_area: str
+    departure_time: Optional[str] = None
     from_college: Optional[str] = None
     to_college: Optional[str] = None
     is_other_college: bool = False

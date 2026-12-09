@@ -25,7 +25,7 @@ import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { statusBadge } from "@/lib/format";
+import { formatClock, statusBadge } from "@/lib/format";
 import type { RequestItem, RequestsList } from "@/lib/types";
 
 export default function RequestsPage() {
@@ -34,20 +34,29 @@ export default function RequestsPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       setData(await api.get<RequestsList>("/api/requests"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load requests");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Could not load requests");
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    load(false);
+    const interval = window.setInterval(() => load(true), 10000);
+    const onFocus = () => load(true);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [load]);
 
   async function respond(request: RequestItem, status: "accepted" | "declined") {
@@ -80,7 +89,7 @@ export default function RequestsPage() {
         title="My Requests"
         description="Accept or decline carpool join requests. Phone numbers stay hidden until a request is accepted."
       >
-        <Button variant="outline" size="sm" onClick={load} className="rounded-full">
+        <Button variant="outline" size="sm" onClick={() => load(false)} className="rounded-full">
           <RefreshCw className="size-4" aria-hidden="true" /> Refresh
         </Button>
       </PageHeader>
@@ -97,7 +106,7 @@ export default function RequestsPage() {
           title="Could not load requests"
           description={error ?? "Something went wrong."}
           action={
-            <Button onClick={load} className="rounded-full">
+            <Button onClick={() => load(false)} className="rounded-full">
               Retry
             </Button>
           }
@@ -242,7 +251,8 @@ function RequestRow({
           </span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          {request.from_area} → {request.to_area} ·{" "}
+          {request.from_area} → {request.to_area}
+          {request.departure_time ? ` · ${formatClock(request.departure_time)}` : ""} ·{" "}
           {new Date(request.created_at).toLocaleString()}
         </p>
         {request.partner_phone && (

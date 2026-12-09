@@ -320,3 +320,153 @@ def test_admin_excluded_from_matches_and_dashboard_carpool_share():
     )
     assert r_restore.status_code == 201
 
+
+def test_same_route_broadcast_and_real_student_priority():
+    from auth import hash_password
+    from models import Trip
+
+    db = SessionLocal()
+    try:
+        mvit = db.query(College).filter(College.short_name == "MVIT").first()
+        assert mvit is not None
+
+        alice = User(
+            name="Real Student Alice",
+            email="1mv24cs091@sirmvit.edu.in",
+            password_hash=hash_password("RoutePass!2026"),
+            college_id=mvit.id,
+            college=mvit.name,
+            home_area="Yelahanka",
+            usual_departure="08:15",
+            phone="9999900001",
+            verified=True,
+            verification_status="verified_college",
+            role="user",
+            is_demo=False,
+        )
+        bob = User(
+            name="Real Student Bob",
+            email="1mv24cs092@sirmvit.edu.in",
+            password_hash=hash_password("RoutePass!2026"),
+            college_id=mvit.id,
+            college=mvit.name,
+            home_area="Yelahanka",
+            usual_departure="08:20",
+            phone="9999900002",
+            verified=True,
+            verification_status="verified_college",
+            role="user",
+            is_demo=False,
+        )
+        charlie_far = User(
+            name="Far Student Charlie",
+            email="1mv24cs093@sirmvit.edu.in",
+            password_hash=hash_password("RoutePass!2026"),
+            college_id=mvit.id,
+            college=mvit.name,
+            home_area="Whitefield",
+            usual_departure="08:15",
+            phone="9999900003",
+            verified=True,
+            verification_status="verified_college",
+            role="user",
+            is_demo=False,
+        )
+        db.add_all([alice, bob, charlie_far])
+        db.flush()
+
+        for u, area, lat, lng, dep in [
+            (alice, "Yelahanka", 13.1007, 77.5963, "08:15"),
+            (bob, "Yelahanka", 13.1010, 77.5965, "08:20"),
+            (charlie_far, "Whitefield", 12.9698, 77.7500, "08:15"),
+        ]:
+            db.add(
+                Trip(
+                    user_id=u.id,
+                    college_id=mvit.id,
+                    pickup_area=area,
+                    pickup_lat=lat,
+                    pickup_lng=lng,
+                    drop_area="MVIT",
+                    drop_lat=float(mvit.lat),
+                    drop_lng=float(mvit.lng),
+                    departure_time=dep,
+                    days_of_week="Mon,Tue,Wed,Thu,Fri",
+                    is_active=True,
+                )
+            )
+        db.commit()
+        bob_id = bob.id
+        charlie_id = charlie_far.id
+    finally:
+        db.close()
+
+    alice_token = _login("1mv24cs091@sirmvit.edu.in", "RoutePass!2026")
+    bob_token = _login("1mv24cs092@sirmvit.edu.in", "RoutePass!2026")
+    charlie_token = _login("1mv24cs093@sirmvit.edu.in", "RoutePass!2026")
+
+    # 1. Real classmates on same route appear at top of matches
+    m_res = client.get(
+        "/api/matches?window=20",
+        headers={"Authorization": f"Bearer {alice_token}"},
+    )
+    assert m_res.status_code == 200
+    matches = m_res.json()["matches"]
+    assert matches[0]["user_id"] == bob_id
+
+    # 2. One-click broadcast sends request to everyone on same route (Bob yes, Charlie no)
+    b_res = client.post(
+        "/api/requests/broadcast",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={"window": 20, "cross_college": False, "include_unverified": False},
+    )
+    assert b_res.status_code == 201, b_res.text
+    assert b_res.json()["sent_count"] >= 1
+    assert any(r["to_user_id"] == bob_id for r in b_res.json()["requests"])
+    assert all(r["to_user_id"] != charlie_id for r in b_res.json()["requests"])
+
+    # 3. Bob receives incoming request with accurate route & departure time
+    bob_reqs = client.get(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    )
+    assert bob_reqs.status_code == 200
+    incoming_from_alice = [
+        r for r in bob_reqs.json()["incoming"] if r["from_name"] == "Real Student Alice"
+    ]
+    assert len(incoming_from_alice) == 1
+    req_item = incoming_from_alice[0]
+    assert req_item["from_area"] == "Yelahanka"
+    assert req_item["to_area"] == "MVIT"
+    assert req_item["departure_time"] == "08:15"
+    assert req_item["partner_phone"] is None
+
+    # Charlie (different route) did NOT receive Alice's request
+    charlie_reqs = client.get(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {charlie_token}"},
+    )
+    assert all(
+        r["from_name"] != "Real Student Alice" for r in charlie_reqs.json()["incoming"]
+    )
+
+    # 4. Repeating broadcast does not send duplicate requests
+    b2_res = client.post(
+        "/api/requests/broadcast",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={"window": 20, "cross_college": False, "include_unverified": False},
+    )
+    assert b2_res.status_code == 201
+    assert b2_res.json()["sent_count"] == 0
+
+    # 5. Bob accepts -> phone number is revealed to both sides
+    acc = client.post(
+        f"/api/requests/{req_item['id']}/respond",
+        headers={"Authorization": f"Bearer {bob_token}"},
+        json={"status": "accepted"},
+    )
+    assert acc.status_code == 200
+    assert acc.json()["status"] == "accepted"
+    assert acc.json()["partner_phone"] == "9999900001"
+
+

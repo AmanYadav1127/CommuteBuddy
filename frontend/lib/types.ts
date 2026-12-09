@@ -282,6 +282,7 @@ export interface RequestItem {
   to_name: string;
   from_area: string;
   to_area: string;
+  departure_time?: string | null;
   from_college: string | null;
   to_college: string | null;
   is_other_college: boolean;
@@ -296,6 +297,12 @@ export interface RequestItem {
 export interface RequestsList {
   incoming: RequestItem[];
   outgoing: RequestItem[];
+}
+
+export interface RequestBroadcastResponse {
+  sent_count: number;
+  skipped_count: number;
+  requests: RequestItem[];
 }
 
 export interface TimeSlot {
