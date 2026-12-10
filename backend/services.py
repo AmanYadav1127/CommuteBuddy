@@ -8,10 +8,12 @@ from sqlalchemy.orm import Session
 
 from config import (
     AVG_WORKING_DAYS,
+    BUS_SLABS,
     CO2_PER_KM,
     METRO_SLABS,
     MODE_PARAMS,
     RIDE_LIMITS,
+    get_areas_config,
     get_fares_config,
     get_transit_config,
     nearest_transit_stops,
@@ -24,7 +26,21 @@ from utils import minutes_since_midnight
 
 
 def get_area(db: Session, name: str) -> Optional[Area]:
-    return db.query(Area).filter(Area.name == name).first()
+    cleaned = (name or "").strip()
+    if not cleaned:
+        return None
+    row = db.query(Area).filter(Area.name == cleaned).first()
+    if row is not None:
+        return row
+    row = db.query(Area).filter(Area.name.ilike(cleaned)).first()
+    if row is not None:
+        return row
+    low = cleaned.lower()
+    for item in get_areas_config().get("areas", []):
+        aliases = [str(a).strip().lower() for a in (item.get("aliases") or [])]
+        if low in aliases:
+            return db.query(Area).filter(Area.name == item["name"]).first()
+    return None
 
 
 def resolve_college(db: Session, college_id: Optional[int] = None) -> College:
@@ -80,27 +96,92 @@ def distance_to_college(area: Area, college: College, db: Optional[Session] = No
     return float(res["distance_km"])
 
 
-def metro_fare(distance_km: float) -> int:
-    for slab in METRO_SLABS:
+def _slab_fare(slabs: list, distance_km: float) -> int:
+    for slab in slabs:
         if distance_km <= float(slab["max_km"]):
             return int(slab["fare"])
-    return int(METRO_SLABS[-1]["fare"])
+    return int(slabs[-1]["fare"]) if slabs else 0
+
+
+def metro_fare(distance_km: float) -> int:
+    slabs = get_fares_config().get("metro_slabs", METRO_SLABS)
+    return _slab_fare(slabs, distance_km)
+
+
+def bus_fare(distance_km: float) -> int:
+    slabs = get_fares_config().get("bus_slabs", BUS_SLABS)
+    if slabs:
+        return _slab_fare(slabs, distance_km)
+    params = MODE_PARAMS["bus"]
+    return int(round(float(params["base"]) + float(params["per_km"]) * distance_km))
+
+
+def _route_override(
+    origin_name: Optional[str],
+    dest_name: Optional[str],
+    mode: str,
+    fares_cfg: dict,
+) -> Optional[dict]:
+    if not origin_name or not dest_name:
+        return None
+    o_low = origin_name.strip().lower()
+    d_low = dest_name.strip().lower()
+    for ov in fares_cfg.get("route_overrides", []):
+        origins = [str(x).strip().lower() for x in ov.get("origins", [])]
+        dests = [str(x).strip().lower() for x in ov.get("destinations", [])]
+        fwd = o_low in origins and d_low in dests
+        rev = bool(ov.get("bidirectional", True)) and (d_low in origins and o_low in dests)
+        if fwd or rev:
+            mode_ov = (ov.get("modes") or {}).get(mode)
+            if isinstance(mode_ov, dict) and "fare" in mode_ov:
+                return mode_ov
+    return None
 
 
 def _mode_estimate(
-    mode: str, distance_km: float, multiplier: float
-) -> Dict[str, float]:
-    params = MODE_PARAMS[mode]
-    if mode == "metro":
-        fare = metro_fare(distance_km)
-        effective_multiplier = 1 + (multiplier - 1) * 0.4
-    else:
-        fare = float(params["base"]) + float(params["per_km"]) * distance_km
-        effective_multiplier = multiplier
+    mode: str,
+    distance_km: float,
+    multiplier: float,
+    origin_name: Optional[str] = None,
+    dest_name: Optional[str] = None,
+    fares_cfg: Optional[dict] = None,
+) -> Dict[str, object]:
+    cfg = fares_cfg or get_fares_config()
+    params = cfg.get("modes", MODE_PARAMS)[mode]
+    override = _route_override(origin_name, dest_name, mode, cfg)
 
+    effective_multiplier = 1 + (multiplier - 1) * 0.4 if mode == "metro" else multiplier
     travel = distance_km / float(params["speed"]) * 60.0 * effective_multiplier
     travel += float(params["wait"])
-    return {"cost": fare, "time": travel}
+
+    if override is not None:
+        return {
+            "cost": float(override["fare"]),
+            "time": travel,
+            "source": override.get("source", params.get("source")),
+            "data_badge": override.get("data_badge", "Real data"),
+            "notes": override.get("notes", params.get("notes", "")),
+        }
+
+    slab_key = params.get("use_slabs")
+    if mode == "metro" or slab_key == "metro_slabs":
+        fare = float(metro_fare(distance_km))
+    elif mode == "bus" or slab_key == "bus_slabs":
+        fare = float(bus_fare(distance_km))
+    elif "min_km" in params and "min_fare" in params:
+        min_km = float(params["min_km"])
+        min_fare = float(params["min_fare"])
+        fare = min_fare + max(0.0, distance_km - min_km) * float(params["per_km"])
+    else:
+        fare = float(params["base"]) + float(params["per_km"]) * distance_km
+
+    return {
+        "cost": fare,
+        "time": travel,
+        "source": params.get("source", "placeholder estimate - verify"),
+        "data_badge": params.get("data_badge", "Estimate"),
+        "notes": params.get("notes", ""),
+    }
 
 
 def build_route_options(
@@ -185,9 +266,16 @@ def build_route_options(
         if mode == "bus" and not bus_available:
             continue
 
-        params = MODE_PARAMS[mode]
-        estimate = _mode_estimate(mode, distance_km, multiplier)
-        total_cost = int(round(estimate["cost"]))
+        params = fares_cfg.get("modes", MODE_PARAMS)[mode]
+        estimate = _mode_estimate(
+            mode,
+            distance_km,
+            multiplier,
+            origin_name=origin_name,
+            dest_name=dest_name,
+            fares_cfg=fares_cfg,
+        )
+        total_cost = int(round(float(estimate["cost"])))
 
         if mode in ("auto", "cab"):
             category = "shared"
@@ -219,10 +307,10 @@ def build_route_options(
                 "distance_km": distance_km,
                 "available": True,
                 "best_for": [],
-                "notes": params.get("notes", ""),
+                "notes": str(estimate.get("notes") or params.get("notes", "")),
                 "travel_together_note": travel_together_note,
-                "data_badge": params.get("data_badge", "Estimate"),
-                "source": params.get("source", "placeholder estimate - verify"),
+                "data_badge": str(estimate.get("data_badge") or params.get("data_badge", "Estimate")),
+                "source": str(estimate.get("source") or params.get("source", "placeholder estimate - verify")),
             }
         )
 
@@ -325,8 +413,8 @@ def build_route_options(
             "transit": transit_cfg.get("data_badge", "Estimate"),
         },
         "disclaimer": (
-            "Fares and transit stops are placeholder estimates (verify locally) "
-            "and are not live BMTC / Namma Metro / cab feeds."
+            "BMTC Bus, Namma Metro, Auto & Cab tariffs use verified public Bengaluru slabs "
+            "(last verified 2026-12-10); Bike fuel cost, Own Car fuel split, and some area coordinates remain estimates."
         ),
     }
 

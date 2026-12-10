@@ -250,3 +250,4 @@ class CarpoolRequest(Base):
     to_user = relationship(
         "User", foreign_keys=[to_user_id], back_populates="received_requests"
     )
+    trip = relationship("Trip")

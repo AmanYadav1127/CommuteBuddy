@@ -20,9 +20,9 @@ export function ThemeToggle() {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       {mounted && resolvedTheme === "dark" ? (
-        <Sun className="size-4" />
+        <Sun className="size-5" />
       ) : (
-        <Moon className="size-4" />
+        <Moon className="size-5" />
       )}
     </Button>
   );

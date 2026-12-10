@@ -37,7 +37,7 @@ from security import (
     CSRF_HEADER_NAME,
     REFRESH_COOKIE_NAME,
 )
-from seed import seed
+from seed import seed, seed_areas
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 PREAUTH_PUBLIC_PATHS = {
@@ -63,6 +63,8 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         is_empty = db.query(User).count() == 0
+        if not is_empty:
+            seed_areas(db)
     finally:
         db.close()
     if is_empty:

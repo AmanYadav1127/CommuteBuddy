@@ -14,15 +14,17 @@ const MapView = dynamic(() => import("@/components/map-view"), {
 export function CommuteMap({
   college,
   home,
+  homeRoute,
   markers,
 }: {
   college: College;
   home: { name: string; lat: number; lng: number };
+  homeRoute?: [number, number][];
   markers: MapMarker[];
 }) {
   return (
     <div className="h-[480px] w-full overflow-hidden rounded-xl border">
-      <MapView college={college} home={home} markers={markers} />
+      <MapView college={college} home={home} homeRoute={homeRoute} markers={markers} />
     </div>
   );
 }

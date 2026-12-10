@@ -23,7 +23,8 @@
     { "name": "Indiranagar Metro", "lat": 12.9784, "lng": 77.6387, "line": "Purple", "source": "placeholder estimate - verify", "last_verified": null },
     { "name": "Whitefield (Kadugodi) Metro", "lat": 12.9963, "lng": 77.7580, "line": "Purple", "source": "placeholder estimate - verify", "last_verified": null },
     { "name": "KR Puram Metro", "lat": 13.0007, "lng": 77.6776, "line": "Purple", "source": "placeholder estimate - verify", "last_verified": null },
-    { "name": "Jayanagar Metro", "lat": 12.9295, "lng": 77.5801, "line": "Green", "source": "placeholder estimate - verify", "last_verified": null }
+    { "name": "Jayanagar Metro", "lat": 12.9295, "lng": 77.5801, "line": "Green", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Dr. B.R. Ambedkar Station (Vidhana Soudha / Assembly)", "lat": 12.9796, "lng": 77.5906, "line": "Purple", "source": "BMRCL station directory", "last_verified": "2026-12-10" }
   ],
   "bus_stops": [
     { "name": "Sir MVIT Cross / Bettahalasuru Gate (NH-44)", "lat": 13.1518, "lng": 77.6212, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
@@ -34,6 +35,7 @@
     { "name": "Thanisandra Main Road Stop", "lat": 13.0628, "lng": 77.6327, "corridor": "Thanisandra", "source": "placeholder estimate - verify", "last_verified": null },
     { "name": "Devanahalli Bus Stand", "lat": 13.2466, "lng": 77.7112, "corridor": "Airport Road", "source": "placeholder estimate - verify", "last_verified": null },
     { "name": "Majestic BMTC Terminal", "lat": 12.9767, "lng": 77.5713, "corridor": "Central", "source": "placeholder estimate - verify", "last_verified": null },
+    { "name": "Vidhana Soudha (Assembly) BMTC Stop", "lat": 12.9792, "lng": 77.5902, "corridor": "Central", "source": "BMTC stop directory", "last_verified": "2026-12-10" },
     { "name": "Yeshwanthpur TTMC", "lat": 13.0280, "lng": 77.5540, "corridor": "West", "source": "placeholder estimate - verify", "last_verified": null },
     { "name": "Whitefield TTMC", "lat": 12.9698, "lng": 77.7500, "corridor": "East", "source": "placeholder estimate - verify", "last_verified": null },
     { "name": "Indiranagar BMTC Stop", "lat": 12.9784, "lng": 77.6408, "corridor": "East", "source": "placeholder estimate - verify", "last_verified": null },

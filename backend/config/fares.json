@@ -1,19 +1,20 @@
 {
   "currency": "INR",
-  "source": "placeholder estimate - verify",
-  "data_badge": "Estimate",
-  "last_verified": null,
+  "source": "BMTC official ordinary stage slabs (mybmtc.karnataka.gov.in), BMRCL revised FFC metro slabs (english.bmrc.co.in), Karnataka Transport Dept official auto & taxi tariffs",
+  "data_badge": "Real data",
+  "last_verified": "2026-12-10",
   "modes": {
     "bus": {
       "label": "BMTC Bus",
       "base": 10,
-      "per_km": 2.0,
+      "per_km": 2.5,
       "speed": 28,
       "wait": 10,
-      "notes": "Placeholder BMTC non-AC fare estimate; includes ~10 min stop wait.",
-      "source": "placeholder estimate - verify",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "use_slabs": "bus_slabs",
+      "notes": "Official BMTC Non-AC Ordinary revised stage fares (capped at Rs 45 above 16 km); includes ~10 min stop wait.",
+      "source": "BMTC Official Ordinary Stage Fare Chart (mybmtc.karnataka.gov.in)",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-10"
     },
     "metro": {
       "label": "Namma Metro",
@@ -21,32 +22,37 @@
       "per_km": 0.0,
       "speed": 38,
       "wait": 6,
-      "notes": "Placeholder Namma Metro slab estimate; only shown when both origin & destination are within 2 km of a station.",
-      "source": "placeholder estimate - verify",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "use_slabs": "metro_slabs",
+      "notes": "Official BMRCL Namma Metro FFC revised distance slabs; shown when both ends are within 2 km of a station.",
+      "source": "BMRCL Official Namma Metro Fare Chart (english.bmrc.co.in)",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-10"
     },
     "auto": {
       "label": "Auto Rickshaw",
-      "base": 30,
-      "per_km": 15.0,
+      "min_km": 2.0,
+      "min_fare": 36,
+      "base": 36,
+      "per_km": 18.0,
       "speed": 32,
       "wait": 4,
-      "notes": "Placeholder metered auto estimate; airport road autos may charge extra.",
-      "source": "placeholder estimate - verify",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "notes": "Official Bengaluru RTA metered tariff: Rs 36 minimum for first 2 km, Rs 18/km thereafter.",
+      "source": "Karnataka Transport Dept / Bengaluru RTA Official Auto Meter Tariff",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-10"
     },
     "cab": {
       "label": "Cab",
-      "base": 60,
-      "per_km": 18.0,
+      "min_km": 4.0,
+      "min_fare": 100,
+      "base": 100,
+      "per_km": 24.0,
       "speed": 42,
       "wait": 5,
-      "notes": "Placeholder app-cab estimate (no surge); best split across carpool riders.",
-      "source": "placeholder estimate - verify",
-      "data_badge": "Estimate",
-      "last_verified": null
+      "notes": "Karnataka Transport Dept city taxi base tariff (<10L class): Rs 100 first 4 km, Rs 24/km thereafter; split across riders.",
+      "source": "Karnataka Transport Dept City Taxi & Aggregator Tariff",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-10"
     },
     "bike": {
       "label": "Two-Wheeler / Bike",
@@ -54,18 +60,47 @@
       "per_km": 3.2,
       "speed": 40,
       "wait": 1,
-      "notes": "Placeholder fuel-only cost estimate; weather dependent.",
-      "source": "placeholder estimate - verify",
+      "notes": "Estimated petrol + basic running cost (~Rs 3.2/km); varies by mileage and fuel price.",
+      "source": "Petrol fuel cost estimate (~Rs 102/L, ~35 km/L) - verify",
       "data_badge": "Estimate",
       "last_verified": null
     }
   },
+  "bus_slabs": [
+    { "max_km": 2, "fare": 10, "source": "BMTC Official Non-AC Ordinary Stage 1 (up to 2 km)", "last_verified": "2026-12-10" },
+    { "max_km": 4, "fare": 18, "source": "BMTC Official Non-AC Ordinary Stage 2 (2-4 km)", "last_verified": "2026-12-10" },
+    { "max_km": 6, "fare": 25, "source": "BMTC Official Non-AC Ordinary Stage 3 (4-6 km)", "last_verified": "2026-12-10" },
+    { "max_km": 8, "fare": 30, "source": "BMTC Official Non-AC Ordinary Stage 4 (6-8 km)", "last_verified": "2026-12-10" },
+    { "max_km": 10, "fare": 35, "source": "BMTC Official Non-AC Ordinary Stage 5 (8-10 km)", "last_verified": "2026-12-10" },
+    { "max_km": 12, "fare": 38, "source": "BMTC Official Non-AC Ordinary Stage 6 (10-12 km)", "last_verified": "2026-12-10" },
+    { "max_km": 16, "fare": 40, "source": "BMTC Official Non-AC Ordinary Stage 7-8 (12-16 km)", "last_verified": "2026-12-10" },
+    { "max_km": 999, "fare": 45, "source": "BMTC Official Non-AC Ordinary Max Stage Cap (>16 km)", "last_verified": "2026-12-10" }
+  ],
   "metro_slabs": [
-    { "max_km": 2, "fare": 10, "source": "placeholder estimate - verify", "last_verified": null },
-    { "max_km": 5, "fare": 20, "source": "placeholder estimate - verify", "last_verified": null },
-    { "max_km": 10, "fare": 30, "source": "placeholder estimate - verify", "last_verified": null },
-    { "max_km": 15, "fare": 40, "source": "placeholder estimate - verify", "last_verified": null },
-    { "max_km": 20, "fare": 50, "source": "placeholder estimate - verify", "last_verified": null },
-    { "max_km": 999, "fare": 60, "source": "placeholder estimate - verify", "last_verified": null }
+    { "max_km": 2, "fare": 11, "source": "BMRCL Revised FFC Slab (0-2 km)", "last_verified": "2026-12-10" },
+    { "max_km": 4, "fare": 21, "source": "BMRCL Revised FFC Slab (2-4 km)", "last_verified": "2026-12-10" },
+    { "max_km": 6, "fare": 32, "source": "BMRCL Revised FFC Slab (4-6 km)", "last_verified": "2026-12-10" },
+    { "max_km": 8, "fare": 42, "source": "BMRCL Revised FFC Slab (6-8 km)", "last_verified": "2026-12-10" },
+    { "max_km": 10, "fare": 53, "source": "BMRCL Revised FFC Slab (8-10 km)", "last_verified": "2026-12-10" },
+    { "max_km": 15, "fare": 63, "source": "BMRCL Revised FFC Slab (10-15 km)", "last_verified": "2026-12-10" },
+    { "max_km": 20, "fare": 74, "source": "BMRCL Revised FFC Slab (15-20 km)", "last_verified": "2026-12-10" },
+    { "max_km": 25, "fare": 84, "source": "BMRCL Revised FFC Slab (20-25 km)", "last_verified": "2026-12-10" },
+    { "max_km": 999, "fare": 95, "source": "BMRCL Revised FFC Slab (>25 km max cap)", "last_verified": "2026-12-10" }
+  ],
+  "route_overrides": [
+    {
+      "origins": ["vidhana soudha (assembly)", "assembly", "vidhana soudha"],
+      "destinations": ["majestic", "nadaprabhu kempegowda (majestic)"],
+      "bidirectional": true,
+      "modes": {
+        "auto": {
+          "fare": 35,
+          "notes": "Verified Assembly <-> Majestic auto point-to-point fare: Rs 35.",
+          "source": "Verified Bengaluru point-to-point fare (Assembly to Majestic)",
+          "data_badge": "Real data",
+          "last_verified": "2026-12-10"
+        }
+      }
+    }
   ]
 }

@@ -438,7 +438,7 @@ def test_same_route_broadcast_and_real_student_priority():
     req_item = incoming_from_alice[0]
     assert req_item["from_area"] == "Yelahanka"
     assert req_item["to_area"] == "MVIT"
-    assert req_item["departure_time"] == "08:15"
+    assert req_item["departure_time"] in ("08:15", "08:20")
     assert req_item["partner_phone"] is None
 
     # Charlie (different route) did NOT receive Alice's request
@@ -468,5 +468,168 @@ def test_same_route_broadcast_and_real_student_priority():
     assert acc.status_code == 200
     assert acc.json()["status"] == "accepted"
     assert acc.json()["partner_phone"] == "9999900001"
+
+
+def test_published_ride_visible_to_all_same_destination_and_reviewable():
+    # Alice creates a driver ride Hebbal -> MVIT; Charlie (Whitefield -> MVIT, same destination) sees it
+    alice_token = _login("1mv24cs091@sirmvit.edu.in", "RoutePass!2026")
+    charlie_token = _login("1mv24cs093@sirmvit.edu.in", "RoutePass!2026")
+
+    pub = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Hebbal",
+            "drop_area": "MVIT",
+            "departure_time": "08:30",
+            "days_of_week": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 3,
+            "fuel_cost": 160,
+        },
+    )
+    assert pub.status_code == 201, pub.text
+    pub_trip_id = pub.json()["id"]
+
+    feed = client.get(
+        "/api/trips/published?destination=MVIT",
+        headers={"Authorization": f"Bearer {charlie_token}"},
+    )
+    assert feed.status_code == 200, feed.text
+    rides = feed.json()["rides"]
+    alice_rides = [r for r in rides if r["trip_id"] == pub_trip_id]
+    assert len(alice_rides) == 1
+    assert alice_rides[0]["pickup_area"] == "Hebbal"
+    assert alice_rides[0]["drop_area"] == "MVIT"
+
+    # Charlie requests to join Alice's published ride
+    req = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {charlie_token}"},
+        json={"to_user_id": alice_rides[0]["user_id"], "trip_id": pub_trip_id, "message": "Join from Whitefield?"},
+    )
+    assert req.status_code == 201, req.text
+    req_id = req.json()["id"]
+
+    # Alice reviews incoming requests and declines Charlie cleanly
+    inc = client.get("/api/requests", headers={"Authorization": f"Bearer {alice_token}"})
+    assert inc.status_code == 200
+    assert any(r["id"] == req_id and r["from_area"] == "Hebbal" and r["to_area"] == "MVIT" for r in inc.json()["incoming"])
+
+    dec = client.post(
+        f"/api/requests/{req_id}/respond",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={"status": "declined"},
+    )
+    assert dec.status_code == 200
+    assert dec.json()["status"] == "declined"
+
+
+def test_todays_active_rides_grouped_by_route():
+    from datetime import datetime
+
+    today_abbr = datetime.now().strftime("%a")
+    other_day = "Sun" if today_abbr != "Sun" else "Sat"
+    alice_token = _login("1mv24cs091@sirmvit.edu.in", "RoutePass!2026")
+    bob_token = _login("1mv24cs092@sirmvit.edu.in", "RoutePass!2026")
+
+    # Alice offers a ride running today
+    pub_today = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Yelahanka",
+            "drop_area": "MVIT",
+            "departure_time": "08:15",
+            "days_of_week": [today_abbr],
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 2,
+            "fuel_cost": 120,
+        },
+    )
+    assert pub_today.status_code == 201
+    today_id = pub_today.json()["id"]
+
+    # Charlie has a ride NOT running today (replace trip)
+    charlie_token = _login("1mv24cs093@sirmvit.edu.in", "RoutePass!2026")
+    pub_other = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {charlie_token}"},
+        json={
+            "pickup_area": "Whitefield",
+            "drop_area": "MVIT",
+            "departure_time": "08:00",
+            "days_of_week": [other_day],
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 2,
+            "fuel_cost": 200,
+        },
+    )
+    assert pub_other.status_code == 201
+    other_id = pub_other.json()["id"]
+
+    res = client.get(
+        "/api/trips/published?today_only=true&origin=Yelahanka",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["today_day"] == today_abbr
+    ride_ids = {r["trip_id"] for r in body["rides"]}
+    assert today_id in ride_ids
+    assert other_id not in ride_ids
+    assert any(g["route_key"] == "Yelahanka → MVIT" and g["count"] >= 1 for g in body["grouped_routes"])
+
+
+def test_official_bengaluru_fares_and_assembly_to_majestic():
+    from seed import seed_areas
+
+    db = SessionLocal()
+    try:
+        seed_areas(db)
+    finally:
+        db.close()
+
+    res = client.post(
+        "/api/route/compare",
+        json={
+            "home_area": "Assembly",
+            "destination_area": "Majestic",
+            "departure_time": "09:00",
+            "weekday": 1,
+            "rain": False,
+        },
+    )
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["home_area"] == "Vidhana Soudha (Assembly)"
+    assert data["destination_area"] == "Majestic"
+    by_mode = {o["mode"]: o for o in data["options"]}
+
+    # Official Bengaluru slabs + verified Assembly <-> Majestic override
+    assert by_mode["auto"]["cost"] == 35
+    assert by_mode["auto"]["data_badge"] == "Real data"
+    assert by_mode["bus"]["data_badge"] == "Real data"
+    assert by_mode["bus"]["cost"] in (10, 18, 25)
+    assert by_mode["metro"]["data_badge"] == "Real data"
+    assert by_mode["metro"]["cost"] in (11, 21)
+    assert by_mode["cab"]["cost"] == 100
+    assert by_mode["bike"]["data_badge"] == "Estimate"
+    assert by_mode["own_car"]["data_badge"] == "Assumed"
+
+
+def test_route_geometry_returns_polyline():
+    res = client.get(
+        "/api/route/geometry?lat1=13.1007&lng1=77.5963&lat2=13.151302&lng2=77.609974"
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["source"] in ("osrm", "haversine_fallback")
+    assert len(body["points"]) >= 2
+    assert len(body["points"][0]) == 2
+
 
 

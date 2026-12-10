@@ -273,6 +273,7 @@ RIDE_LIMITS = _THRESHOLDS.get(
 )
 
 MODE_PARAMS = _FARES["modes"]
+BUS_SLABS = _FARES.get("bus_slabs", [])
 METRO_SLABS = _FARES["metro_slabs"]
 CO2_PER_KM = _THRESHOLDS["co2_per_km"]["values"]
 MATCHING_CONFIG = _THRESHOLDS["matching"]

@@ -115,7 +115,10 @@ def cluster_trips(trips_by_user: List[Tuple[int, dict]]) -> Dict[int, int]:
 
 def cab_total_for(distance_km: float) -> int:
     cab = MODE_PARAMS["cab"]
-    total = float(cab["base"]) + float(cab["per_km"]) * distance_km
+    if "min_km" in cab and "min_fare" in cab:
+        total = float(cab["min_fare"]) + max(0.0, distance_km - float(cab["min_km"])) * float(cab["per_km"])
+    else:
+        total = float(cab["base"]) + float(cab["per_km"]) * distance_km
     return int(round(total / 10.0) * 10)
 
 
@@ -125,6 +128,7 @@ def find_matches(
     window_min: Optional[int] = None,
     rain: bool = False,
     cross_college: bool = False,
+    include_unverified: bool = False,
     origin: Optional[str] = None,
     destination: Optional[str] = None,
     posted_only: bool = False,

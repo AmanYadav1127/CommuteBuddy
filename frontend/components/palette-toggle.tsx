@@ -57,12 +57,12 @@ export function PaletteToggle() {
         <Button
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label="Change color palette"
           title={`Color palette: ${active.label}`}
           className="relative rounded-full"
         >
-          <Palette className="size-4" aria-hidden="true" />
+          <Palette className="size-5" aria-hidden="true" />
           <span
             aria-hidden="true"
             className="absolute bottom-1 right-1 size-2 rounded-full border border-background"

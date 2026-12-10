@@ -100,8 +100,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)] shadow-sm">
-              <GraduationCap className="size-5" aria-hidden="true" />
+            <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)] shadow-sm">
+              <GraduationCap className="size-6" aria-hidden="true" />
             </span>
             <span className="font-display text-sm uppercase tracking-tight sm:text-base">
               CommuteBuddy
@@ -499,8 +499,24 @@ export default function LandingPage() {
 
       {/* 9. Footer */}
       <footer className="border-t border-border bg-background px-4 pb-10 pt-14 sm:px-6">
-        <div className="mx-auto w-full max-w-6xl space-y-10">
+        <div className="mx-auto w-full max-w-6xl space-y-8">
           <Wordmark size="footer" animate={false} align="left" />
+
+          <div className="rounded-2xl border border-border/70 bg-secondary/30 p-4 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold uppercase tracking-wider text-foreground">
+                Future Scope
+              </span>
+              <Link href="/future" className="font-semibold text-foreground hover:underline">
+                View full roadmap →
+              </Link>
+            </div>
+            <p className="mt-1.5 leading-relaxed">
+              Cross-city VTU expansion · Live GPS ride tracking · In-app UPI split payments ·
+              Campus SOS alert · Live BMTC &amp; Namma Metro arrival feeds · Mobile app ·
+              Kannada i18n · Production SMTP &amp; student ID verification.
+            </p>
+          </div>
 
           <div className="flex flex-col justify-between gap-4 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
             <p>

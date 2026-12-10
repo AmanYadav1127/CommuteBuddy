@@ -20,10 +20,85 @@ from utils import haversine_km
 
 _RATE_LOCK = threading.Lock()
 _LAST_CALL_TS = 0.0
+_GEOM_CACHE: dict[tuple[str, str], dict] = {}
 
 
 def _coord_key(lat: float, lng: float) -> str:
     return f"{lat:.5f},{lng:.5f}"
+
+
+def get_road_geometry(lat1: float, lng1: float, lat2: float, lng2: float) -> dict:
+    """Return actual road route polyline [[lat, lng], ...] via public OSRM (with straight fallback)."""
+    global _LAST_CALL_TS
+
+    if abs(lat1 - lat2) < 1e-5 and abs(lng1 - lng2) < 1e-5:
+        return {
+            "points": [[lat1, lng1], [lat2, lng2]],
+            "distance_km": 0.5,
+            "duration_min": 2.0,
+            "source": "osrm",
+        }
+
+    key = (_coord_key(lat1, lng1), _coord_key(lat2, lng2))
+    cached = _GEOM_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    base_url = OSRM_CONFIG.get("base_url", "https://router.project-osrm.org").rstrip("/")
+    min_interval = float(OSRM_CONFIG.get("min_interval_seconds", 0.5))
+    timeout = float(OSRM_CONFIG.get("timeout_seconds", 5.0))
+
+    with _RATE_LOCK:
+        elapsed = time.monotonic() - _LAST_CALL_TS
+        if elapsed < min_interval:
+            time.sleep(min_interval - elapsed)
+        _LAST_CALL_TS = time.monotonic()
+
+        url = (
+            f"{base_url}/route/v1/driving/"
+            f"{lng1},{lat1};{lng2},{lat2}?overview=full&geometries=geojson"
+        )
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "CommuteBuddy-MultiCollege-Demo/1.0"},
+        )
+        data = None
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            data = None
+
+    if isinstance(data, dict) and data.get("code") == "Ok":
+        routes = data.get("routes") or []
+        if routes and isinstance(routes[0].get("geometry"), dict):
+            coords = routes[0]["geometry"].get("coordinates") or []
+            points = [
+                [round(float(c[1]), 6), round(float(c[0]), 6)]
+                for c in coords
+                if isinstance(c, (list, tuple)) and len(c) >= 2
+            ]
+            if len(points) >= 2:
+                dist_km = round(max(float(routes[0]["distance"]) / 1000.0, 0.2), 2)
+                dur_min = round(max(float(routes[0]["duration"]) / 60.0, 1.0), 1)
+                res = {
+                    "points": points,
+                    "distance_km": dist_km,
+                    "duration_min": dur_min,
+                    "source": "osrm",
+                }
+                _GEOM_CACHE[key] = res
+                return res
+
+    straight = haversine_km(lat1, lng1, lat2, lng2)
+    dist_km = round(max(straight * ROAD_FACTOR, 0.5), 2)
+    dur_min = round(max(dist_km / 25.0 * 60.0, 2.0), 1)
+    return {
+        "points": [[round(lat1, 6), round(lng1, 6)], [round(lat2, 6), round(lng2, 6)]],
+        "distance_km": dist_km,
+        "duration_min": dur_min,
+        "source": "haversine_fallback",
+    }
 
 
 def _fetch_osrm(lat1: float, lng1: float, lat2: float, lng2: float) -> Optional[tuple[float, float]]:

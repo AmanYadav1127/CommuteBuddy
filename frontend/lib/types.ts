@@ -305,6 +305,50 @@ export interface RequestBroadcastResponse {
   requests: RequestItem[];
 }
 
+export interface PublishedRide {
+  trip_id: number;
+  user_id: number;
+  publisher_name: string;
+  college_id: number | null;
+  college: string;
+  college_short_name: string | null;
+  is_other_college: boolean;
+  branch: string;
+  semester: number;
+  verified: boolean;
+  pickup_area: string;
+  drop_area: string;
+  route_key: string;
+  departure_time: string;
+  days_of_week: string[];
+  is_today: boolean;
+  role: "driver" | "rider" | string;
+  vehicle_type: string | null;
+  seats_available: number;
+  fuel_cost: number | null;
+  cost_split: number;
+  request_status: string;
+  partner_phone: string | null;
+  matches_user_origin: boolean;
+  created_at?: string | null;
+}
+
+export interface RouteGroup {
+  route_key: string;
+  pickup_area: string;
+  drop_area: string;
+  count: number;
+  rides: PublishedRide[];
+}
+
+export interface PublishedRidesResponse {
+  destination: string;
+  today_day: string;
+  total_rides: number;
+  rides: PublishedRide[];
+  grouped_routes: RouteGroup[];
+}
+
 export interface TimeSlot {
   time: string;
   minute: number;

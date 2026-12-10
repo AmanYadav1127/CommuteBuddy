@@ -1,6 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { GlassCard } from "@/components/ui/glass-card";
@@ -55,6 +56,7 @@ export function StatCard({
   icon: Icon,
   highlighted = false,
   sparkline = [34, 42, 38, 55, 62, 58, 76],
+  href,
 }: {
   title: string;
   value: string;
@@ -67,6 +69,7 @@ export function StatCard({
   tone?: "teal" | "blue" | "amber" | "green";
   highlighted?: boolean;
   sparkline?: number[];
+  href?: string;
 }) {
   const animated = useCountUp(numericValue ?? 0);
   const shownValue =
@@ -88,11 +91,15 @@ export function StatCard({
     })
     .join(" ");
 
-  return (
+  const card = (
     <GlassCard
       highlighted={highlighted}
       interactive
-      className="flex flex-col justify-between gap-3 p-5"
+      className={cn(
+        "flex flex-col justify-between gap-3 p-5 transition-all duration-200",
+        href &&
+          "cursor-pointer group-hover:-translate-y-1 group-hover:border-[var(--lime)]/60 group-hover:shadow-lg"
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -110,7 +117,7 @@ export function StatCard({
         </div>
         <span
           className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-xl border",
+            "flex size-9 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105",
             highlighted
               ? "border-[var(--lime)] bg-[var(--lime)] text-[var(--lime-ink)]"
               : "border-border bg-secondary/70 text-foreground"
@@ -149,4 +156,16 @@ export function StatCard({
       </div>
     </GlassCard>
   );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="group block rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lime)]"
+      >
+        {card}
+      </Link>
+    );
+  }
+  return card;
 }

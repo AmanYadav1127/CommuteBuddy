@@ -32,10 +32,12 @@ import { toast } from "sonner";
 
 import { AreaAutocomplete } from "@/components/area-autocomplete";
 import { useAuth } from "@/components/auth-provider";
+import { DataBadge } from "@/components/data-badge";
 import { EmptyState } from "@/components/empty-state";
 import { MatchCard } from "@/components/match-card";
 import { ModeIcon } from "@/components/mode-icon";
 import { PageHeader } from "@/components/page-header";
+import { TodayActiveRides } from "@/components/today-active-rides";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,6 +70,8 @@ import type {
   BestTimeResponse,
   Match,
   MatchResponse,
+  PublishedRide,
+  PublishedRidesResponse,
   RequestsList,
   RouteCompareResponse,
   RouteOption,
@@ -103,6 +107,13 @@ function CommuteHubInner() {
     initialTab === "matches" || initialTab === "best-time" ? initialTab : "routes"
   );
 
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "routes" || tab === "matches" || tab === "best-time") {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
   const [areas, setAreas] = useState<Area[]>([]);
   const [form, setForm] = useState({
     home_area: "",
@@ -120,10 +131,13 @@ function CommuteHubInner() {
 
   // Carpool Matches & Requests state
   const [crossCollege, setCrossCollege] = useState(false);
+  const [includeUnverified, setIncludeUnverified] = useState(false);
   const [matchesData, setMatchesData] = useState<MatchResponse | null>(null);
+  const [publishedData, setPublishedData] = useState<PublishedRidesResponse | null>(null);
   const [requestsData, setRequestsData] = useState<RequestsList | null>(null);
   const [matchesLoading, setMatchesLoading] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  const [selectedRide, setSelectedRide] = useState<PublishedRide | null>(null);
   const [reqMessage, setReqMessage] = useState("");
   const [sendingReq, setSendingReq] = useState(false);
   const [respondingId, setRespondingId] = useState<number | null>(null);
@@ -153,21 +167,37 @@ function CommuteHubInner() {
   }, []);
 
   const loadMatchesAndRequests = useCallback(
-    async (cross: boolean, origin?: string, destination?: string) => {
+    async (
+      cross: boolean,
+      origin?: string,
+      destination?: string,
+      allowUnverified: boolean = false
+    ) => {
       setMatchesLoading(true);
       try {
         const params = new URLSearchParams({
           window: "20",
           cross_college: String(cross),
+          include_unverified: String(allowUnverified),
           posted_only: "true",
         });
         if (origin) params.set("origin", origin);
         if (destination) params.set("destination", destination);
-        const [mRes, rRes] = await Promise.all([
+
+        const pubParams = new URLSearchParams({
+          cross_college: String(cross),
+          include_unverified: String(allowUnverified),
+        });
+        if (origin) pubParams.set("origin", origin);
+        if (destination) pubParams.set("destination", destination);
+
+        const [mRes, pRes, rRes] = await Promise.all([
           api.get<MatchResponse>(`/api/matches?${params.toString()}`),
+          api.get<PublishedRidesResponse>(`/api/trips/published?${pubParams.toString()}`).catch(() => null),
           api.get<RequestsList>("/api/requests").catch(() => null),
         ]);
         setMatchesData(mRes);
+        if (pRes) setPublishedData(pRes);
         if (rRes) setRequestsData(rRes);
       } catch {
         // handled gracefully in empty state
@@ -233,20 +263,42 @@ function CommuteHubInner() {
         departure_time: user.usual_departure,
       }));
       runAll(initial);
-      loadMatchesAndRequests(crossCollege, initial.home_area, initial.destination_area);
+      loadMatchesAndRequests(
+        crossCollege,
+        initial.home_area,
+        initial.destination_area,
+        includeUnverified
+      );
     }
-  }, [user, runAll, loadMatchesAndRequests, crossCollege]);
+  }, [user, runAll, loadMatchesAndRequests, crossCollege, includeUnverified]);
 
   useEffect(() => {
     if (user && form.home_area) {
-      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+      loadMatchesAndRequests(
+        crossCollege,
+        form.home_area,
+        form.destination_area,
+        includeUnverified
+      );
     }
-  }, [crossCollege, user, form.home_area, form.destination_area, loadMatchesAndRequests]);
+  }, [
+    crossCollege,
+    includeUnverified,
+    user,
+    form.home_area,
+    form.destination_area,
+    loadMatchesAndRequests,
+  ]);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     runAll(form);
-    loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+    loadMatchesAndRequests(
+      crossCollege,
+      form.home_area,
+      form.destination_area,
+      includeUnverified
+    );
   }
 
   function openCreateRide(opts?: {
@@ -295,7 +347,12 @@ function CommuteHubInner() {
       );
       setCreateOpen(false);
       setActiveTab("matches");
-      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+      loadMatchesAndRequests(
+        crossCollege,
+        form.home_area,
+        form.destination_area,
+        includeUnverified
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save ride");
     } finally {
@@ -304,17 +361,32 @@ function CommuteHubInner() {
   }
 
   async function sendCarpoolRequest() {
-    if (!selectedMatch) return;
+    const targetUserId = selectedMatch?.user_id ?? selectedRide?.user_id;
+    const targetName = selectedMatch?.display_name ?? selectedRide?.publisher_name;
+    const targetTripId = selectedMatch?.trip_id ?? selectedRide?.trip_id;
+    const isOtherCol = selectedMatch?.is_other_college ?? selectedRide?.is_other_college ?? false;
+    const isVerified = selectedMatch?.verified ?? selectedRide?.verified ?? true;
+
+    if (!targetUserId) return;
     setSendingReq(true);
     try {
       await api.post("/api/requests", {
-        to_user_id: selectedMatch.user_id,
+        to_user_id: targetUserId,
+        trip_id: targetTripId ?? undefined,
+        allow_cross_college: isOtherCol,
+        allow_unverified: includeUnverified || !isVerified,
         message: reqMessage.trim() || "Hey! Would love to share the commute.",
       });
-      toast.success(`Request sent to ${selectedMatch.display_name}`);
+      toast.success(`Request sent to ${targetName}`);
       setSelectedMatch(null);
+      setSelectedRide(null);
       setReqMessage("");
-      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+      loadMatchesAndRequests(
+        crossCollege,
+        form.home_area,
+        form.destination_area,
+        includeUnverified
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to send request");
     } finally {
@@ -325,11 +397,18 @@ function CommuteHubInner() {
   async function respondRequest(requestId: number, action: "accept" | "decline") {
     setRespondingId(requestId);
     try {
-      await api.post(`/api/requests/${requestId}/respond`, { action });
+      await api.post(`/api/requests/${requestId}/respond`, {
+        status: action === "accept" ? "accepted" : "declined",
+      });
       toast.success(
         action === "accept" ? "Ride request accepted!" : "Ride request declined."
       );
-      loadMatchesAndRequests(crossCollege, form.home_area, form.destination_area);
+      loadMatchesAndRequests(
+        crossCollege,
+        form.home_area,
+        form.destination_area,
+        includeUnverified
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Action failed");
     } finally {
@@ -612,6 +691,9 @@ function CommuteHubInner() {
                                   <p className="font-display text-xl tabular-nums">
                                     {inr(perRider)}
                                   </p>
+                                  <p className="text-[10px] text-muted-foreground tabular-nums">
+                                    Total {inr(option.cost)}
+                                  </p>
                                 </div>
                                 <div>
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -622,6 +704,16 @@ function CommuteHubInner() {
                                   </p>
                                 </div>
                               </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                {option.data_badge && (
+                                  <DataBadge kind={option.data_badge} />
+                                )}
+                              </div>
+                              {option.notes && (
+                                <p className="text-[11px] leading-snug text-muted-foreground">
+                                  {option.notes}
+                                </p>
+                              )}
                             </div>
 
                             <div className="mt-4 flex flex-wrap gap-2">
@@ -733,8 +825,13 @@ function CommuteHubInner() {
                               </div>
                             </div>
 
+                            {option.data_badge && (
+                              <div className="mt-3">
+                                <DataBadge kind={option.data_badge} />
+                              </div>
+                            )}
                             {option.notes && (
-                              <p className="mt-3 text-xs text-muted-foreground">
+                              <p className="mt-2 text-xs text-muted-foreground">
                                 {option.notes}
                               </p>
                             )}
@@ -833,6 +930,16 @@ function CommuteHubInner() {
                   onCheckedChange={setCrossCollege}
                 />
               </div>
+              {user?.verified && (
+                <div className="flex items-center gap-2 rounded-full border border-border bg-secondary/40 px-3.5 py-1.5 text-xs">
+                  <span>Include unverified</span>
+                  <Switch
+                    aria-label="Include unverified commuters"
+                    checked={includeUnverified}
+                    onCheckedChange={setIncludeUnverified}
+                  />
+                </div>
+              )}
             </div>
           </div>
 
@@ -874,6 +981,121 @@ function CommuteHubInner() {
               ))}
             </div>
           )}
+          {/* Published Rides Heading to the Same Destination */}
+          {publishedData && publishedData.rides.length > 0 && (
+            <div className="space-y-3 pt-2">
+              <div>
+                <h3 className="font-display text-base uppercase tracking-tight">
+                  Published Rides to{" "}
+                  {user?.college_short_name &&
+                  publishedData.destination === user.college
+                    ? user.college_short_name
+                    : publishedData.destination}{" "}
+                  ({publishedData.total_rides})
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Visible to every commuter heading to the same destination.
+                </p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                {publishedData.rides.map((ride) => (
+                  <GlassCard
+                    key={ride.trip_id}
+                    highlighted={ride.role === "driver"}
+                    className="flex flex-col justify-between gap-3 p-4"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-display text-sm uppercase tracking-tight">
+                          {ride.publisher_name}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge
+                            className={cn(
+                              "rounded-full text-[10px]",
+                              ride.role === "driver"
+                                ? "bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+                                : "bg-secondary text-foreground"
+                            )}
+                          >
+                            {ride.role === "driver"
+                              ? `Offering ${ride.seats_available} seat${ride.seats_available > 1 ? "s" : ""}`
+                              : "Looking for ride"}
+                          </Badge>
+                          {ride.matches_user_origin && (
+                            <Badge variant="secondary" className="rounded-full text-[10px]">
+                              Same origin corridor
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs text-foreground">
+                        {ride.pickup_area} → {ride.drop_area} ·{" "}
+                        <strong className="tabular-nums">
+                          {formatClock(ride.departure_time)}
+                        </strong>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {ride.branch} · Sem {ride.semester} · Est. split{" "}
+                        {inr(ride.cost_split)}
+                        {ride.vehicle_type ? ` · ${ride.vehicle_type.toUpperCase()}` : ""}
+                      </p>
+                      {ride.partner_phone && ride.request_status === "accepted" && (
+                        <p className="text-xs font-semibold lime-accent-text">
+                          Contact: {ride.partner_phone}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+                      <span className="text-[11px] text-muted-foreground">
+                        {ride.days_of_week.join(", ")}
+                      </span>
+                      {ride.request_status === "accepted" ? (
+                        <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
+                          Accepted
+                        </Badge>
+                      ) : ride.request_status === "pending" ? (
+                        <Badge variant="secondary" className="rounded-full text-[10px]">
+                          Request Pending
+                        </Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setSelectedMatch(null);
+                            setSelectedRide(ride);
+                            setReqMessage(
+                              `Hi ${ride.publisher_name.split(" ")[0]}, heading to ${ride.drop_area} around ${formatClock(ride.departure_time)}. Can I join your ride from ${ride.pickup_area}?`
+                            );
+                          }}
+                          className="h-8 rounded-full bg-[var(--lime)] px-3.5 text-xs font-bold text-[var(--lime-ink)]"
+                        >
+                          <Send className="size-3" aria-hidden="true" />
+                          Request Ride
+                        </Button>
+                      )}
+                    </div>
+                  </GlassCard>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* Today's Active Rides grouped by route */}
+          <TodayActiveRides
+            origin={form.home_area || user?.home_area}
+            destination={form.destination_area || user?.college}
+            crossCollege={crossCollege}
+            includeUnverified={includeUnverified}
+            onRequested={() =>
+              loadMatchesAndRequests(
+                crossCollege,
+                form.home_area,
+                form.destination_area,
+                includeUnverified
+              )
+            }
+          />
         </TabsContent>
 
         {/* TAB 3: BEST TIME TO LEAVE */}
@@ -1150,12 +1372,20 @@ function CommuteHubInner() {
 
       {/* Send Carpool Request Dialog */}
       <Dialog
-        open={Boolean(selectedMatch)}
-        onOpenChange={(open) => !open && setSelectedMatch(null)}
+        open={Boolean(selectedMatch || selectedRide)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedMatch(null);
+            setSelectedRide(null);
+          }
+        }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Join ride with {selectedMatch?.display_name}</DialogTitle>
+            <DialogTitle>
+              Join ride with{" "}
+              {selectedMatch?.display_name ?? selectedRide?.publisher_name}
+            </DialogTitle>
           </DialogHeader>
           <Textarea
             rows={3}
@@ -1166,7 +1396,10 @@ function CommuteHubInner() {
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setSelectedMatch(null)}
+              onClick={() => {
+                setSelectedMatch(null);
+                setSelectedRide(null);
+              }}
               className="rounded-full"
             >
               Cancel

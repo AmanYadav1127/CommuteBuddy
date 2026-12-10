@@ -422,6 +422,17 @@
       "corridor": "South-West Satellite City",
       "pincode": "562159",
       "aliases": ["rmn", "bidadi", "city"]
+    },
+    {
+      "name": "Vidhana Soudha (Assembly)",
+      "lat": 12.9796,
+      "lng": 77.5906,
+      "corridor": "Central",
+      "pincode": "560001",
+      "aliases": ["assembly", "vidhana soudha", "cubbon park", "dr ambedkar"],
+      "source": "Public OpenStreetMap / Bengaluru civic landmark coordinates",
+      "data_badge": "Real data",
+      "last_verified": "2026-12-10"
     }
   ]
 }

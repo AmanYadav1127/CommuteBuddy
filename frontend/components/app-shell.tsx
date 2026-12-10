@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bell,
   Bus,
   Clock,
   Compass,
@@ -12,7 +13,6 @@ import {
   Route,
   Send,
   Shield,
-  Sparkles,
   UserRound,
   Users,
   X,
@@ -20,7 +20,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
@@ -41,7 +41,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import type { CollegeItem, RequestsList, User } from "@/lib/types";
+import { formatClock } from "@/lib/format";
+import type {
+  CollegeItem,
+  PublishedRide,
+  PublishedRidesResponse,
+  RequestItem,
+  RequestsList,
+  User,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const MOBILE_BOTTOM_TABS = [
@@ -126,6 +134,126 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(true);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [matchingRides, setMatchingRides] = useState<PublishedRide[]>([]);
+  const [incomingNotifs, setIncomingNotifs] = useState<RequestItem[]>([]);
+  const [newRideIds, setNewRideIds] = useState<Set<number>>(new Set());
+  const seenIncomingRef = useRef<Set<number> | null>(null);
+  const seenAcceptedRef = useRef<Set<number> | null>(null);
+  const seenRideIdsRef = useRef<Set<number> | null>(null);
+
+  const checkNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const originQuery = user.home_area
+        ? `?origin=${encodeURIComponent(user.home_area)}`
+        : "";
+      const [reqRes, pubRes] = await Promise.allSettled([
+        api.get<RequestsList>("/api/requests"),
+        api.get<PublishedRidesResponse>(`/api/trips/published${originQuery}`),
+      ]);
+
+      if (reqRes.status === "fulfilled") {
+        const res = reqRes.value;
+        const incomingPending = res.incoming.filter((r) => r.status === "pending");
+        const acceptedOutgoing = res.outgoing.filter((r) => r.status === "accepted");
+        setPendingCount(incomingPending.length);
+        setIncomingNotifs(incomingPending);
+
+        if (seenIncomingRef.current === null) {
+          seenIncomingRef.current = new Set(incomingPending.map((r) => r.id));
+          seenAcceptedRef.current = new Set(acceptedOutgoing.map((r) => r.id));
+        } else {
+          for (const req of incomingPending) {
+            if (!seenIncomingRef.current.has(req.id)) {
+              seenIncomingRef.current.add(req.id);
+              toast.info(`New ride request from ${req.from_name}`, {
+                description: `${req.from_area} → ${req.to_area}${req.departure_time ? ` (${req.departure_time})` : ""}`,
+                action: {
+                  label: "View",
+                  onClick: () => router.push("/requests"),
+                },
+              });
+            }
+          }
+
+          if (seenAcceptedRef.current) {
+            for (const req of acceptedOutgoing) {
+              if (!seenAcceptedRef.current.has(req.id)) {
+                seenAcceptedRef.current.add(req.id);
+                toast.success(`${req.to_name} accepted your carpool request!`, {
+                  description: "Open My Requests to view contact details.",
+                  action: {
+                    label: "Open",
+                    onClick: () => router.push("/requests"),
+                  },
+                });
+              }
+            }
+          }
+        }
+      }
+
+      if (pubRes.status === "fulfilled") {
+        const matched = (pubRes.value.rides || [])
+          .filter((r) => r.matches_user_origin)
+          .sort((a, b) => b.trip_id - a.trip_id);
+        setMatchingRides(matched);
+
+        if (seenRideIdsRef.current === null) {
+          seenRideIdsRef.current = new Set(matched.map((r) => r.trip_id));
+        } else {
+          const freshIds: number[] = [];
+          for (const ride of matched) {
+            if (!seenRideIdsRef.current.has(ride.trip_id)) {
+              seenRideIdsRef.current.add(ride.trip_id);
+              freshIds.push(ride.trip_id);
+              toast.info(`New ride on your route: ${ride.publisher_name}`, {
+                description: `${ride.route_key} · ${formatClock(ride.departure_time)}`,
+                action: {
+                  label: "View ride",
+                  onClick: () => router.push("/planner?tab=matches"),
+                },
+              });
+            }
+          }
+          if (freshIds.length > 0) {
+            setNewRideIds((prev) => {
+              const next = new Set(prev);
+              freshIds.forEach((id) => next.add(id));
+              return next;
+            });
+          }
+        }
+      }
+    } catch {
+      // ignore silent background poll errors
+    }
+  }, [user, router]);
+
+  useEffect(() => {
+    if (!user) {
+      seenIncomingRef.current = null;
+      seenAcceptedRef.current = null;
+      seenRideIdsRef.current = null;
+      setPendingCount(0);
+      setMatchingRides([]);
+      setIncomingNotifs([]);
+      setNewRideIds(new Set());
+      return;
+    }
+    checkNotifications();
+    const interval = window.setInterval(checkNotifications, 5000);
+    const onFocus = () => checkNotifications();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("cb-refresh-notifications", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("cb-refresh-notifications", onFocus);
+    };
+  }, [user, pathname, checkNotifications]);
 
   const collegeShort = user?.college_short_name || user?.college || "Bengaluru";
   const collegeFull = user?.college || "Bengaluru Colleges";
@@ -198,19 +326,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           {
             id: "requests",
             href: "/requests",
-            label: "My Requests",
+            label: pendingCount > 0 ? `My Requests (${pendingCount})` : "My Requests",
             icon: <Send />,
-          },
-          {
-            id: "future",
-            href: "/future",
-            label: "Future Scope",
-            icon: <Sparkles />,
           },
         ],
       },
     ];
-  }, [isAdmin]);
+  }, [isAdmin, pendingCount]);
 
   const activeId = activeIdFromPath(pathname);
 
@@ -222,6 +344,134 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMobileOpen(false);
     router.push(item.href);
   };
+
+  const unreadBadge = pendingCount + newRideIds.size;
+
+  const notificationControl = !isAdmin ? (
+    <div className="relative">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Notifications"
+        title="Notifications"
+        aria-expanded={notifOpen}
+        onClick={() => setNotifOpen((prev) => !prev)}
+        className="relative"
+      >
+        <Bell className="size-5" aria-hidden="true" />
+        {unreadBadge > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[var(--lime)] px-1 text-[9px] font-bold text-[var(--lime-ink)]">
+            {unreadBadge}
+          </span>
+        )}
+      </Button>
+
+      {notifOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setNotifOpen(false)}
+          />
+          <div
+            role="region"
+            aria-label="Notifications"
+            className="glass-card glass-card--highlight fixed right-4 top-14 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 p-4 shadow-2xl md:right-8"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+              <h2 className="font-display text-xs uppercase tracking-wider">
+                Notifications
+              </h2>
+              {newRideIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setNewRideIds(new Set())}
+                  className="text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  Mark read
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-80 space-y-3 overflow-y-auto pr-1 text-xs">
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  New rides matching your route ({matchingRides.length})
+                </p>
+                {matchingRides.length === 0 ? (
+                  <p className="rounded-xl bg-secondary/40 px-2.5 py-2 text-[11px] text-muted-foreground">
+                    No matching rides published on {user?.home_area || "your corridor"} yet.
+                  </p>
+                ) : (
+                  matchingRides.slice(0, 5).map((ride) => {
+                    const isFresh = newRideIds.has(ride.trip_id);
+                    return (
+                      <Link
+                        key={ride.trip_id}
+                        href="/planner?tab=matches"
+                        onClick={() => {
+                          setNotifOpen(false);
+                          setNewRideIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(ride.trip_id);
+                            return next;
+                          });
+                        }}
+                        className={cn(
+                          "block rounded-xl border p-2.5 transition-colors hover:border-[var(--lime)]",
+                          isFresh
+                            ? "border-[var(--lime)]/70 bg-[var(--lime)]/10"
+                            : "border-border/70 bg-secondary/35"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-semibold text-foreground">
+                            {ride.publisher_name}
+                          </span>
+                          {isFresh && (
+                            <Badge className="rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
+                              New
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {ride.route_key} · {formatClock(ride.departure_time)}
+                        </p>
+                      </Link>
+                    );
+                  })
+                )}
+              </div>
+
+              {incomingNotifs.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Incoming ride requests ({incomingNotifs.length})
+                  </p>
+                  {incomingNotifs.slice(0, 4).map((req) => (
+                    <Link
+                      key={req.id}
+                      href="/requests"
+                      onClick={() => setNotifOpen(false)}
+                      className="block rounded-xl border border-border/70 bg-secondary/35 p-2.5 transition-colors hover:border-[var(--lime)]"
+                    >
+                      <span className="font-semibold text-foreground">
+                        {req.from_name}
+                      </span>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {req.from_area} → {req.to_area}
+                        {req.departure_time ? ` · ${formatClock(req.departure_time)}` : ""}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
@@ -265,14 +515,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile top bar */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/85 px-4 backdrop-blur-xl md:hidden">
         <Link href={brandHref} className="flex min-w-0 items-center gap-2">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)]">
-            <Bus className="size-4" aria-hidden="true" />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)]">
+            <Bus className="size-5" aria-hidden="true" />
           </span>
           <span className="font-display truncate text-sm uppercase tracking-tight">
             CommuteBuddy
           </span>
         </Link>
         <div className="flex items-center gap-1">
+          {notificationControl}
           <PaletteToggle />
           <ThemeToggle />
           <Button
@@ -281,7 +532,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Open navigation menu"
             onClick={() => setMobileOpen(true)}
           >
-            <Menu className="size-5" aria-hidden="true" />
+            <Menu className="size-6" aria-hidden="true" />
           </Button>
         </div>
       </header>
@@ -294,8 +545,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="flex min-w-0 items-center gap-2.5 text-xs">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--lime)]/15 lime-accent-text">
-            <GraduationCap className="size-3.5" aria-hidden="true" />
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--lime)]/15 lime-accent-text">
+            <GraduationCap className="size-[18px]" aria-hidden="true" />
           </span>
           <span title={collegeFull} className="truncate font-semibold text-foreground">
             {collegeShort}
@@ -315,9 +566,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <PaletteToggle />
           <ThemeToggle />
+          {notificationControl}
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label="Log out"
             title="Log out"
             onClick={async () => {
@@ -325,7 +577,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               router.push("/");
             }}
           >
-            <LogOut className="size-4" aria-hidden="true" />
+            <LogOut className="size-5" aria-hidden="true" />
           </Button>
         </div>
       </header>
@@ -391,6 +643,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div key={pathname} className="cb-page-enter">
             {children}
           </div>
+
+          <footer className="mt-14 border-t border-border pt-6 text-xs text-muted-foreground">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="leading-relaxed">
+                <span className="font-semibold text-foreground">Future scope:</span>{" "}
+                Cross-city VTU expansion · Live GPS tracking · In-app UPI fare split · Campus SOS alert · Live BMTC &amp; Metro feeds · Kannada support · Production SMTP verification
+              </p>
+              <Link
+                href="/future"
+                className="shrink-0 font-semibold text-foreground underline-offset-4 hover:underline"
+              >
+                Roadmap details →
+              </Link>
+            </div>
+          </footer>
         </div>
       </main>
 
@@ -415,7 +682,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="size-4" aria-hidden="true" />
+                <span className="relative">
+                  <Icon className="size-4" aria-hidden="true" />
+                  {tab.href === "/requests" && pendingCount > 0 && (
+                    <span
+                      aria-label={`${pendingCount} pending requests`}
+                      className="absolute -right-2 -top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-[#0e1311] px-1 text-[9px] font-bold text-[var(--lime)] ring-1 ring-[var(--lime)]"
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
+                </span>
                 <span className="truncate">{tab.label}</span>
               </Link>
             );

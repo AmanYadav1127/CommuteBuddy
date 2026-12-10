@@ -26,6 +26,7 @@ export interface MapMarker {
   cluster: number;
   departure: string;
   score: number;
+  routePoints?: [number, number][];
 }
 
 function pinIcon(label: string, color: string, size = 30) {
@@ -45,16 +46,26 @@ function pinIcon(label: string, color: string, size = 30) {
 export default function MapView({
   college,
   home,
+  homeRoute,
   markers,
 }: {
   college: College;
   home: { name: string; lat: number; lng: number };
+  homeRoute?: [number, number][];
   markers: MapMarker[];
 }) {
   const center: [number, number] = [
     (college.lat + home.lat) / 2,
     (college.lng + home.lng) / 2,
   ];
+  const userPositions: [number, number][] =
+    homeRoute && homeRoute.length >= 2
+      ? homeRoute
+      : [
+          [home.lat, home.lng],
+          [college.lat, college.lng],
+        ];
+  const isRoadPath = Boolean(homeRoute && homeRoute.length > 2);
 
   return (
     <MapContainer
@@ -69,19 +80,21 @@ export default function MapView({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      {/* User's home -> College line */}
+      {/* User's home -> College road path */}
       <Polyline
-        positions={[
-          [home.lat, home.lng],
-          [college.lat, college.lng],
-        ]}
-        pathOptions={{ color: "#2563eb", weight: 3, dashArray: "6 6", opacity: 0.7 }}
+        positions={userPositions}
+        pathOptions={{
+          color: "#2563eb",
+          weight: 4,
+          dashArray: isRoadPath ? undefined : "6 6",
+          opacity: 0.85,
+        }}
       />
 
       {/* College */}
       <Marker
         position={[college.lat, college.lng]}
-        icon={pinIcon("MVIT", "#0f766e", 40)}
+        icon={pinIcon(college.short_name || "CAMPUS", "#0f766e", 40)}
       >
         <Popup>
           <strong>{college.name}</strong>
@@ -105,11 +118,15 @@ export default function MapView({
         return (
           <Fragment key={marker.id}>
             <Polyline
-              positions={[
-                [marker.lat, marker.lng],
-                [marker.dropLat, marker.dropLng],
-              ]}
-              pathOptions={{ color, weight: 2, opacity: 0.45 }}
+              positions={
+                marker.routePoints && marker.routePoints.length >= 2
+                  ? marker.routePoints
+                  : [
+                      [marker.lat, marker.lng],
+                      [marker.dropLat, marker.dropLng],
+                    ]
+              }
+              pathOptions={{ color, weight: 2.5, opacity: 0.55 }}
             />
             <Circle
               center={[marker.lat, marker.lng]}

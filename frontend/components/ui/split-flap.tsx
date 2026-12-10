@@ -71,16 +71,16 @@ function FlapCell({
   return (
     <span
       className={cn(
-        "relative inline-grid place-items-center overflow-hidden rounded-[5px] border border-white/10 bg-gradient-to-b from-[#1d2420] to-[#101512] font-display tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_4px_rgba(0,0,0,0.45)]",
+        "relative inline-grid place-items-center overflow-hidden rounded-[5px] border border-black/10 bg-gradient-to-b from-[#ffffff] to-[#e9ebef] font-display tabular-nums shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_4px_rgba(0,0,0,0.08)] dark:border-white/10 dark:from-[#1d2420] dark:to-[#101512] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_4px_rgba(0,0,0,0.45)]",
         compact
           ? "h-8 w-[1.45rem] text-sm sm:h-9 sm:w-[1.65rem] sm:text-base"
           : "h-10 w-[1.65rem] text-base sm:h-12 sm:w-[2.1rem] sm:text-xl",
-        accent ? "text-[#e8ff59]" : "text-[#f2efe6]"
+        accent ? "text-[var(--lime-text)]" : "text-[#1d1d1f] dark:text-[#f2efe6]"
       )}
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-black/55"
+        className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-black/15 dark:bg-black/55"
       />
       <span key={flipCount} className="cb-flap-glyph leading-none">
         {char === " " ? "\u00A0" : char}
@@ -116,16 +116,16 @@ export function SplitFlap({
       role="region"
       aria-label={`${label}: ${lines.join(" / ")}`}
       className={cn(
-        "relative rounded-3xl border border-white/12 bg-gradient-to-b from-[#171d1a] to-[#0b0f0d] p-4 sm:p-5 text-[#f2efe6] shadow-[0_24px_56px_-24px_rgba(0,0,0,0.75)]",
+        "relative rounded-3xl border border-black/10 bg-gradient-to-b from-[#ffffff] to-[#f1f2f6] p-4 sm:p-5 text-[#1d1d1f] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.14)] dark:border-white/12 dark:from-[#171d1a] dark:to-[#0b0f0d] dark:text-[#f2efe6] dark:shadow-[0_24px_56px_-24px_rgba(0,0,0,0.75)]",
         className
       )}
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-        <span className="text-[10px] font-bold tracking-[0.24em] uppercase text-[#aeb3a8]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-2.5 dark:border-white/10">
+        <span className="text-[10px] font-bold tracking-[0.24em] uppercase text-muted-foreground dark:text-[#aeb3a8]">
           {label}
         </span>
         {badge ? (
-          <span className="inline-flex items-center rounded-full border border-[var(--lime)]/35 bg-[var(--lime)]/12 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#e8ff59]">
+          <span className="inline-flex items-center rounded-full border border-[var(--lime)]/35 bg-[var(--lime)]/12 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[var(--lime-text)]">
             {badge}
           </span>
         ) : null}

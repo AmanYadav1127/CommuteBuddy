@@ -2,11 +2,12 @@
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from auth import get_optional_current_user
 from database import get_db
+from distance import get_road_geometry
 from ml.predict import default_weekday
 from models import User
 from schemas import RouteCompareRequest, RouteCompareResponse
@@ -36,3 +37,13 @@ def compare_routes(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     return result
+
+
+@router.get("/geometry")
+def route_geometry(
+    lat1: float = Query(ge=-90, le=90),
+    lng1: float = Query(ge=-180, le=180),
+    lat2: float = Query(ge=-90, le=90),
+    lng2: float = Query(ge=-180, le=180),
+):
+    return get_road_geometry(lat1, lng1, lat2, lng2)

@@ -261,6 +261,50 @@ class TripOut(BaseModel):
     created_at: datetime
 
 
+class PublishedRideOut(BaseModel):
+    trip_id: int
+    user_id: int
+    publisher_name: str
+    college_id: Optional[int] = None
+    college: str
+    college_short_name: Optional[str] = None
+    is_other_college: bool = False
+    branch: str
+    semester: int
+    verified: bool = False
+    pickup_area: str
+    drop_area: str
+    route_key: str
+    departure_time: str
+    days_of_week: List[str]
+    is_today: bool = True
+    role: str = "driver"
+    vehicle_type: Optional[str] = None
+    seats_available: int = 1
+    fuel_cost: Optional[float] = None
+    cost_split: int = 0
+    request_status: str = "none"
+    partner_phone: Optional[str] = None
+    matches_user_origin: bool = False
+    created_at: Optional[datetime] = None
+
+
+class RouteGroupOut(BaseModel):
+    route_key: str
+    pickup_area: str
+    drop_area: str
+    count: int
+    rides: List[PublishedRideOut]
+
+
+class PublishedRidesResponse(BaseModel):
+    destination: str
+    today_day: str
+    total_rides: int
+    rides: List[PublishedRideOut]
+    grouped_routes: List[RouteGroupOut]
+
+
 # ---------------------------------------------------------------------------
 # Route planner
 # ---------------------------------------------------------------------------

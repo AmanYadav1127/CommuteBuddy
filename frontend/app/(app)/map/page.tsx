@@ -21,6 +21,9 @@ export default function MapPage() {
   const [college, setCollege] = useState<College | null>(null);
   const [areas, setAreas] = useState<Area[]>([]);
   const [matches, setMatches] = useState<MatchResponse | null>(null);
+  const [homeRoute, setHomeRoute] = useState<[number, number][] | undefined>(undefined);
+  const [routeSource, setRouteSource] = useState<string>("loading");
+  const [markerRoutes, setMarkerRoutes] = useState<Record<string, [number, number][]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +39,58 @@ export default function MapPage() {
       setCollege(col);
       setAreas(areaList);
       setMatches(matchData);
+
+      const areaMap = new Map(areaList.map((a) => [a.name, a]));
+      const hArea = user ? areaMap.get(user.home_area) : undefined;
+      if (hArea) {
+        api
+          .get<{ points: [number, number][]; source: string }>(
+            `/api/route/geometry?lat1=${hArea.lat}&lng1=${hArea.lng}&lat2=${col.lat}&lng2=${col.lng}`
+          )
+          .then((geo) => {
+            setHomeRoute(geo.points);
+            setRouteSource(geo.source);
+          })
+          .catch(() => {
+            setHomeRoute(undefined);
+            setRouteSource("haversine_fallback");
+          });
+      }
+
+      // Fetch real road paths for up to 6 unique match corridors sequentially/cached
+      const pairs = new Map<
+        string,
+        { lat1: number; lng1: number; lat2: number; lng2: number }
+      >();
+      for (const m of matchData.matches || []) {
+        const a = areaMap.get(m.home_area);
+        if (!a) continue;
+        const dA = areaMap.get(m.drop_area);
+        const lat2 = dA?.lat ?? col.lat;
+        const lng2 = dA?.lng ?? col.lng;
+        const key = `${a.lat.toFixed(4)},${a.lng.toFixed(4)}->${lat2.toFixed(4)},${lng2.toFixed(4)}`;
+        if (!pairs.has(key) && pairs.size < 6) {
+          pairs.set(key, { lat1: a.lat, lng1: a.lng, lat2, lng2 });
+        }
+      }
+      Promise.all(
+        Array.from(pairs.entries()).map(async ([key, coords]) => {
+          try {
+            const g = await api.get<{ points: [number, number][] }>(
+              `/api/route/geometry?lat1=${coords.lat1}&lng1=${coords.lng1}&lat2=${coords.lat2}&lng2=${coords.lng2}`
+            );
+            return [key, g.points] as const;
+          } catch {
+            return null;
+          }
+        })
+      ).then((entries) => {
+        const next: Record<string, [number, number][]> = {};
+        for (const item of entries) {
+          if (item) next[item[0]] = item[1];
+        }
+        setMarkerRoutes(next);
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the map");
     } finally {
@@ -57,17 +112,21 @@ export default function MapPage() {
         const area = areaByName.get(match.home_area);
         if (!area || !college) return null;
         const dropArea = areaByName.get(match.drop_area);
+        const dLat = dropArea?.lat ?? college.lat;
+        const dLng = dropArea?.lng ?? college.lng;
+        const key = `${area.lat.toFixed(4)},${area.lng.toFixed(4)}->${dLat.toFixed(4)},${dLng.toFixed(4)}`;
         return {
           id: match.user_id,
           name: match.display_name,
           area: match.home_area,
           lat: area.lat,
           lng: area.lng,
-          dropLat: dropArea?.lat ?? college.lat,
-          dropLng: dropArea?.lng ?? college.lng,
+          dropLat: dLat,
+          dropLng: dLng,
           cluster: match.cluster_id,
           departure: formatClock(match.departure_time),
           score: match.match_score,
+          routePoints: markerRoutes[key],
         };
       })
       .filter((m): m is NonNullable<typeof m> => m !== null) ?? [];
@@ -112,6 +171,7 @@ export default function MapPage() {
               <CommuteMap
                 college={college}
                 home={{ name: homeArea.name, lat: homeArea.lat, lng: homeArea.lng }}
+                homeRoute={homeRoute}
                 markers={markers}
               />
             </div>
@@ -126,6 +186,11 @@ export default function MapPage() {
               <span className="flex items-center gap-1.5">
                 <Users className="size-3.5" aria-hidden="true" />{" "}
                 {markers.length} matched classmates
+              </span>
+              <span>
+                {routeSource === "osrm"
+                  ? "Road path: Real OSRM driving geometry"
+                  : "Road path: straight fallback"}
               </span>
               <span>Tiles © OpenStreetMap (no API key)</span>
             </div>

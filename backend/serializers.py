@@ -98,8 +98,8 @@ def request_to_out(
     )
     departure_time = req.from_user.usual_departure if req.from_user else None
 
-    route_trip = None
-    if req.from_user and getattr(req.from_user, "trips", None):
+    route_trip = getattr(req, "trip", None)
+    if route_trip is None and req.from_user and getattr(req.from_user, "trips", None):
         active_trips = [t for t in req.from_user.trips if t.is_active]
         pool = active_trips or req.from_user.trips
         route_trip = max(pool, key=lambda t: t.id)
