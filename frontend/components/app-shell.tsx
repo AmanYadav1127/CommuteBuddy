@@ -41,7 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { formatClock } from "@/lib/format";
+import { formatClock, formatDateLabel } from "@/lib/format";
 import type {
   CollegeItem,
   PublishedRide,
@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               seenRideIdsRef.current.add(ride.trip_id);
               freshIds.push(ride.trip_id);
               toast.info(`New ride on your route: ${ride.publisher_name}`, {
-                description: `${ride.route_key} · ${formatClock(ride.departure_time)}`,
+                description: `${ride.route_key} · ${ride.ride_date ? `${formatDateLabel(ride.ride_date)} · ` : ""}${formatClock(ride.departure_time)}`,
                 action: {
                   label: "View ride",
                   onClick: () => router.push("/planner?tab=matches"),
@@ -435,7 +435,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                           )}
                         </div>
                         <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                          {ride.route_key} · {formatClock(ride.departure_time)}
+                          {ride.route_key} ·{" "}
+                          {ride.ride_date ? `${formatDateLabel(ride.ride_date)} · ` : ""}
+                          {formatClock(ride.departure_time)}
                         </p>
                       </Link>
                     );

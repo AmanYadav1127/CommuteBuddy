@@ -64,7 +64,13 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { formatClock, inr } from "@/lib/format";
+import {
+  addDaysIso,
+  formatClock,
+  formatDateLabel,
+  inr,
+  todayIsoLocal,
+} from "@/lib/format";
 import type {
   Area,
   BestTimeResponse,
@@ -89,7 +95,7 @@ const SHARED_TILTS = [-1.6, 0.8, -1.0];
 const SOLO_TILTS = [-1.2, 1.4, -0.8];
 
 function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+  return todayIsoLocal();
 }
 
 function mapRouteModeToVehicle(mode: string): "car" | "cab" | "auto" | "bike" {
@@ -138,6 +144,7 @@ function CommuteHubInner() {
   const [matchesLoading, setMatchesLoading] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedRide, setSelectedRide] = useState<PublishedRide | null>(null);
+  const [reqDate, setReqDate] = useState(todayIsoLocal());
   const [reqMessage, setReqMessage] = useState("");
   const [sendingReq, setSendingReq] = useState(false);
   const [respondingId, setRespondingId] = useState<number | null>(null);
@@ -153,6 +160,10 @@ function CommuteHubInner() {
     vehicle_type: "car" as "car" | "cab" | "auto" | "bike",
     seats_available: "3",
     fuel_cost: "120",
+    repeat_mode: "single" as "single" | "daily" | "weekdays",
+    ride_date: todayIsoLocal(),
+    start_date: todayIsoLocal(),
+    end_date: addDaysIso(todayIsoLocal(), 14),
     days_of_week: ["Mon", "Tue", "Wed", "Thu", "Fri"],
   });
 
@@ -160,7 +171,7 @@ function CommuteHubInner() {
   const [bestTimeData, setBestTimeData] = useState<BestTimeResponse | null>(null);
   const [bestTimeLoading, setBestTimeLoading] = useState(false);
 
-  const autoRan = useRef(false);
+  const lastUserIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     api.get<Area[]>("/api/areas").then(setAreas).catch(() => undefined);
@@ -171,7 +182,9 @@ function CommuteHubInner() {
       cross: boolean,
       origin?: string,
       destination?: string,
-      allowUnverified: boolean = false
+      allowUnverified: boolean = false,
+      targetDate?: string,
+      targetTime?: string
     ) => {
       setMatchesLoading(true);
       try {
@@ -183,6 +196,8 @@ function CommuteHubInner() {
         });
         if (origin) params.set("origin", origin);
         if (destination) params.set("destination", destination);
+        if (targetDate) params.set("date", targetDate);
+        if (targetTime) params.set("time", targetTime);
 
         const pubParams = new URLSearchParams({
           cross_college: String(cross),
@@ -190,6 +205,7 @@ function CommuteHubInner() {
         });
         if (origin) pubParams.set("origin", origin);
         if (destination) pubParams.set("destination", destination);
+        if (targetDate) pubParams.set("date", targetDate);
 
         const [mRes, pRes, rRes] = await Promise.all([
           api.get<MatchResponse>(`/api/matches?${params.toString()}`),
@@ -246,8 +262,8 @@ function CommuteHubInner() {
   }, []);
 
   useEffect(() => {
-    if (user && !autoRan.current) {
-      autoRan.current = true;
+    if (user && lastUserIdRef.current !== user.id) {
+      lastUserIdRef.current = user.id;
       const initial = {
         home_area: user.home_area,
         destination_area: user.college,
@@ -267,7 +283,9 @@ function CommuteHubInner() {
         crossCollege,
         initial.home_area,
         initial.destination_area,
-        includeUnverified
+        includeUnverified,
+        initial.date,
+        initial.departure_time
       );
     }
   }, [user, runAll, loadMatchesAndRequests, crossCollege, includeUnverified]);
@@ -278,7 +296,9 @@ function CommuteHubInner() {
         crossCollege,
         form.home_area,
         form.destination_area,
-        includeUnverified
+        includeUnverified,
+        form.date,
+        form.departure_time
       );
     }
   }, [
@@ -287,6 +307,8 @@ function CommuteHubInner() {
     user,
     form.home_area,
     form.destination_area,
+    form.date,
+    form.departure_time,
     loadMatchesAndRequests,
   ]);
 
@@ -297,7 +319,9 @@ function CommuteHubInner() {
       crossCollege,
       form.home_area,
       form.destination_area,
-      includeUnverified
+      includeUnverified,
+      form.date,
+      form.departure_time
     );
   }
 
@@ -307,6 +331,8 @@ function CommuteHubInner() {
     cost?: number;
     role?: "driver" | "rider";
   }) {
+    const today = todayIsoLocal();
+    const chosenDate = form.date >= today ? form.date : today;
     setRideForm({
       role: opts?.role ?? "driver",
       pickup_area: form.home_area || user?.home_area || "",
@@ -315,6 +341,10 @@ function CommuteHubInner() {
       vehicle_type: opts?.mode ? mapRouteModeToVehicle(opts.mode) : "car",
       seats_available: String(opts?.seats ?? 3),
       fuel_cost: String(Math.round(opts?.cost ?? 120)),
+      repeat_mode: "single",
+      ride_date: chosenDate,
+      start_date: chosenDate,
+      end_date: addDaysIso(chosenDate, 14),
       days_of_week: ["Mon", "Tue", "Wed", "Thu", "Fri"],
     });
     setCreateOpen(true);
@@ -326,32 +356,58 @@ function CommuteHubInner() {
       toast.error("Please select both From and To locations");
       return;
     }
+    const today = todayIsoLocal();
+    if (rideForm.repeat_mode === "single") {
+      if (!rideForm.ride_date || rideForm.ride_date < today) {
+        toast.error("Past dates are not allowed. Choose today or a future date.");
+        return;
+      }
+    } else {
+      if (!rideForm.start_date || rideForm.start_date < today || rideForm.end_date < today) {
+        toast.error("Past dates are not allowed for repeating rides.");
+        return;
+      }
+      if (rideForm.end_date < rideForm.start_date) {
+        toast.error("End date must be on or after start date.");
+        return;
+      }
+    }
     setCreatingRide(true);
     try {
       await api.post("/api/trips", {
         pickup_area: rideForm.pickup_area,
         drop_area: rideForm.drop_area,
         departure_time: rideForm.departure_time,
-        days_of_week: rideForm.days_of_week.length
-          ? rideForm.days_of_week
-          : ["Mon", "Tue", "Wed", "Thu", "Fri"],
+        repeat_mode: rideForm.repeat_mode,
+        ride_date: rideForm.repeat_mode === "single" ? rideForm.ride_date : undefined,
+        start_date: rideForm.repeat_mode !== "single" ? rideForm.start_date : undefined,
+        end_date: rideForm.repeat_mode !== "single" ? rideForm.end_date : undefined,
+        days_of_week:
+          rideForm.repeat_mode === "daily"
+            ? WEEKDAYS
+            : rideForm.days_of_week.length
+              ? rideForm.days_of_week
+              : ["Mon", "Tue", "Wed", "Thu", "Fri"],
         role: rideForm.role,
         vehicle_type: rideForm.vehicle_type,
         seats_available: Number(rideForm.seats_available) || 1,
         fuel_cost: rideForm.fuel_cost ? Number(rideForm.fuel_cost) : undefined,
       });
       toast.success(
-        rideForm.role === "driver"
-          ? `Ride published (${rideForm.seats_available} seats available)!`
-          : "Ride request posted to your corridor!"
+        rideForm.repeat_mode === "single"
+          ? `Ride published for ${formatDateLabel(rideForm.ride_date)}!`
+          : `Repeating ride published (${rideForm.start_date} → ${rideForm.end_date})!`
       );
       setCreateOpen(false);
       setActiveTab("matches");
+      window.dispatchEvent(new Event("cb-refresh-notifications"));
       loadMatchesAndRequests(
         crossCollege,
         form.home_area,
         form.destination_area,
-        includeUnverified
+        includeUnverified,
+        form.date,
+        form.departure_time
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save ride");
@@ -366,18 +422,24 @@ function CommuteHubInner() {
     const targetTripId = selectedMatch?.trip_id ?? selectedRide?.trip_id;
     const isOtherCol = selectedMatch?.is_other_college ?? selectedRide?.is_other_college ?? false;
     const isVerified = selectedMatch?.verified ?? selectedRide?.verified ?? true;
+    const chosenDate = reqDate || selectedMatch?.ride_date || selectedRide?.ride_date || form.date || todayIsoLocal();
 
     if (!targetUserId) return;
+    if (chosenDate < todayIsoLocal()) {
+      toast.error("Cannot request a ride in the past");
+      return;
+    }
     setSendingReq(true);
     try {
       await api.post("/api/requests", {
         to_user_id: targetUserId,
         trip_id: targetTripId ?? undefined,
+        ride_date: chosenDate,
         allow_cross_college: isOtherCol,
         allow_unverified: includeUnverified || !isVerified,
         message: reqMessage.trim() || "Hey! Would love to share the commute.",
       });
-      toast.success(`Request sent to ${targetName}`);
+      toast.success(`Request sent to ${targetName} for ${formatDateLabel(chosenDate)}`);
       setSelectedMatch(null);
       setSelectedRide(null);
       setReqMessage("");
@@ -385,7 +447,9 @@ function CommuteHubInner() {
         crossCollege,
         form.home_area,
         form.destination_area,
-        includeUnverified
+        includeUnverified,
+        form.date,
+        form.departure_time
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to send request");
@@ -407,7 +471,9 @@ function CommuteHubInner() {
         crossCollege,
         form.home_area,
         form.destination_area,
-        includeUnverified
+        includeUnverified,
+        form.date,
+        form.departure_time
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Action failed");
@@ -507,6 +573,25 @@ function CommuteHubInner() {
           </div>
 
           <div className="space-y-1.5 lg:col-span-2">
+            <Label htmlFor="planner-date">Date</Label>
+            <Input
+              id="planner-date"
+              type="date"
+              min={todayIsoLocal()}
+              className="h-10 w-full rounded-xl"
+              value={form.date}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val && val < todayIsoLocal()) {
+                  toast.error("Past dates are not allowed");
+                  return;
+                }
+                setForm((f) => ({ ...f, date: val || todayIsoLocal() }));
+              }}
+            />
+          </div>
+
+          <div className="space-y-1.5 lg:col-span-2">
             <Label htmlFor="departure">Time</Label>
             <Input
               id="departure"
@@ -519,34 +604,33 @@ function CommuteHubInner() {
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3 py-2 lg:col-span-2">
-            <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center justify-between gap-2 sm:col-span-2 lg:col-span-2">
+            <div className="flex items-center gap-1.5 rounded-xl border border-border bg-background/60 px-2.5 py-2">
               <CloudRain className="size-4 text-sky-400" aria-hidden="true" />
-              <span>Rain</span>
+              <Switch
+                aria-label="Toggle rainy day traffic"
+                checked={form.rain}
+                onCheckedChange={(v) => {
+                  const next = { ...form, rain: v };
+                  setForm(next);
+                  if (next.home_area) runAll(next);
+                }}
+              />
             </div>
-            <Switch
-              aria-label="Toggle rainy day traffic"
-              checked={form.rain}
-              onCheckedChange={(v) => {
-                const next = { ...form, rain: v };
-                setForm(next);
-                if (next.home_area) runAll(next);
-              }}
-            />
-          </div>
 
-          <Button
-            type="submit"
-            disabled={loading}
-            className="h-10 rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:opacity-90 lg:col-span-2"
-          >
-            {loading ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Route className="size-4" aria-hidden="true" />
-            )}
-            Update
-          </Button>
+            <Button
+              type="submit"
+              disabled={loading}
+              className="h-10 flex-1 rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)] hover:opacity-90"
+            >
+              {loading ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Route className="size-4" aria-hidden="true" />
+              )}
+              Update
+            </Button>
+          </div>
         </form>
       </GlassCard>
 
@@ -972,7 +1056,9 @@ function CommuteHubInner() {
                   key={match.user_id}
                   match={match}
                   onRequest={(m) => {
+                    setSelectedRide(null);
                     setSelectedMatch(m);
+                    setReqDate(m.ride_date || form.date || todayIsoLocal());
                     setReqMessage(
                       `Hi ${m.display_name.split(" ")[0]}, heading from ${m.home_area} around ${formatClock(m.departure_time)}. Want to share a ride?`
                     );
@@ -1027,11 +1113,17 @@ function CommuteHubInner() {
                               Same origin corridor
                             </Badge>
                           )}
+                          {ride.is_recurring && (
+                            <Badge variant="outline" className="rounded-full text-[10px]">
+                              Repeating
+                            </Badge>
+                          )}
                         </div>
                       </div>
                       <p className="text-xs text-foreground">
                         {ride.pickup_area} → {ride.drop_area} ·{" "}
                         <strong className="tabular-nums">
+                          {ride.ride_date ? `${formatDateLabel(ride.ride_date)} · ` : ""}
                           {formatClock(ride.departure_time)}
                         </strong>
                       </p>
@@ -1049,7 +1141,11 @@ function CommuteHubInner() {
 
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
                       <span className="text-[11px] text-muted-foreground">
-                        {ride.days_of_week.join(", ")}
+                        {ride.is_recurring && ride.start_date && ride.end_date
+                          ? `${ride.days_of_week.join(", ")} · ${formatDateLabel(ride.start_date)} – ${formatDateLabel(ride.end_date)}`
+                          : ride.ride_date
+                            ? formatDateLabel(ride.ride_date)
+                            : ride.days_of_week.join(", ")}
                       </span>
                       {ride.request_status === "accepted" ? (
                         <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
@@ -1065,6 +1161,7 @@ function CommuteHubInner() {
                           onClick={() => {
                             setSelectedMatch(null);
                             setSelectedRide(ride);
+                            setReqDate(ride.ride_date || form.date || todayIsoLocal());
                             setReqMessage(
                               `Hi ${ride.publisher_name.split(" ")[0]}, heading to ${ride.drop_area} around ${formatClock(ride.departure_time)}. Can I join your ride from ${ride.pickup_area}?`
                             );
@@ -1313,35 +1410,148 @@ function CommuteHubInner() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Days</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {WEEKDAYS.map((day) => {
-                  const active = rideForm.days_of_week.includes(day);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() =>
-                        setRideForm((f) => ({
-                          ...f,
-                          days_of_week: active
-                            ? f.days_of_week.filter((d) => d !== day)
-                            : [...f.days_of_week, day],
-                        }))
-                      }
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
-                        active
-                          ? "border-[var(--lime)] bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
-                          : "border-border text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {day}
-                    </button>
-                  );
-                })}
+            <div className="space-y-3 rounded-2xl border border-border bg-secondary/30 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Schedule</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ["single", "Single day"],
+                      ["daily", "Every day"],
+                      ["weekdays", "Pick weekdays"],
+                    ] as const
+                  ).map(([modeKey, modeLabel]) => {
+                    const active = rideForm.repeat_mode === modeKey;
+                    return (
+                      <button
+                        key={modeKey}
+                        type="button"
+                        onClick={() =>
+                          setRideForm((f) => ({ ...f, repeat_mode: modeKey }))
+                        }
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                          active
+                            ? "border-[var(--lime)] bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+                            : "border-border text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {modeLabel}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              {rideForm.repeat_mode === "single" ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="ride-date-single">Ride date</Label>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRideForm((f) => ({ ...f, ride_date: todayIsoLocal() }))
+                        }
+                        className="rounded-full border border-border px-2.5 py-0.5 text-[11px] hover:border-foreground/40"
+                      >
+                        Today
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRideForm((f) => ({
+                            ...f,
+                            ride_date: addDaysIso(todayIsoLocal(), 1),
+                          }))
+                        }
+                        className="rounded-full border border-border px-2.5 py-0.5 text-[11px] hover:border-foreground/40"
+                      >
+                        Tomorrow
+                      </button>
+                    </div>
+                  </div>
+                  <Input
+                    id="ride-date-single"
+                    type="date"
+                    min={todayIsoLocal()}
+                    className="rounded-xl"
+                    value={rideForm.ride_date}
+                    onChange={(e) =>
+                      setRideForm((f) => ({ ...f, ride_date: e.target.value }))
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ride-start-date">Start date</Label>
+                      <Input
+                        id="ride-start-date"
+                        type="date"
+                        min={todayIsoLocal()}
+                        className="rounded-xl"
+                        value={rideForm.start_date}
+                        onChange={(e) =>
+                          setRideForm((f) => ({
+                            ...f,
+                            start_date: e.target.value,
+                            end_date:
+                              f.end_date < e.target.value ? e.target.value : f.end_date,
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ride-end-date">End date</Label>
+                      <Input
+                        id="ride-end-date"
+                        type="date"
+                        min={rideForm.start_date || todayIsoLocal()}
+                        className="rounded-xl"
+                        value={rideForm.end_date}
+                        onChange={(e) =>
+                          setRideForm((f) => ({ ...f, end_date: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  {rideForm.repeat_mode === "weekdays" && (
+                    <div className="space-y-1.5">
+                      <Label>Weekdays</Label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {WEEKDAYS.map((day) => {
+                          const active = rideForm.days_of_week.includes(day);
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() =>
+                                setRideForm((f) => ({
+                                  ...f,
+                                  days_of_week: active
+                                    ? f.days_of_week.filter((d) => d !== day)
+                                    : [...f.days_of_week, day],
+                                }))
+                              }
+                              className={cn(
+                                "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                                active
+                                  ? "border-[var(--lime)] bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+                                  : "border-border text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              {day}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <DialogFooter>
@@ -1387,6 +1597,33 @@ function CommuteHubInner() {
               {selectedMatch?.display_name ?? selectedRide?.publisher_name}
             </DialogTitle>
           </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="request-ride-date">Date for this request</Label>
+            <Input
+              id="request-ride-date"
+              type="date"
+              min={
+                selectedMatch?.start_date || selectedRide?.start_date || todayIsoLocal()
+              }
+              max={
+                selectedMatch?.is_recurring || selectedRide?.is_recurring
+                  ? selectedMatch?.end_date || selectedRide?.end_date || undefined
+                  : selectedMatch?.ride_date || selectedRide?.ride_date || undefined
+              }
+              readOnly={
+                !(selectedMatch?.is_recurring || selectedRide?.is_recurring) &&
+                Boolean(selectedMatch?.ride_date || selectedRide?.ride_date)
+              }
+              className="rounded-xl"
+              value={reqDate}
+              onChange={(e) => setReqDate(e.target.value)}
+            />
+            {(selectedMatch?.is_recurring || selectedRide?.is_recurring) && (
+              <p className="text-[11px] text-muted-foreground">
+                This is a repeating ride — pick the specific date you want to join.
+              </p>
+            )}
+          </div>
           <Textarea
             rows={3}
             value={reqMessage}

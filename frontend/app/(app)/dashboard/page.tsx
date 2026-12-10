@@ -27,7 +27,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { formatClock, inr } from "@/lib/format";
+import { formatClock, formatDateLabel, inr } from "@/lib/format";
 import type {
   DashboardResponse,
   PublishedRide,
@@ -345,7 +345,9 @@ export default function DashboardPage() {
                     </Badge>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
-                    {ride.route_key} · {formatClock(ride.departure_time)}
+                    {ride.route_key} ·{" "}
+                    {ride.ride_date ? `${formatDateLabel(ride.ride_date)} · ` : ""}
+                    {formatClock(ride.departure_time)}
                   </p>
                 </Link>
               ))}

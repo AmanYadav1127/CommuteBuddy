@@ -237,6 +237,10 @@ export interface Match {
   home_area: string;
   drop_area: string;
   departure_time: string;
+  ride_date?: string | null;
+  is_recurring?: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
   distance_km: number;
   pickup_km: number;
   drop_km: number;
@@ -283,6 +287,7 @@ export interface RequestItem {
   from_area: string;
   to_area: string;
   departure_time?: string | null;
+  ride_date?: string | null;
   from_college: string | null;
   to_college: string | null;
   is_other_college: boolean;
@@ -294,9 +299,33 @@ export interface RequestItem {
   created_at: string;
 }
 
+export interface PublishedTripInSent {
+  trip_id: number;
+  pickup_area: string;
+  drop_area: string;
+  route_key: string;
+  date: string;
+  ride_date?: string | null;
+  is_recurring?: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
+  excluded_dates?: string[];
+  departure_time: string;
+  days_of_week: string[];
+  seats_available: number;
+  role: "rider" | "driver" | string;
+  vehicle_type: string | null;
+  fuel_cost: number | null;
+  status: "open" | "accepted" | "rejected" | "cancelled";
+  incoming_count: number;
+  accepted_count: number;
+  created_at: string;
+}
+
 export interface RequestsList {
   incoming: RequestItem[];
   outgoing: RequestItem[];
+  published_rides?: PublishedTripInSent[];
 }
 
 export interface RequestBroadcastResponse {
@@ -322,6 +351,11 @@ export interface PublishedRide {
   departure_time: string;
   days_of_week: string[];
   is_today: boolean;
+  ride_date?: string | null;
+  is_recurring?: boolean;
+  start_date?: string | null;
+  end_date?: string | null;
+  excluded_dates?: string[];
   role: "driver" | "rider" | string;
   vehicle_type: string | null;
   seats_available: number;

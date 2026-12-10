@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
-import { formatClock, inr } from "@/lib/format";
+import { formatClock, formatDateLabel, inr } from "@/lib/format";
 import type { Match } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -192,8 +192,14 @@ export function MatchCard({
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
               <Clock className="size-3" aria-hidden="true" />
+              {match.ride_date ? `${formatDateLabel(match.ride_date)} · ` : ""}
               {formatClock(match.departure_time)} (±{match.time_diff_min} min)
             </span>
+            {match.is_recurring && (
+              <span className="inline-flex items-center rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground">
+                Repeating
+              </span>
+            )}
             <span className="inline-flex items-center rounded-full border border-border bg-background/60 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums">
               Pickup {match.pickup_km} km
             </span>

@@ -7,6 +7,7 @@ Run directly:
     ./venv/bin/python seed.py
 """
 
+from datetime import date, timedelta
 import random
 
 import models  # noqa: F401
@@ -132,6 +133,9 @@ def seed_users_and_trips(db, area_map: dict) -> list[User]:
                     drop_lng=float(mvit.lng),
                     departure_time="08:15",
                     days_of_week="Mon,Tue,Wed,Thu,Fri",
+                    is_recurring=True,
+                    start_date=date.today().isoformat(),
+                    end_date=(date.today() + timedelta(days=90)).isoformat(),
                     is_active=True,
                 )
             )
@@ -194,6 +198,9 @@ def seed_users_and_trips(db, area_map: dict) -> list[User]:
                 drop_lng=float(col.lng),
                 departure_time=dep,
                 days_of_week="Mon,Tue,Wed,Thu,Fri",
+                is_recurring=True,
+                start_date=date.today().isoformat(),
+                end_date=(date.today() + timedelta(days=90)).isoformat(),
                 is_active=True,
             )
             db.add(trip)

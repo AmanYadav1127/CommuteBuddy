@@ -632,4 +632,301 @@ def test_route_geometry_returns_polyline():
     assert len(body["points"][0]) == 2
 
 
+def test_published_rides_in_sent_statuses():
+    alice_token = _login("1mv24cs091@sirmvit.edu.in", "RoutePass!2026")
+    bob_token = _login("1mv24cs092@sirmvit.edu.in", "RoutePass!2026")
+    charlie_token = _login("1mv24cs093@sirmvit.edu.in", "RoutePass!2026")
+
+    # Resolve Alice user ID from login response
+    alice_login = client.post(
+        "/api/auth/login",
+        json={"email": "1mv24cs091@sirmvit.edu.in", "password": "RoutePass!2026"},
+    ).json()
+    alice_id = alice_login["user"]["id"]
+
+    # 1. Alice publishes Ride A -> initially "open" in Sent
+    r_pub_a = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Yelahanka",
+            "drop_area": "MVIT",
+            "departure_time": "08:15",
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 3,
+            "fuel_cost": 150,
+        },
+    )
+    assert r_pub_a.status_code == 201
+    trip_a = r_pub_a.json()["id"]
+
+    sent_1 = client.get("/api/requests", headers={"Authorization": f"Bearer {alice_token}"}).json()
+    pub_a_item = next(p for p in sent_1["published_rides"] if p["trip_id"] == trip_a)
+    assert pub_a_item["status"] == "open"
+    assert pub_a_item["seats_available"] == 3
+
+    # Bob requests Ride A -> Bob has it in outgoing; Alice declines -> Ride A status becomes "rejected"
+    r_req_bob = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {bob_token}"},
+        json={"to_user_id": alice_id, "trip_id": trip_a, "message": "Seat please"},
+    )
+    assert r_req_bob.status_code == 201
+    req_bob_id = r_req_bob.json()["id"]
+
+    r_dec = client.post(
+        f"/api/requests/{req_bob_id}/respond",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={"status": "declined"},
+    )
+    assert r_dec.status_code == 200
+
+    sent_2 = client.get("/api/requests", headers={"Authorization": f"Bearer {alice_token}"}).json()
+    assert next(p for p in sent_2["published_rides"] if p["trip_id"] == trip_a)["status"] == "rejected"
+
+    # 2. Alice publishes Ride B, Charlie requests, Alice accepts -> "accepted"
+    r_pub_b = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Hebbal",
+            "drop_area": "MVIT",
+            "departure_time": "08:30",
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 2,
+        },
+    )
+    assert r_pub_b.status_code == 201
+    trip_b = r_pub_b.json()["id"]
+
+    r_req_ch = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {charlie_token}"},
+        json={"to_user_id": alice_id, "trip_id": trip_b},
+    )
+    assert r_req_ch.status_code == 201
+    req_ch_id = r_req_ch.json()["id"]
+
+    r_acc = client.post(
+        f"/api/requests/{req_ch_id}/respond",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={"status": "accepted"},
+    )
+    assert r_acc.status_code == 200
+    sent_3 = client.get("/api/requests", headers={"Authorization": f"Bearer {alice_token}"}).json()
+    assert next(p for p in sent_3["published_rides"] if p["trip_id"] == trip_b)["status"] == "accepted"
+
+    # 3. Cancel Ride B -> "cancelled"
+    r_del = client.delete(f"/api/trips/{trip_b}", headers={"Authorization": f"Bearer {alice_token}"})
+    assert r_del.status_code == 200
+    sent_4 = client.get("/api/requests", headers={"Authorization": f"Bearer {alice_token}"}).json()
+    assert next(p for p in sent_4["published_rides"] if p["trip_id"] == trip_b)["status"] == "cancelled"
+
+
+def test_ride_dates_tomorrow_repeating_per_date_and_past_blocking():
+    from datetime import date, timedelta
+
+    from migrate_ride_dates import run_ride_dates_migration
+    from models import Trip
+
+    today = date.today()
+    yesterday_iso = (today - timedelta(days=1)).isoformat()
+    today_iso = today.isoformat()
+    tomorrow_iso = (today + timedelta(days=1)).isoformat()
+    day2_iso = (today + timedelta(days=2)).isoformat()
+    day3_iso = (today + timedelta(days=3)).isoformat()
+    day4_iso = (today + timedelta(days=4)).isoformat()
+    day6_iso = (today + timedelta(days=6)).isoformat()
+
+    alice_token = _login("1mv24cs091@sirmvit.edu.in", "RoutePass!2026")
+    bob_token = _login("1mv24cs092@sirmvit.edu.in", "RoutePass!2026")
+    alice_id = client.post(
+        "/api/auth/login",
+        json={"email": "1mv24cs091@sirmvit.edu.in", "password": "RoutePass!2026"},
+    ).json()["user"]["id"]
+
+    # 1. Past dates are blocked when publishing and requesting
+    past_pub = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Yelahanka",
+            "drop_area": "MVIT",
+            "departure_time": "08:15",
+            "repeat_mode": "single",
+            "ride_date": yesterday_iso,
+            "role": "driver",
+            "seats_available": 2,
+        },
+    )
+    assert past_pub.status_code == 400
+
+    # 2. Book-tomorrow single-day ride
+    tmr_pub = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Yelahanka",
+            "drop_area": "MVIT",
+            "departure_time": "08:15",
+            "repeat_mode": "single",
+            "ride_date": tomorrow_iso,
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 2,
+            "fuel_cost": 140,
+        },
+    )
+    assert tmr_pub.status_code == 201, tmr_pub.text
+    tmr_trip_id = tmr_pub.json()["id"]
+    assert tmr_pub.json()["ride_date"] == tomorrow_iso
+    assert tmr_pub.json()["is_recurring"] is False
+
+    # Should NOT appear in Today's Active Rides, MUST appear for tomorrow's date
+    today_list = client.get(
+        "/api/trips/published?today_only=true&origin=Yelahanka",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert tmr_trip_id not in {r["trip_id"] for r in today_list["rides"]}
+
+    tmr_list = client.get(
+        f"/api/trips/published?date={tomorrow_iso}&origin=Yelahanka",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert tmr_trip_id in {r["trip_id"] for r in tmr_list["rides"]}
+
+    # Requesting tomorrow's ride for day2 (wrong date) must be rejected; requesting tomorrow succeeds
+    wrong_date_req = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {bob_token}"},
+        json={"to_user_id": alice_id, "trip_id": tmr_trip_id, "ride_date": day2_iso},
+    )
+    assert wrong_date_req.status_code == 400
+
+    ok_tmr_req = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {bob_token}"},
+        json={"to_user_id": alice_id, "trip_id": tmr_trip_id, "ride_date": tomorrow_iso},
+    )
+    assert ok_tmr_req.status_code == 201, ok_tmr_req.text
+    assert ok_tmr_req.json()["ride_date"] == tomorrow_iso
+
+    # 3. Repeating daily ride: today + 6 days
+    rep_pub = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Hebbal",
+            "drop_area": "MVIT",
+            "departure_time": "08:30",
+            "repeat_mode": "daily",
+            "start_date": today_iso,
+            "end_date": day6_iso,
+            "role": "driver",
+            "vehicle_type": "car",
+            "seats_available": 3,
+            "fuel_cost": 180,
+        },
+    )
+    assert rep_pub.status_code == 201, rep_pub.text
+    rep_trip_id = rep_pub.json()["id"]
+    assert rep_pub.json()["is_recurring"] is True
+
+    # Today's occurrence appears in Today's Active Rides
+    today_after = client.get(
+        "/api/trips/published?today_only=true&origin=Hebbal",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert rep_trip_id in {r["trip_id"] for r in today_after["rides"]}
+
+    # Matching on day2 matches rep_trip_id (when Bob aligns time/origin or via published)
+    # Bob sends two separate per-date requests on the SAME repeating series
+    req_d2 = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {bob_token}"},
+        json={"to_user_id": alice_id, "trip_id": rep_trip_id, "ride_date": day2_iso},
+    )
+    assert req_d2.status_code == 201, req_d2.text
+
+    req_d3 = client.post(
+        "/api/requests",
+        headers={"Authorization": f"Bearer {bob_token}"},
+        json={"to_user_id": alice_id, "trip_id": rep_trip_id, "ride_date": day3_iso},
+    )
+    assert req_d3.status_code == 201, req_d3.text
+
+    # Cancel ONLY day3 occurrence on the repeating series -> rest of series stays active
+    cancel_occ = client.delete(
+        f"/api/trips/{rep_trip_id}?ride_date={day3_iso}",
+        headers={"Authorization": f"Bearer {alice_token}"},
+    )
+    assert cancel_occ.status_code == 200
+    assert cancel_occ.json()["status"] == "occurrence_cancelled"
+
+    list_d3 = client.get(
+        f"/api/trips/published?date={day3_iso}",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert rep_trip_id not in {r["trip_id"] for r in list_d3["rides"]}
+
+    list_d4 = client.get(
+        f"/api/trips/published?date={day4_iso}",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert rep_trip_id in {r["trip_id"] for r in list_d4["rides"]}
+
+    # 4. Matching respects date: a ride scheduled only on `day4` does NOT match `?date=tomorrow`
+    # Bob creates a single-day ride for tomorrow, Alice already has single-day ride on `tmr_trip_id` + repeating `rep_trip_id`
+    # Check Monday vs Tuesday isolation cleanly with explicit single-day trip vs query date
+    alice_only_day4 = client.post(
+        "/api/trips",
+        headers={"Authorization": f"Bearer {alice_token}"},
+        json={
+            "pickup_area": "Jakkur",
+            "drop_area": "MVIT",
+            "departure_time": "08:15",
+            "repeat_mode": "single",
+            "ride_date": day4_iso,
+            "role": "driver",
+            "seats_available": 2,
+        },
+    )
+    assert alice_only_day4.status_code == 201
+    day4_id = alice_only_day4.json()["id"]
+    tmr_jakkur = client.get(
+        f"/api/trips/published?date={tomorrow_iso}",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert day4_id not in {r["trip_id"] for r in tmr_jakkur["rides"]}
+
+    # Verify /api/matches?date=... returns Jakkur match on day4 and NOT on tomorrow
+    m_tmr = client.get(
+        f"/api/matches?window=20&origin=Jakkur&date={tomorrow_iso}&posted_only=true",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert alice_id not in {m["user_id"] for m in m_tmr["matches"]}
+    m_d4 = client.get(
+        f"/api/matches?window=20&origin=Jakkur&date={day4_iso}&posted_only=true",
+        headers={"Authorization": f"Bearer {bob_token}"},
+    ).json()
+    assert alice_id in {m["user_id"] for m in m_d4["matches"]}
+    alice_match_d4 = next(m for m in m_d4["matches"] if m["user_id"] == alice_id)
+    assert alice_match_d4["ride_date"] == day4_iso
+
+    # 5. Migration preserves legacy rides as single-day rides on saved date
+    db = SessionLocal()
+    try:
+        t_row = db.get(Trip, tmr_trip_id)
+        assert t_row is not None
+        assert t_row.ride_date == tomorrow_iso
+    finally:
+        db.close()
+    mig_res = run_ride_dates_migration()
+    assert "added_columns" in mig_res
+
+
+
+
 

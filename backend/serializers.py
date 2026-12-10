@@ -108,6 +108,12 @@ def request_to_out(
         to_area = route_trip.drop_area or to_area
         departure_time = route_trip.departure_time or departure_time
 
+    req_ride_date = getattr(req, "ride_date", None)
+    if not req_ride_date and route_trip is not None:
+        req_ride_date = getattr(route_trip, "ride_date", None)
+    if not req_ride_date and req.created_at is not None:
+        req_ride_date = req.created_at.strftime("%Y-%m-%d")
+
     return RequestOut(
         id=req.id,
         college_id=req.college_id,
@@ -119,6 +125,7 @@ def request_to_out(
         from_area=from_area,
         to_area=to_area,
         departure_time=departure_time,
+        ride_date=req_ride_date,
         from_college=req.from_user.college if req.from_user else None,
         to_college=req.to_user.college if req.to_user else None,
         is_other_college=is_other,
@@ -133,6 +140,7 @@ def request_to_out(
 
 def trip_to_out(trip: Trip) -> TripOut:
     days = [d.strip() for d in (trip.days_of_week or "").split(",") if d.strip()]
+    excluded = [d.strip() for d in (getattr(trip, "excluded_dates", None) or "").split(",") if d.strip()]
     return TripOut(
         id=trip.id,
         user_id=trip.user_id,
@@ -145,6 +153,11 @@ def trip_to_out(trip: Trip) -> TripOut:
         drop_lng=trip.drop_lng,
         departure_time=trip.departure_time,
         days_of_week=days,
+        is_recurring=bool(getattr(trip, "is_recurring", False)),
+        ride_date=getattr(trip, "ride_date", None),
+        start_date=getattr(trip, "start_date", None),
+        end_date=getattr(trip, "end_date", None),
+        excluded_dates=excluded,
         role=getattr(trip, "role", None) or "rider",
         vehicle_type=getattr(trip, "vehicle_type", None),
         seats_available=int(getattr(trip, "seats_available", None) or 1),

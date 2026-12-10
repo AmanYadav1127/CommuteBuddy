@@ -1,6 +1,6 @@
 """Student commute trips API (multi-college scoped; default drop is user's college)."""
 
-from datetime import datetime
+from datetime import date as date_cls, datetime, timedelta
 import math
 from typing import Optional
 
@@ -12,6 +12,13 @@ from config import CARPOOL_SEATS, MODE_PARAMS
 from database import get_db
 from distance import get_road_distance
 from models import Area, CarpoolRequest, College, Trip, User, UserBlock
+from schedule_utils import (
+    ALL_WEEKDAYS,
+    csv_dates_set,
+    next_occurrence_for_trip,
+    parse_iso_date,
+    trip_occurs_on,
+)
 from schemas import (
     PublishedRideOut,
     PublishedRidesResponse,
@@ -104,6 +111,7 @@ def list_published_rides(
     destination: Optional[str] = Query(default=None),
     origin: Optional[str] = Query(default=None),
     today_only: bool = False,
+    date: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     cross_college: bool = False,
     include_unverified: bool = False,
     role: Optional[str] = Query(default=None),
@@ -114,10 +122,21 @@ def list_published_rides(
     List active rides published by commuters.
     - When `destination` is passed (or resolved from active trip), filters to rides heading
       to the same destination so every commuter bound for that destination sees them.
-    - When `today_only=True`, filters to rides running on today's weekday and groups by route.
+    - When `today_only=True`, filters strictly to rides occurring on today's date (single-day
+      rides on today, plus today's non-cancelled occurrence of repeating rides).
+    - When `date=YYYY-MM-DD` is passed, filters to rides occurring on that date.
     """
     user_col = _user_college(current_user, db)
-    today_day = datetime.now().strftime("%a")
+    today_date = date_cls.today()
+    today_day = today_date.strftime("%a")
+
+    filter_date: Optional[date_cls] = None
+    if today_only:
+        filter_date = today_date
+    elif date:
+        filter_date = parse_iso_date(date)
+        if filter_date is None:
+            raise HTTPException(status_code=400, detail="Invalid date format (expected YYYY-MM-DD)")
 
     dest_label = ""
     dest_lat: Optional[float] = None
@@ -171,19 +190,25 @@ def list_published_rides(
         db.query(CarpoolRequest)
         .filter(
             (CarpoolRequest.from_user_id == current_user.id)
-            | (CarpoolRequest.to_user_id == current_user.id)
+            | (CarpoolRequest.to_user_id == current_user.id),
+            CarpoolRequest.status != "cancelled",
         )
         .order_by(CarpoolRequest.created_at.desc())
         .all()
     )
-    partner_status: dict[int, str] = {}
+    trip_date_status: dict[tuple[int, str], str] = {}
+    legacy_partner_status: dict[int, str] = {}
     for r in req_rows:
         pid = r.to_user_id if r.from_user_id == current_user.id else r.from_user_id
-        prev = partner_status.get(pid)
-        if prev == "accepted":
-            continue
-        if r.status == "accepted" or prev is None:
-            partner_status[pid] = r.status
+        if r.trip_id is not None and getattr(r, "ride_date", None):
+            key = (r.trip_id, r.ride_date)
+            prev = trip_date_status.get(key)
+            if prev != "accepted" and (r.status == "accepted" or prev is None):
+                trip_date_status[key] = r.status
+        else:
+            prev_l = legacy_partner_status.get(pid)
+            if prev_l != "accepted" and (r.status == "accepted" or prev_l is None):
+                legacy_partner_status[pid] = r.status
 
     trips_q = (
         db.query(Trip, User)
@@ -224,9 +249,15 @@ def list_published_rides(
             "Thu",
             "Fri",
         ]
-        is_today = today_day in days
-        if today_only and not is_today:
+        is_today = trip_occurs_on(trip, today_date)
+        if filter_date is not None and not trip_occurs_on(trip, filter_date):
             continue
+
+        occurrence_date = (
+            filter_date.isoformat()
+            if filter_date is not None
+            else next_occurrence_for_trip(trip, ref=today_date)
+        )
 
         # Destination filter: exact/short name match or within 3 km of target destination pin
         if dest_lat is not None and dest_lng is not None:
@@ -244,7 +275,10 @@ def list_published_rides(
                 <= 2.5
             )
 
-        req_status = partner_status.get(owner.id, "none")
+        req_status = trip_date_status.get(
+            (trip.id, occurrence_date),
+            legacy_partner_status.get(owner.id, "none"),
+        )
         phone_val = owner.phone if req_status == "accepted" else mask_phone(owner.phone, False)
 
         seats = max(int(trip.seats_available or 1), 1)
@@ -292,6 +326,11 @@ def list_published_rides(
             departure_time=trip.departure_time,
             days_of_week=days,
             is_today=is_today,
+            ride_date=occurrence_date,
+            is_recurring=bool(getattr(trip, "is_recurring", False)),
+            start_date=getattr(trip, "start_date", None),
+            end_date=getattr(trip, "end_date", None),
+            excluded_dates=sorted(csv_dates_set(getattr(trip, "excluded_dates", None))),
             role=trip.role or "rider",
             vehicle_type=trip.vehicle_type,
             seats_available=seats,
@@ -379,17 +418,63 @@ def create_trip(
         default_college=True,
     )
 
-    days = [d.strip() for d in payload.days_of_week if d.strip()] or [
-        "Mon",
-        "Tue",
-        "Wed",
-        "Thu",
-        "Fri",
-    ]
+    today_date = date_cls.today()
+    today_iso = today_date.isoformat()
 
-    db.query(Trip).filter(Trip.user_id == current_user.id, Trip.is_active == True).update(
-        {"is_active": False}
-    )
+    fields_set = getattr(payload, "model_fields_set", set())
+    repeat_mode = payload.repeat_mode
+    if (
+        "repeat_mode" not in fields_set
+        and "ride_date" not in fields_set
+        and "days_of_week" in fields_set
+        and payload.days_of_week
+    ):
+        # Backwards compatibility for API callers providing weekday lists without repeat_mode
+        repeat_mode = "weekdays"
+
+    is_recurring = repeat_mode in ("daily", "weekdays")
+    ride_date_val: Optional[str] = None
+    start_date_val: Optional[str] = None
+    end_date_val: Optional[str] = None
+
+    if is_recurring:
+        s_raw = payload.start_date or payload.ride_date or today_iso
+        s_parsed = parse_iso_date(s_raw)
+        if s_parsed is None:
+            raise HTTPException(status_code=400, detail="Invalid start date")
+        if s_parsed < today_date:
+            raise HTTPException(status_code=400, detail="Past dates are not allowed for rides")
+
+        e_raw = payload.end_date or (s_parsed + timedelta(days=30)).isoformat()
+        e_parsed = parse_iso_date(e_raw)
+        if e_parsed is None:
+            raise HTTPException(status_code=400, detail="Invalid end date")
+        if e_parsed < today_date:
+            raise HTTPException(status_code=400, detail="Past dates are not allowed for rides")
+        if e_parsed < s_parsed:
+            raise HTTPException(status_code=400, detail="End date must be on or after start date")
+
+        start_date_val = s_parsed.isoformat()
+        end_date_val = e_parsed.isoformat()
+        if repeat_mode == "daily":
+            days = list(ALL_WEEKDAYS)
+        else:
+            days = [d.strip() for d in payload.days_of_week if d.strip()] or [
+                "Mon",
+                "Tue",
+                "Wed",
+                "Thu",
+                "Fri",
+            ]
+    else:
+        r_raw = payload.ride_date or today_iso
+        r_parsed = parse_iso_date(r_raw)
+        if r_parsed is None:
+            raise HTTPException(status_code=400, detail="Invalid ride date")
+        if r_parsed < today_date:
+            raise HTTPException(status_code=400, detail="Past dates are not allowed for rides")
+        ride_date_val = r_parsed.isoformat()
+        days = [r_parsed.strftime("%a")]
 
     role = (payload.role or "rider").strip().lower()
     if role not in ("rider", "driver"):
@@ -409,6 +494,11 @@ def create_trip(
         drop_lng=d_lng,
         departure_time=payload.departure_time,
         days_of_week=",".join(days),
+        is_recurring=is_recurring,
+        ride_date=ride_date_val,
+        start_date=start_date_val,
+        end_date=end_date_val,
+        excluded_dates="",
         role=role,
         vehicle_type=vehicle_type,
         seats_available=seats_available,
@@ -429,12 +519,38 @@ def create_trip(
 @router.delete("/{trip_id}")
 def delete_trip(
     trip_id: int,
+    ride_date: Optional[str] = Query(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     trip = db.get(Trip, trip_id)
     if trip is None or trip.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Trip not found")
+
+    if getattr(trip, "is_recurring", False) and ride_date:
+        target = parse_iso_date(ride_date)
+        if target is None:
+            raise HTTPException(status_code=400, detail="Invalid ride date")
+        excluded = csv_dates_set(getattr(trip, "excluded_dates", None))
+        excluded.add(target.isoformat())
+        trip.excluded_dates = ",".join(sorted(excluded))
+        # Cancel any pending requests specifically for that excluded occurrence date
+        (
+            db.query(CarpoolRequest)
+            .filter(
+                CarpoolRequest.trip_id == trip.id,
+                CarpoolRequest.ride_date == target.isoformat(),
+                CarpoolRequest.status == "pending",
+            )
+            .update({"status": "cancelled"}, synchronize_session=False)
+        )
+        db.commit()
+        return {
+            "status": "occurrence_cancelled",
+            "id": trip_id,
+            "ride_date": target.isoformat(),
+        }
+
     trip.is_active = False
     db.commit()
     return {"status": "deleted", "id": trip_id}

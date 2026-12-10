@@ -102,6 +102,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
+    const syncFocus = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      refresh();
+    };
+    window.addEventListener("focus", syncFocus);
+    document.addEventListener("visibilitychange", syncFocus);
+    return () => {
+      window.removeEventListener("focus", syncFocus);
+      document.removeEventListener("visibilitychange", syncFocus);
+    };
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string) => {

@@ -24,9 +24,46 @@ export const MODE_META: Record<
   bike: { label: "Bike", color: "text-teal-600", badge: "bg-teal-500/10 text-teal-700 dark:text-teal-300" },
 };
 
+export function todayIsoLocal(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function addDaysIso(baseIso: string, days: number): string {
+  const [y, m, d] = baseIso.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  dt.setDate(dt.getDate() + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+    dt.getDate()
+  ).padStart(2, "0")}`;
+}
+
+export function formatDateLabel(value?: string | null): string {
+  if (!value) return "";
+  const [y, m, d] = value.split("-").map(Number);
+  if (!y || !m || !d) return value;
+  const dt = new Date(y, m - 1, d);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(today.getTime() + 86400000);
+  if (dt.getTime() === today.getTime()) return "Today";
+  if (dt.getTime() === tomorrow.getTime()) return "Tomorrow";
+  return dt.toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export function statusBadge(status: string): string {
   if (status === "accepted") return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-  if (status === "declined") return "bg-red-500/10 text-red-700 dark:text-red-300";
+  if (status === "open") return "bg-sky-500/15 text-sky-700 dark:text-sky-300";
+  if (status === "declined" || status === "rejected")
+    return "bg-red-500/10 text-red-700 dark:text-red-300";
+  if (status === "cancelled") return "bg-zinc-500/15 text-zinc-600 dark:text-zinc-300";
   return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
 }
 

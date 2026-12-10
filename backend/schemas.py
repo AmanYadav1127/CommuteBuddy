@@ -235,6 +235,10 @@ class TripCreate(BaseModel):
     drop_lng: Optional[float] = Field(default=None, ge=-180, le=180)
     departure_time: str = Field(default="08:30", pattern=r"^\d{2}:\d{2}$")
     days_of_week: List[str] = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+    repeat_mode: Literal["single", "daily", "weekdays"] = "single"
+    ride_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    start_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    end_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     role: Literal["rider", "driver"] = "rider"
     vehicle_type: Optional[Literal["car", "bike", "cab", "auto", "bus", "metro"]] = None
     seats_available: int = Field(default=1, ge=1, le=6)
@@ -253,11 +257,39 @@ class TripOut(BaseModel):
     drop_lng: float
     departure_time: str
     days_of_week: List[str]
+    is_recurring: bool = False
+    ride_date: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    excluded_dates: List[str] = []
     role: str = "rider"
     vehicle_type: Optional[str] = None
     seats_available: int = 1
     fuel_cost: Optional[float] = None
     is_active: bool
+    created_at: datetime
+
+
+class PublishedTripInSentOut(BaseModel):
+    trip_id: int
+    pickup_area: str
+    drop_area: str
+    route_key: str
+    date: str
+    ride_date: Optional[str] = None
+    is_recurring: bool = False
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    excluded_dates: List[str] = []
+    departure_time: str
+    days_of_week: List[str]
+    seats_available: int
+    role: str = "rider"
+    vehicle_type: Optional[str] = None
+    fuel_cost: Optional[float] = None
+    status: Literal["open", "accepted", "rejected", "cancelled"] = "open"
+    incoming_count: int = 0
+    accepted_count: int = 0
     created_at: datetime
 
 
@@ -278,6 +310,11 @@ class PublishedRideOut(BaseModel):
     departure_time: str
     days_of_week: List[str]
     is_today: bool = True
+    ride_date: Optional[str] = None
+    is_recurring: bool = False
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    excluded_dates: List[str] = []
     role: str = "driver"
     vehicle_type: Optional[str] = None
     seats_available: int = 1
@@ -371,6 +408,10 @@ class MatchOut(BaseModel):
     home_area: str
     drop_area: str
     departure_time: str
+    ride_date: Optional[str] = None
+    is_recurring: bool = False
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
     distance_km: float
     pickup_km: float
     drop_km: float
@@ -412,6 +453,7 @@ class MatchResponse(BaseModel):
 class RequestCreate(BaseModel):
     to_user_id: int
     trip_id: Optional[int] = None
+    ride_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     allow_cross_college: bool = False
     allow_unverified: bool = False
     message: Optional[str] = Field(default=None, max_length=500)
@@ -445,6 +487,7 @@ class RequestOut(BaseModel):
     from_area: str
     to_area: str
     departure_time: Optional[str] = None
+    ride_date: Optional[str] = None
     from_college: Optional[str] = None
     to_college: Optional[str] = None
     is_other_college: bool = False
@@ -459,6 +502,7 @@ class RequestOut(BaseModel):
 class RequestsList(BaseModel):
     incoming: List[RequestOut]
     outgoing: List[RequestOut]
+    published_rides: List[PublishedTripInSentOut] = []
 
 
 # ---------------------------------------------------------------------------

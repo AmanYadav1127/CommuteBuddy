@@ -34,7 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
-import { formatClock, inr } from "@/lib/format";
+import { formatClock, formatDateLabel, inr, todayIsoLocal } from "@/lib/format";
 import type { PublishedRide, PublishedRidesResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -94,6 +94,7 @@ export function TodayActiveRides({
       await api.post("/api/requests", {
         to_user_id: selected.user_id,
         trip_id: selected.trip_id,
+        ride_date: selected.ride_date || todayIsoLocal(),
         allow_cross_college: selected.is_other_college,
         allow_unverified: includeUnverified || !selected.verified,
         message:
@@ -242,8 +243,14 @@ export function TodayActiveRides({
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1 tabular-nums text-foreground">
                             <Clock className="size-3" aria-hidden="true" />
+                            {formatDateLabel(ride.ride_date || todayIsoLocal())} ·{" "}
                             {formatClock(ride.departure_time)}
                           </span>
+                          {ride.is_recurring && (
+                            <Badge variant="outline" className="rounded-full text-[10px]">
+                              Repeating
+                            </Badge>
+                          )}
                           <span>
                             {ride.branch} · Sem {ride.semester}
                           </span>
@@ -306,7 +313,8 @@ export function TodayActiveRides({
               Request today&apos;s ride with {selected?.publisher_name}
             </DialogTitle>
             <DialogDescription>
-              {selected?.route_key} at{" "}
+              {selected?.route_key} ·{" "}
+              {selected ? formatDateLabel(selected.ride_date || todayIsoLocal()) : ""} at{" "}
               {selected ? formatClock(selected.departure_time) : ""}
             </DialogDescription>
           </DialogHeader>

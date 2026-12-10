@@ -203,6 +203,11 @@ class Trip(Base):
     drop_lng = Column(Float, nullable=False)
     departure_time = Column(String, nullable=False)  # "HH:MM"
     days_of_week = Column(String, default="Mon,Tue,Wed,Thu,Fri")
+    is_recurring = Column(Boolean, default=False)
+    ride_date = Column(String, nullable=True, index=True)  # "YYYY-MM-DD" for single-day
+    start_date = Column(String, nullable=True, index=True)  # "YYYY-MM-DD" for repeating
+    end_date = Column(String, nullable=True, index=True)  # "YYYY-MM-DD" for repeating
+    excluded_dates = Column(Text, default="")  # CSV of cancelled occurrences "YYYY-MM-DD,..."
     role = Column(String, default="rider")  # "rider" | "driver"
     vehicle_type = Column(String, nullable=True)  # "car" | "bike" | "cab" | "auto" | "bus" | "metro"
     seats_available = Column(Integer, default=1)
@@ -239,7 +244,8 @@ class CarpoolRequest(Base):
     from_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     to_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     trip_id = Column(Integer, ForeignKey("trips.id"), nullable=True)
-    status = Column(String, default="pending")  # pending | accepted | declined
+    ride_date = Column(String, nullable=True, index=True)  # "YYYY-MM-DD" per-date request
+    status = Column(String, default="pending")  # pending | accepted | declined | cancelled
     message = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     responded_at = Column(DateTime, nullable=True)

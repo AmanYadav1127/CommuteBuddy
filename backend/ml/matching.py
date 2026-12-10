@@ -1,5 +1,6 @@
 """Trip clustering + carpool matching (multi-college scoped, optional cross-college corridor)."""
 
+from datetime import date as date_cls
 import math
 from typing import Dict, List, Optional, Tuple
 
@@ -10,6 +11,12 @@ from sqlalchemy.orm import Session
 from config import CARPOOL_SEATS, MATCHING_CONFIG, MODE_PARAMS
 from distance import get_road_distance
 from models import Area, CarpoolRequest, College, Trip, User, UserBlock
+from schedule_utils import (
+    dates_overlap,
+    next_occurrence_for_trip,
+    parse_iso_date,
+    trip_occurs_on,
+)
 from utils import (
     display_name,
     haversine_km,
@@ -34,16 +41,39 @@ def _user_college(user: User, db: Session) -> Optional[College]:
     return db.query(College).order_by(College.id.asc()).first()
 
 
-def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
-    trip = (
+def _active_trip_for(
+    user: User,
+    areas: Dict[str, Area],
+    db: Session,
+    target_date: Optional[date_cls] = None,
+) -> Optional[dict]:
+    trips = (
         db.query(Trip)
         .filter(Trip.user_id == user.id, Trip.is_active == True)
         .order_by(Trip.id.desc())
-        .first()
+        .all()
     )
+    trip = None
+    if target_date is not None:
+        for cand in trips:
+            if trip_occurs_on(cand, target_date):
+                trip = cand
+                break
+        if trip is None and trips:
+            # Candidate has active trips, none running on target_date -> do not match
+            return None
+    elif trips:
+        trip = trips[0]
+
     if trip is not None:
         days = {d.strip() for d in (trip.days_of_week or "").split(",") if d.strip()}
+        occ_date = (
+            target_date.isoformat()
+            if target_date is not None
+            else next_occurrence_for_trip(trip)
+        )
         return {
+            "raw_trip": trip,
             "trip_id": trip.id,
             "pickup_area": trip.pickup_area,
             "pickup_lat": float(trip.pickup_lat),
@@ -53,6 +83,10 @@ def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
             "drop_lng": float(trip.drop_lng),
             "departure_time": trip.departure_time,
             "days": days or {"Mon", "Tue", "Wed", "Thu", "Fri"},
+            "ride_date": occ_date,
+            "is_recurring": bool(getattr(trip, "is_recurring", False)),
+            "start_date": getattr(trip, "start_date", None),
+            "end_date": getattr(trip, "end_date", None),
             "role": getattr(trip, "role", None) or "rider",
             "vehicle_type": getattr(trip, "vehicle_type", None),
             "seats_available": int(getattr(trip, "seats_available", None) or 1),
@@ -64,6 +98,7 @@ def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
     p_lat = float(area.lat) if area else (float(col.lat) if col else 12.9716)
     p_lng = float(area.lng) if area else (float(col.lng) if col else 77.5946)
     return {
+        "raw_trip": None,
         "trip_id": None,
         "pickup_area": user.home_area,
         "pickup_lat": p_lat,
@@ -73,6 +108,10 @@ def _active_trip_for(user: User, areas: Dict[str, Area], db: Session) -> dict:
         "drop_lng": float(col.lng) if col else p_lng,
         "departure_time": user.usual_departure,
         "days": {"Mon", "Tue", "Wed", "Thu", "Fri"},
+        "ride_date": (target_date.isoformat() if target_date else date_cls.today().isoformat()),
+        "is_recurring": False,
+        "start_date": None,
+        "end_date": None,
         "role": "rider",
         "vehicle_type": None,
         "seats_available": 1,
@@ -131,6 +170,8 @@ def find_matches(
     include_unverified: bool = False,
     origin: Optional[str] = None,
     destination: Optional[str] = None,
+    match_date: Optional[str] = None,
+    departure_time: Optional[str] = None,
     posted_only: bool = False,
 ) -> dict:
     """
@@ -183,7 +224,14 @@ def find_matches(
 
     others = [u for u in query.all() if u.id not in blocked_ids]
 
-    my_trip = _active_trip_for(current_user, areas, db)
+    target_date = parse_iso_date(match_date)
+    my_trip = _active_trip_for(current_user, areas, db, target_date=target_date)
+    if my_trip is None:
+        # Caller's active trips do not occur on target_date; build profile fallback for clustering
+        my_trip = _active_trip_for(current_user, areas, db, target_date=None)
+
+    if departure_time and departure_time.strip():
+        my_trip["departure_time"] = departure_time.strip()
     if origin and origin.strip():
         o_name = origin.strip()
         o_area = areas.get(o_name)
@@ -213,10 +261,30 @@ def find_matches(
                 my_trip["drop_lat"] = float(d_col.lat)
                 my_trip["drop_lng"] = float(d_col.lng)
 
-    other_trips = {u.id: _active_trip_for(u, areas, db) for u in others}
+    # If no explicit date param was passed and caller's latest trip is a single-day dated ride,
+    # filter candidate matches against that exact saved ride date so Mon rides never match Tue.
+    effective_date = target_date
+    if (
+        effective_date is None
+        and my_trip.get("raw_trip") is not None
+        and not getattr(my_trip["raw_trip"], "is_recurring", False)
+        and getattr(my_trip["raw_trip"], "ride_date", None)
+    ):
+        r_d = parse_iso_date(my_trip["raw_trip"].ride_date)
+        if r_d is not None and r_d > date_cls.today():
+            effective_date = r_d
+
+    other_trips: Dict[int, dict] = {}
+    matched_users = []
+    for u in others:
+        ot = _active_trip_for(u, areas, db, target_date=effective_date)
+        if ot is None:
+            continue
+        other_trips[u.id] = ot
+        matched_users.append(u)
 
     everyone_trips = [(current_user.id, my_trip)] + [
-        (u.id, other_trips[u.id]) for u in others
+        (u.id, other_trips[u.id]) for u in matched_users
     ]
     labels = cluster_trips(everyone_trips)
     my_label = labels.get(current_user.id, -1)
@@ -225,26 +293,40 @@ def find_matches(
         db.query(CarpoolRequest)
         .filter(
             (CarpoolRequest.from_user_id == current_user.id)
-            | (CarpoolRequest.to_user_id == current_user.id)
+            | (CarpoolRequest.to_user_id == current_user.id),
+            CarpoolRequest.status != "cancelled",
         )
         .order_by(CarpoolRequest.created_at.desc())
         .all()
     )
+    trip_date_status: Dict[Tuple[int, str], str] = {}
     partner_status: Dict[int, str] = {}
     for r in request_rows:
         partner_id = r.to_user_id if r.from_user_id == current_user.id else r.from_user_id
-        prev = partner_status.get(partner_id)
-        if prev == "accepted":
-            continue
-        if r.status == "accepted" or prev is None:
-            partner_status[partner_id] = r.status
+        if r.trip_id is not None and getattr(r, "ride_date", None):
+            k = (r.trip_id, r.ride_date)
+            prev_td = trip_date_status.get(k)
+            if prev_td != "accepted" and (r.status == "accepted" or prev_td is None):
+                trip_date_status[k] = r.status
+        else:
+            prev = partner_status.get(partner_id)
+            if prev != "accepted" and (r.status == "accepted" or prev is None):
+                partner_status[partner_id] = r.status
 
     candidates = []
-    for other in others:
+    my_raw = my_trip.get("raw_trip")
+    for other in matched_users:
         ot = other_trips[other.id]
         if posted_only and ot["trip_id"] is None:
             continue
-        if not (my_trip["days"] & ot["days"]):
+        other_raw = ot.get("raw_trip")
+        if effective_date is not None and other_raw is not None:
+            if not trip_occurs_on(other_raw, effective_date):
+                continue
+        elif my_raw is not None and other_raw is not None:
+            if not dates_overlap(my_raw, other_raw):
+                continue
+        elif not (my_trip["days"] & ot["days"]):
             continue
 
         time_diff = abs(
@@ -306,7 +388,12 @@ def find_matches(
 
     matches = []
     for other, ot, pickup_km, drop_km, time_diff, match_score in candidates:
-        req_status = partner_status.get(other.id, "none")
+        cand_date = effective_date.isoformat() if effective_date is not None else ot.get("ride_date")
+        req_status = (
+            trip_date_status.get((ot["trip_id"], cand_date), partner_status.get(other.id, "none"))
+            if (ot.get("trip_id") is not None and cand_date)
+            else partner_status.get(other.id, "none")
+        )
         phone_val = (
             other.phone
             if req_status == "accepted"
@@ -345,6 +432,10 @@ def find_matches(
                 "home_area": ot["pickup_area"],
                 "drop_area": ot["drop_area"],
                 "departure_time": ot["departure_time"],
+                "ride_date": cand_date,
+                "is_recurring": bool(ot.get("is_recurring", False)),
+                "start_date": ot.get("start_date"),
+                "end_date": ot.get("end_date"),
                 "distance_km": pickup_km,
                 "pickup_km": pickup_km,
                 "drop_km": drop_km,

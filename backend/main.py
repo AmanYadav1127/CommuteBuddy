@@ -17,6 +17,7 @@ import config
 import models  # noqa: F401
 from database import Base, SessionLocal, engine
 from migrate_multi_college import run_migration
+from migrate_ride_dates import run_ride_dates_migration
 from ml.train import ensure_model
 from models import User
 from routes import (
@@ -59,6 +60,7 @@ async def lifespan(app: FastAPI):
     print(f"[startup] Database target: {config.safe_database_target()}")
     Base.metadata.create_all(bind=engine)
     run_migration()
+    run_ride_dates_migration()
 
     db = SessionLocal()
     try:
