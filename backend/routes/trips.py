@@ -339,6 +339,7 @@ def list_published_rides(
             request_status=req_status,
             partner_phone=phone_val,
             matches_user_origin=origin_match,
+            is_demo=bool(owner.is_demo),
             created_at=trip.created_at,
         )
         sort_key = (

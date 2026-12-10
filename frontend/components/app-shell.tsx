@@ -146,12 +146,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const checkNotifications = useCallback(async () => {
     if (!user) return;
     try {
-      const originQuery = user.home_area
-        ? `?origin=${encodeURIComponent(user.home_area)}`
-        : "";
+      const pubParams = new URLSearchParams({ cross_college: "true" });
+      if (user.college) pubParams.set("destination", user.college);
+      if (user.home_area) pubParams.set("origin", user.home_area);
       const [reqRes, pubRes] = await Promise.allSettled([
         api.get<RequestsList>("/api/requests"),
-        api.get<PublishedRidesResponse>(`/api/trips/published${originQuery}`),
+        api.get<PublishedRidesResponse>(`/api/trips/published?${pubParams.toString()}`),
       ]);
 
       if (reqRes.status === "fulfilled") {
@@ -196,29 +196,81 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
 
       if (pubRes.status === "fulfilled") {
-        const matched = (pubRes.value.rides || [])
-          .filter((r) => r.matches_user_origin)
-          .sort((a, b) => b.trip_id - a.trip_id);
-        setMatchingRides(matched);
+        // Every ride heading toward the user's permanent campus (real + same-origin first)
+        const campusRides = [...(pubRes.value.rides || [])].sort((a, b) => {
+          const demoDiff = Number(Boolean(a.is_demo)) - Number(Boolean(b.is_demo));
+          if (demoDiff !== 0) return demoDiff;
+          const origDiff = Number(b.matches_user_origin) - Number(a.matches_user_origin);
+          if (origDiff !== 0) return origDiff;
+          return b.trip_id - a.trip_id;
+        });
+        setMatchingRides(campusRides);
+
+        const campusLabel = user.college_short_name || user.college || "your campus";
+        const storageKey = `cb_popped_rides_${user.id}`;
+        let popped = new Set<number>();
+        try {
+          const raw = window.sessionStorage.getItem(storageKey);
+          if (raw) popped = new Set(JSON.parse(raw) as number[]);
+        } catch {
+          // ignore storage errors
+        }
 
         if (seenRideIdsRef.current === null) {
-          seenRideIdsRef.current = new Set(matched.map((r) => r.trip_id));
+          seenRideIdsRef.current = new Set(campusRides.map((r) => r.trip_id));
+          // Also pop up once per session for a brand-new real ride posted within last 2 min
+          const nowMs = Date.now();
+          const brandNew = campusRides.filter((r) => {
+            if (r.is_demo || !r.created_at || popped.has(r.trip_id)) return false;
+            const createdMs = new Date(
+              r.created_at.endsWith("Z") ? r.created_at : `${r.created_at}Z`
+            ).getTime();
+            return Number.isFinite(createdMs) && nowMs - createdMs <= 120_000;
+          });
+          if (brandNew.length > 0) {
+            const first = brandNew[0];
+            popped.add(first.trip_id);
+            try {
+              window.sessionStorage.setItem(storageKey, JSON.stringify(Array.from(popped)));
+            } catch {
+              // ignore
+            }
+            setNewRideIds((prev) => new Set(prev).add(first.trip_id));
+            toast.info(`New ride heading to ${campusLabel}: ${first.publisher_name}`, {
+              description: `${first.route_key} · ${first.ride_date ? `${formatDateLabel(first.ride_date)} · ` : ""}${formatClock(first.departure_time)}`,
+              action: {
+                label: "View ride",
+                onClick: () => router.push("/planner?tab=matches"),
+              },
+            });
+          }
         } else {
           const freshIds: number[] = [];
-          for (const ride of matched) {
+          for (const ride of campusRides) {
             if (!seenRideIdsRef.current.has(ride.trip_id)) {
               seenRideIdsRef.current.add(ride.trip_id);
               freshIds.push(ride.trip_id);
-              toast.info(`New ride on your route: ${ride.publisher_name}`, {
-                description: `${ride.route_key} · ${ride.ride_date ? `${formatDateLabel(ride.ride_date)} · ` : ""}${formatClock(ride.departure_time)}`,
-                action: {
-                  label: "View ride",
-                  onClick: () => router.push("/planner?tab=matches"),
-                },
-              });
+              popped.add(ride.trip_id);
+              toast.info(
+                ride.matches_user_origin
+                  ? `New ride on your route to ${campusLabel}: ${ride.publisher_name}`
+                  : `New ride heading to ${campusLabel}: ${ride.publisher_name}`,
+                {
+                  description: `${ride.route_key} · ${ride.ride_date ? `${formatDateLabel(ride.ride_date)} · ` : ""}${formatClock(ride.departure_time)}`,
+                  action: {
+                    label: "View ride",
+                    onClick: () => router.push("/planner?tab=matches"),
+                  },
+                }
+              );
             }
           }
           if (freshIds.length > 0) {
+            try {
+              window.sessionStorage.setItem(storageKey, JSON.stringify(Array.from(popped)));
+            } catch {
+              // ignore
+            }
             setNewRideIds((prev) => {
               const next = new Set(prev);
               freshIds.forEach((id) => next.add(id));
@@ -396,14 +448,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="max-h-80 space-y-3 overflow-y-auto pr-1 text-xs">
               <div className="space-y-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  New rides matching your route ({matchingRides.length})
+                  Rides heading to {collegeShort} ({matchingRides.length})
                 </p>
                 {matchingRides.length === 0 ? (
                   <p className="rounded-xl bg-secondary/40 px-2.5 py-2 text-[11px] text-muted-foreground">
-                    No matching rides published on {user?.home_area || "your corridor"} yet.
+                    No active rides heading to {collegeShort} yet. You&apos;ll get an alert automatically when one is posted.
                   </p>
                 ) : (
-                  matchingRides.slice(0, 5).map((ride) => {
+                  matchingRides.slice(0, 6).map((ride) => {
                     const isFresh = newRideIds.has(ride.trip_id);
                     return (
                       <Link
@@ -428,11 +480,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                           <span className="truncate font-semibold text-foreground">
                             {ride.publisher_name}
                           </span>
-                          {isFresh && (
-                            <Badge className="rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
-                              New
-                            </Badge>
-                          )}
+                          <div className="flex items-center gap-1">
+                            {ride.matches_user_origin && (
+                              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[9px]">
+                                Your route
+                              </Badge>
+                            )}
+                            {ride.is_other_college && (
+                              <Badge variant="secondary" className="rounded-full bg-sky-500/15 px-1.5 py-0 text-[9px] text-sky-700 dark:text-sky-300">
+                                Other college
+                              </Badge>
+                            )}
+                            {isFresh && (
+                              <Badge className="rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
+                                New
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                         <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                           {ride.route_key} ·{" "}

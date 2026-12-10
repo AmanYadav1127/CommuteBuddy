@@ -45,21 +45,25 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const originQuery = user?.home_area
-        ? `?origin=${encodeURIComponent(user.home_area)}`
-        : "";
+      const pubParams = new URLSearchParams({ cross_college: "true" });
+      if (user?.college) pubParams.set("destination", user.college);
+      if (user?.home_area) pubParams.set("origin", user.home_area);
       const [dash, pubRes] = await Promise.all([
         api.get<DashboardResponse>("/api/dashboard"),
         api
-          .get<PublishedRidesResponse>(`/api/trips/published${originQuery}`)
+          .get<PublishedRidesResponse>(`/api/trips/published?${pubParams.toString()}`)
           .catch(() => null),
       ]);
       setData(dash);
       if (pubRes?.rides) {
         setMatchingRouteRides(
-          pubRes.rides
-            .filter((r) => r.matches_user_origin)
-            .sort((a, b) => b.trip_id - a.trip_id)
+          [...pubRes.rides].sort((a, b) => {
+            const demoDiff = Number(Boolean(a.is_demo)) - Number(Boolean(b.is_demo));
+            if (demoDiff !== 0) return demoDiff;
+            const origDiff = Number(b.matches_user_origin) - Number(a.matches_user_origin);
+            if (origDiff !== 0) return origDiff;
+            return b.trip_id - a.trip_id;
+          })
         );
       }
     } catch (err) {
@@ -67,7 +71,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.home_area]);
+  }, [user?.home_area, user?.college]);
 
   useEffect(() => {
     load();
@@ -303,11 +307,11 @@ export default function DashboardPage() {
               </span>
               <div>
                 <h2 className="font-display text-base uppercase tracking-tight">
-                  Notifications · Matching Route Rides
+                  Notifications · Rides Heading to {campusLabel}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  New rides published along {user?.home_area ?? "your corridor"} →{" "}
-                  {campusLabel} appear here and pop up live.
+                  Automatic popup alerts whenever someone publishes a ride toward{" "}
+                  {campusLabel} (even without searching manually).
                 </p>
               </div>
             </div>
@@ -325,8 +329,7 @@ export default function DashboardPage() {
 
           {matchingRouteRides.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-border bg-secondary/25 px-4 py-3 text-xs text-muted-foreground">
-              No rides published on {user?.home_area ?? "your corridor"} → {campusLabel}{" "}
-              yet. You&apos;ll get an instant popup notification as soon as someone posts one.
+              No active rides heading to {campusLabel} yet. You&apos;ll get an instant popup notification automatically as soon as anyone publishes one.
             </p>
           ) : (
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">

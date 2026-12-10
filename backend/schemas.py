@@ -323,6 +323,7 @@ class PublishedRideOut(BaseModel):
     request_status: str = "none"
     partner_phone: Optional[str] = None
     matches_user_origin: bool = False
+    is_demo: bool = False
     created_at: Optional[datetime] = None
 
 

@@ -364,6 +364,7 @@ export interface PublishedRide {
   request_status: string;
   partner_phone: string | null;
   matches_user_origin: boolean;
+  is_demo?: boolean;
   created_at?: string | null;
 }
 
