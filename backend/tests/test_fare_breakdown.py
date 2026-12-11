@@ -87,6 +87,10 @@ def test_confirmed_people_highlight_updates_on_accept_and_cancel_and_route_compa
                         phone="9876500222",
                         verified=True,
                         verification_status="verified_college",
+                        has_vehicle=True,
+                        dl_verified=True,
+                        dl_verification_status="verified",
+                        dl_expiry_date="2035-01-01",
                         role="user",
                         is_demo=False,
                     )

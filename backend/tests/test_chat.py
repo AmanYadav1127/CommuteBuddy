@@ -49,6 +49,10 @@ def _ensure_chat_users(db):
                 phone="9876500111",
                 verified=True,
                 verification_status="verified_college",
+                has_vehicle=True,
+                dl_verified=True,
+                dl_verification_status="verified",
+                dl_expiry_date="2035-01-01",
                 role="user",
                 is_demo=False,
             )
