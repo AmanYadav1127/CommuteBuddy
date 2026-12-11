@@ -8,11 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from auth import get_current_user
-from config import CARPOOL_SEATS, MODE_PARAMS
+from config import CARPOOL_SEATS, MODE_PARAMS, RIDE_LIMITS
 from database import get_db
 from distance import get_road_distance
+from fare_utils import count_accepted_riders_for_trip, ride_fare_breakdown_for_trip
 from hyperverge_service import evaluate_driver_authorization
-from models import Area, CarpoolRequest, College, Trip, User, UserBlock
+from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
+from moderation import restricted_user_ids
+from routes.chat import find_chat_id_for, sync_chat_state
 from schedule_utils import (
     ALL_WEEKDAYS,
     csv_dates_set,
@@ -235,12 +238,14 @@ def list_published_rides(
         trips_q = trips_q.filter(Trip.role == role)
 
     rows = trips_q.order_by(Trip.id.desc()).all()
+    restricted_ids = restricted_user_ids(db)
+    excluded_owner_ids = blocked_ids | restricted_ids
 
     rides_out: list[tuple[tuple, PublishedRideOut]] = []
     cab_cfg = MODE_PARAMS["cab"]
 
     for trip, owner in rows:
-        if owner.id in blocked_ids:
+        if owner.id in excluded_owner_ids:
             continue
 
         days = [d.strip() for d in (trip.days_of_week or "").split(",") if d.strip()] or [
@@ -283,24 +288,29 @@ def list_published_rides(
         phone_val = owner.phone if req_status == "accepted" else mask_phone(owner.phone, False)
 
         seats = max(int(trip.seats_available or 1), 1)
-        if trip.role == "driver" and trip.fuel_cost and trip.fuel_cost > 0:
-            cost_split = int(math.ceil(float(trip.fuel_cost) / max(seats + 1, 2)))
-        else:
-            dist = get_road_distance(
-                float(trip.pickup_lat),
-                float(trip.pickup_lng),
-                float(trip.drop_lat),
-                float(trip.drop_lng),
-                db=db,
-                college_id=owner.college_id,
-            )
-            dist_km = max(float(dist["distance_km"]), 1.0)
-            if "min_km" in cab_cfg and "min_fare" in cab_cfg:
-                raw_cab = float(cab_cfg["min_fare"]) + max(0.0, dist_km - float(cab_cfg["min_km"])) * float(cab_cfg["per_km"])
-            else:
-                raw_cab = float(cab_cfg["base"]) + float(cab_cfg["per_km"]) * dist_km
-            cab_total = int(round(raw_cab / 10.0) * 10)
-            cost_split = int(math.ceil(cab_total / min(CARPOOL_SEATS, max(seats + 1, 2))))
+        dist = get_road_distance(
+            float(trip.pickup_lat),
+            float(trip.pickup_lng),
+            float(trip.drop_lat),
+            float(trip.drop_lng),
+            db=db,
+            college_id=owner.college_id,
+        )
+        accepted_count = count_accepted_riders_for_trip(
+            db, trip.id, owner.id, occurrence_date
+        )
+        fare_breakdown, fare_badge, fare_source = ride_fare_breakdown_for_trip(
+            trip,
+            distance_km=float(dist["distance_km"]),
+            accepted_riders=accepted_count,
+            mode_params=MODE_PARAMS,
+            carpool_seats=CARPOOL_SEATS,
+            auto_max_riders=int(RIDE_LIMITS.get("auto_max_riders", 3)),
+        )
+        cost_split = int(fare_breakdown["best_case_per_person"])
+        total_fare = int(fare_breakdown["total_fare"])
+        max_people = int(fare_breakdown["max_people"])
+        confirmed_people = int(fare_breakdown["confirmed_people"])
 
         col_obj = colleges_by_id.get(owner.college_id) if owner.college_id else None
         is_other_col = (
@@ -309,6 +319,15 @@ def list_published_rides(
             and owner.college_id != current_user.college_id
         )
         route_key = f"{trip.pickup_area} → {trip.drop_area}"
+
+        chat_id = (
+            (
+                find_chat_id_for(db, trip.id, owner.id, current_user.id, occurrence_date)
+                or find_chat_id_for(db, trip.id, current_user.id, owner.id, occurrence_date)
+            )
+            if req_status == "accepted"
+            else None
+        )
 
         item = PublishedRideOut(
             trip_id=trip.id,
@@ -337,10 +356,17 @@ def list_published_rides(
             seats_available=seats,
             fuel_cost=trip.fuel_cost,
             cost_split=cost_split,
+            total_fare=total_fare,
+            max_people=max_people,
+            confirmed_people=confirmed_people,
+            fare_badge=fare_badge,
+            fare_source=fare_source,
+            fare_breakdown=fare_breakdown,
             request_status=req_status,
             partner_phone=phone_val,
             matches_user_origin=origin_match,
             is_demo=bool(owner.is_demo),
+            chat_id=chat_id,
             created_at=trip.created_at,
         )
         sort_key = (
@@ -553,6 +579,8 @@ def delete_trip(
             )
             .update({"status": "cancelled"}, synchronize_session=False)
         )
+        for c in db.query(Chat).filter(Chat.ride_id == trip.id).all():
+            sync_chat_state(c, db)
         db.commit()
         return {
             "status": "occurrence_cancelled",
@@ -561,5 +589,7 @@ def delete_trip(
         }
 
     trip.is_active = False
+    for c in db.query(Chat).filter(Chat.ride_id == trip.id).all():
+        sync_chat_state(c, db)
     db.commit()
     return {"status": "deleted", "id": trip_id}

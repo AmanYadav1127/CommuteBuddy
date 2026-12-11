@@ -19,6 +19,7 @@ from config import (
     nearest_transit_stops,
 )
 from distance import get_road_distance
+from fare_utils import calculate_group_fare_breakdown
 from ml.hourly_profile import profile_badge, profile_source_label
 from ml.predict import traffic_multiplier
 from models import Area, College
@@ -281,13 +282,20 @@ def build_route_options(
             category = "shared"
             max_riders = auto_max if mode == "auto" else cab_max
             shared_riders = max_riders
-            per_rider_cost = int(math.ceil(total_cost / max(shared_riders, 1)))
+            fare_breakdown = calculate_group_fare_breakdown(
+                total_fare=total_cost,
+                max_people=shared_riders,
+                confirmed_people=1,
+                include_solo=True,
+            )
+            per_rider_cost = int(fare_breakdown["best_case_per_person"])
             travel_together_note = None
         else:
             category = "solo"
             max_riders = 1
             shared_riders = 1
             per_rider_cost = total_cost
+            fare_breakdown = None
             travel_together_note = (
                 "Travel together: coordinate stop & departure time (₹0 split — individual ticket)"
                 if mode in ("bus", "metro")
@@ -311,6 +319,7 @@ def build_route_options(
                 "travel_together_note": travel_together_note,
                 "data_badge": str(estimate.get("data_badge") or params.get("data_badge", "Estimate")),
                 "source": str(estimate.get("source") or params.get("source", "placeholder estimate - verify")),
+                "fare_breakdown": fare_breakdown,
             }
         )
 
@@ -318,6 +327,12 @@ def build_route_options(
     cab_opt = next((o for o in raw_options if o["mode"] == "cab"), None)
     own_car_total = int(round(max(20.0, distance_km * own_car_rate)))
     own_car_riders = own_car_seats + 1  # driver + offered seats
+    own_car_breakdown = calculate_group_fare_breakdown(
+        total_fare=own_car_total,
+        max_people=own_car_riders,
+        confirmed_people=1,
+        include_solo=True,
+    )
     raw_options.append(
         {
             "mode": "own_car",
@@ -325,7 +340,7 @@ def build_route_options(
             "category": "shared",
             "time_minutes": cab_opt["time_minutes"] if cab_opt else int(round(distance_km / 38.0 * 60.0 * multiplier)),
             "cost": own_car_total,
-            "per_rider_cost": int(math.ceil(own_car_total / max(own_car_riders, 1))),
+            "per_rider_cost": int(own_car_breakdown["best_case_per_person"]),
             "max_riders": own_car_seats,
             "shared_riders": own_car_riders,
             "distance_km": distance_km,
@@ -335,6 +350,7 @@ def build_route_options(
             "travel_together_note": None,
             "data_badge": "Assumed",
             "source": RIDE_LIMITS.get("source", "own car fuel & seat split assumption"),
+            "fare_breakdown": own_car_breakdown,
         }
     )
 

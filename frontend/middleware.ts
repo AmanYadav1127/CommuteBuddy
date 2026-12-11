@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/log-commute",
   "/map",
   "/requests",
+  "/messages",
   "/profile",
   "/future",
   "/admin",

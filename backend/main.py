@@ -16,14 +16,17 @@ from fastapi.responses import JSONResponse
 import config
 import models  # noqa: F401
 from database import Base, SessionLocal, engine
+from migrate_chat import run_chat_migration
 from migrate_dl_verification import run_dl_verification_migration
 from migrate_multi_college import run_migration
+from migrate_reports import run_reports_migration
 from migrate_ride_dates import run_ride_dates_migration
 from ml.train import ensure_model
 from models import User
 from routes import (
     areas,
     auth,
+    chat,
     colleges,
     dashboard,
     dl_verification,
@@ -66,6 +69,8 @@ async def lifespan(app: FastAPI):
     run_migration()
     run_ride_dates_migration()
     run_dl_verification_migration()
+    run_chat_migration()
+    run_reports_migration()
 
     db = SessionLocal()
     try:
@@ -187,6 +192,7 @@ app.include_router(trips.router)
 app.include_router(matches.router)
 app.include_router(requests.router)
 app.include_router(safety.router)
+app.include_router(chat.router)
 app.include_router(dashboard.router)
 app.include_router(dl_verification.router)
 app.include_router(dl_verification.admin_router)

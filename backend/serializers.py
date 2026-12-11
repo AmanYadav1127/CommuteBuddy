@@ -84,6 +84,7 @@ def request_to_out(
     req: CarpoolRequest,
     viewer_id: Optional[int] = None,
     viewer_college_id: Optional[int] = None,
+    chat_id: Optional[int] = None,
 ) -> RequestOut:
     partner_phone = None
     if req.status == "accepted" and viewer_id is not None:
@@ -142,6 +143,7 @@ def request_to_out(
         partner_phone=partner_phone,
         status=req.status,
         message=req.message,
+        chat_id=chat_id,
         created_at=req.created_at,
     )
 

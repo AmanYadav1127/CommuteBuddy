@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from auth import get_current_user, require_admin
 from database import get_db
-from models import AuditLog, CarpoolRequest, College, CommuteLog, DistanceCache, Trip, User
+from models import AuditLog, CarpoolRequest, College, CommuteLog, DistanceCache, Trip, User, UserStatus
 from schemas import AdminCollegeUpdate, AdminMergePayload, AdminUserOut, AuditLogOut, CollegeOut, UserOut
 from security import utcnow_naive, write_audit_log
 from serializers import college_to_out, user_to_out
@@ -377,7 +377,11 @@ def admin_audit_logs(
     ]
 
 
-def _admin_user_out(u: User, college_short_map: dict[int, str]) -> AdminUserOut:
+def _admin_user_out(
+    u: User,
+    college_short_map: dict[int, str],
+    status_row: Optional[UserStatus] = None,
+) -> AdminUserOut:
     now = utcnow_naive()
     is_locked = bool(u.locked_until and u.locked_until > now)
     return AdminUserOut(
@@ -396,6 +400,8 @@ def _admin_user_out(u: User, college_short_map: dict[int, str]) -> AdminUserOut:
         is_demo=bool(u.is_demo),
         failed_login_attempts=int(u.failed_login_attempts or 0),
         is_locked=is_locked,
+        account_status=status_row.status if status_row else "active",
+        ban_type=status_row.ban_type if status_row else None,
         created_at=u.created_at,
     )
 
@@ -409,6 +415,7 @@ def admin_list_users(
     """List all students and users for single-admin management."""
     cols = db.query(College).all()
     short_map = {c.id: c.short_name for c in cols}
+    status_map = {s.user_id: s for s in db.query(UserStatus).all()}
     users = db.query(User).order_by(User.is_admin.desc(), User.id.asc()).all()
     if q:
         needle = q.strip().lower()
@@ -422,7 +429,7 @@ def admin_list_users(
             or needle in (short_map.get(u.college_id, "") or "").lower()
             or needle in (u.home_area or "").lower()
         ]
-    return [_admin_user_out(u, short_map) for u in users]
+    return [_admin_user_out(u, short_map, status_map.get(u.id)) for u in users]
 
 
 @router.post("/api/admin/users/{user_id}/unlock", response_model=AdminUserOut)

@@ -2,8 +2,10 @@
 
 import {
   Check,
+  Flag,
   Inbox,
   Loader2,
+  MessageSquare,
   Phone,
   RefreshCw,
   Send,
@@ -17,6 +19,7 @@ import { toast } from "sonner";
 
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { ReportDialog } from "@/components/report-dialog";
 import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -406,6 +409,9 @@ function RequestRow({
   onCancel?: () => void;
 }) {
   const verified = incoming ? request.from_verified : request.to_verified;
+  const [reportOpen, setReportOpen] = useState(false);
+  const otherUserId = incoming ? request.from_user_id : request.to_user_id;
+  const otherName = incoming ? request.from_name : request.to_name;
 
   return (
     <GlassCard
@@ -460,56 +466,105 @@ function RequestRow({
         )}
       </div>
 
-      {incoming && request.status === "pending" && onRespond && (
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
-            disabled={busy}
-            onClick={() => onRespond(request, "accepted")}
-          >
-            {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Check className="size-3.5" aria-hidden="true" />
-            )}
-            Accept
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-full"
-            disabled={busy}
-            onClick={() => onRespond(request, "declined")}
-          >
-            <X className="size-3.5" aria-hidden="true" /> Decline
-          </Button>
-        </div>
-      )}
-      {!incoming && (request.status === "pending" || request.status === "accepted") && (
-        <div className="flex items-center gap-2">
-          {request.status === "accepted" && (
-            <Badge
-              variant="secondary"
-              className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="icon-sm"
+          variant="ghost"
+          aria-label={`Report ${otherName}`}
+          title={`Report ${otherName}`}
+          onClick={() => setReportOpen(true)}
+          className="rounded-full"
+        >
+          <Flag className="size-3.5" aria-hidden="true" />
+        </Button>
+
+        {incoming && request.status === "pending" && onRespond && (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+              disabled={busy}
+              onClick={() => onRespond(request, "accepted")}
             >
-              Carpool confirmed
-            </Badge>
-          )}
-          {onCancel && (
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Check className="size-3.5" aria-hidden="true" />
+              )}
+              Accept
+            </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-8 rounded-full text-xs"
+              className="rounded-full"
               disabled={busy}
-              onClick={onCancel}
+              onClick={() => onRespond(request, "declined")}
             >
-              <X className="size-3.5" aria-hidden="true" />
-              Cancel
+              <X className="size-3.5" aria-hidden="true" /> Decline
             </Button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+        {incoming && request.status === "accepted" && (
+          <div className="flex items-center gap-2">
+            <Button
+              asChild
+              size="sm"
+              className="h-8 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+            >
+              <Link href={request.chat_id ? `/messages?chatId=${request.chat_id}` : "/messages"}>
+                <MessageSquare className="size-3.5" aria-hidden="true" />
+                Chat
+              </Link>
+            </Button>
+          </div>
+        )}
+        {!incoming && (request.status === "pending" || request.status === "accepted") && (
+          <div className="flex items-center gap-2">
+            {request.status === "accepted" && (
+              <>
+                <Badge
+                  variant="secondary"
+                  className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                >
+                  Carpool confirmed
+                </Badge>
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-8 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+                >
+                  <Link href={request.chat_id ? `/messages?chatId=${request.chat_id}` : "/messages"}>
+                    <MessageSquare className="size-3.5" aria-hidden="true" />
+                    Chat
+                  </Link>
+                </Button>
+              </>
+            )}
+            {onCancel && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 rounded-full text-xs"
+                disabled={busy}
+                onClick={onCancel}
+              >
+                <X className="size-3.5" aria-hidden="true" />
+                Cancel
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        targetUserId={otherUserId}
+        targetName={otherName}
+        sourceType="profile"
+        tripId={request.trip_id}
+      />
     </GlassCard>
   );
 }

@@ -24,6 +24,7 @@ from auth import (
 from database import get_db
 from hyperverge_service import verify_dl_pending_token, verify_dl_verification_token
 from models import Area, College, DriverVerification, OtpCode, Trip, User, UserSession, utcnow_naive
+from moderation import banned_login_message, is_user_restricted
 from schemas import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -383,6 +384,8 @@ def signup(
     )
     db.add(user)
     db.flush()
+    from models import UserStatus
+    db.add(UserStatus(user_id=user.id, status="active", needs_admin_review=False))
 
     if dl_token_jti:
         dv = (
@@ -485,6 +488,19 @@ def login(
             status_code=403,
             detail="Demo accounts are disabled when DEMO_MODE is false.",
         )
+
+    restricted, user_st = is_user_restricted(db, user.id)
+    if restricted and user_st is not None:
+        msg = banned_login_message(user_st)
+        write_audit_log(
+            db,
+            "banned_login_attempt",
+            user_id=user.id,
+            request=request,
+            details=f"Blocked {user_st.status} login ({user_st.ban_reason_category})",
+        )
+        db.commit()
+        raise HTTPException(status_code=403, detail=msg)
 
     # Clear failed counter & transparently upgrade legacy PBKDF2 hash to Argon2id
     user.failed_login_attempts = 0
@@ -600,6 +616,11 @@ def refresh_session(
     if user.is_demo and not config.DEMO_MODE:
         clear_auth_cookies(response)
         raise HTTPException(status_code=403, detail="Demo mode disabled")
+
+    restricted, user_st = is_user_restricted(db, user.id)
+    if restricted and user_st is not None:
+        clear_auth_cookies(response)
+        raise HTTPException(status_code=403, detail=banned_login_message(user_st))
 
     # Rotate: create replacement session inside the same family and revoke old session
     token_res = _issue_session_and_tokens(

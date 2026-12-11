@@ -1,17 +1,20 @@
 "use client";
 
 import {
+  AlertTriangle,
   Bell,
   Bus,
   Clock,
   Compass,
+  Flag,
   GraduationCap,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Map as MapIcon,
   Menu,
+  MessagesSquare,
   Route,
-  Send,
   Shield,
   UserRound,
   Users,
@@ -43,12 +46,17 @@ import {
 import { api } from "@/lib/api";
 import { formatClock, formatDateLabel } from "@/lib/format";
 import type {
+  AdminReportsResponse,
+  ChatListResponse,
+  ChatSummary,
   CollegeItem,
   PublishedRide,
   PublishedRidesResponse,
   RequestItem,
   RequestsList,
   User,
+  UserNoticeItem,
+  UserWarningItem,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +64,7 @@ const MOBILE_BOTTOM_TABS = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/planner", label: "Commute", icon: Route },
   { href: "/map", label: "Map", icon: MapIcon },
-  { href: "/requests", label: "Requests", icon: Send },
+  { href: "/requests", label: "Requests", icon: Inbox },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -121,8 +129,10 @@ function activeIdFromPath(pathname: string): string {
   if (pathname.startsWith("/planner")) return "planner";
   if (pathname.startsWith("/map")) return "map";
   if (pathname.startsWith("/requests")) return "requests";
+  if (pathname.startsWith("/messages")) return "messages";
   if (pathname.startsWith("/profile")) return "profile";
   if (pathname.startsWith("/future")) return "future";
+  if (pathname.startsWith("/admin/reports")) return "admin-reports";
   if (pathname.startsWith("/admin")) return "admin";
   return "dashboard";
 }
@@ -135,24 +145,126 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [unreadChats, setUnreadChats] = useState<ChatSummary[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [matchingRides, setMatchingRides] = useState<PublishedRide[]>([]);
   const [incomingNotifs, setIncomingNotifs] = useState<RequestItem[]>([]);
   const [newRideIds, setNewRideIds] = useState<Set<number>>(new Set());
+  const [activeWarnings, setActiveWarnings] = useState<UserWarningItem[]>([]);
+  const [userNotices, setUserNotices] = useState<UserNoticeItem[]>([]);
+  const [adminReportAlert, setAdminReportAlert] = useState<{
+    newReports: number;
+    autoBannedReviews: number;
+    recentReports: Array<{
+      id: number;
+      reportedName: string;
+      reason: string;
+      sourceLabel: string;
+      autoBanned: boolean;
+    }>;
+  }>({ newReports: 0, autoBannedReviews: 0, recentReports: [] });
   const seenIncomingRef = useRef<Set<number> | null>(null);
   const seenAcceptedRef = useRef<Set<number> | null>(null);
   const seenRideIdsRef = useRef<Set<number> | null>(null);
+  const seenChatMsgIdsRef = useRef<Map<number, number> | null>(null);
+  const seenNoticeIdsRef = useRef<Set<number> | null>(null);
+  const seenAdminReportIdsRef = useRef<Set<number> | null>(null);
+  const seenAutoBannedUserIdsRef = useRef<Set<number> | null>(null);
 
   const checkNotifications = useCallback(async () => {
     if (!user) return;
+    if (user.is_admin) {
+      try {
+        const repRes = await api.get<AdminReportsResponse>("/api/admin/reports");
+        const newRows = repRes.groups
+          .flatMap((g) => g.reports)
+          .filter((r) => r.status === "new");
+        const autoBannedGroups = repRes.groups.filter(
+          (g) => g.auto_banned && g.needs_admin_review
+        );
+        const autoUserSet = new Set(autoBannedGroups.map((g) => g.reported_user_id));
+
+        setAdminReportAlert({
+          newReports: repRes.new_reports_count,
+          autoBannedReviews: repRes.auto_banned_review_count,
+          recentReports: newRows.slice(0, 6).map((r) => ({
+            id: r.id,
+            reportedName: r.reported_user_name,
+            reason: r.reason,
+            sourceLabel: r.source_label,
+            autoBanned: autoUserSet.has(r.reported_user_id),
+          })),
+        });
+
+        if (seenAdminReportIdsRef.current === null) {
+          seenAdminReportIdsRef.current = new Set(newRows.map((r) => r.id));
+          seenAutoBannedUserIdsRef.current = new Set(autoUserSet);
+        } else {
+          for (const r of newRows) {
+            if (!seenAdminReportIdsRef.current.has(r.id)) {
+              seenAdminReportIdsRef.current.add(r.id);
+              toast.warning(`New safety report against ${r.reported_user_name}`, {
+                description: `${r.reason} · ${r.source_label}`,
+                action: {
+                  label: "Open Reports",
+                  onClick: () => router.push("/admin/reports"),
+                },
+              });
+            }
+          }
+          if (seenAutoBannedUserIdsRef.current) {
+            for (const g of autoBannedGroups) {
+              if (!seenAutoBannedUserIdsRef.current.has(g.reported_user_id)) {
+                seenAutoBannedUserIdsRef.current.add(g.reported_user_id);
+                toast.error(`Auto-banned for review: ${g.reported_user_name}`, {
+                  description: `${g.active_unique_reporters} unique reporters reached ban threshold`,
+                  action: {
+                    label: "Review",
+                    onClick: () => router.push("/admin/reports"),
+                  },
+                });
+              }
+            }
+          }
+        }
+      } catch {
+        // ignore silent background poll errors
+      }
+      return;
+    }
+
     try {
       const pubParams = new URLSearchParams({ cross_college: "true" });
       if (user.college) pubParams.set("destination", user.college);
       if (user.home_area) pubParams.set("origin", user.home_area);
-      const [reqRes, pubRes] = await Promise.allSettled([
+      const [reqRes, pubRes, chatRes, warnRes, noticeRes] = await Promise.allSettled([
         api.get<RequestsList>("/api/requests"),
         api.get<PublishedRidesResponse>(`/api/trips/published?${pubParams.toString()}`),
+        api.get<ChatListResponse>("/api/chats"),
+        api.get<UserWarningItem[]>("/api/safety/warnings/active"),
+        api.get<UserNoticeItem[]>("/api/safety/notices"),
       ]);
+
+      if (warnRes.status === "fulfilled") {
+        setActiveWarnings(warnRes.value);
+      }
+
+      if (noticeRes.status === "fulfilled") {
+        const list = noticeRes.value || [];
+        setUserNotices(list);
+        const unread = list.filter((n) => !n.is_read);
+        if (seenNoticeIdsRef.current === null) {
+          seenNoticeIdsRef.current = new Set(unread.map((n) => n.id));
+        } else {
+          for (const n of unread) {
+            if (!seenNoticeIdsRef.current.has(n.id)) {
+              seenNoticeIdsRef.current.add(n.id);
+              toast.warning(n.title, { description: n.message });
+            }
+          }
+        }
+      }
 
       if (reqRes.status === "fulfilled") {
         const res = reqRes.value;
@@ -279,20 +391,71 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         }
       }
+
+      if (chatRes.status === "fulfilled") {
+        const chats = chatRes.value.chats || [];
+        setChatUnreadCount(chatRes.value.total_unread || 0);
+        setUnreadChats(chats.filter((c) => c.unread_count > 0 && c.status !== "blocked"));
+
+        const activeUrlChatId =
+          typeof window !== "undefined" && pathname.startsWith("/messages")
+            ? Number(new URLSearchParams(window.location.search).get("chatId") || "0")
+            : 0;
+
+        if (seenChatMsgIdsRef.current === null) {
+          const initial = new Map<number, number>();
+          for (const c of chats) {
+            if (c.last_message_id) initial.set(c.id, c.last_message_id);
+          }
+          seenChatMsgIdsRef.current = initial;
+        } else {
+          for (const c of chats) {
+            if (
+              c.status !== "blocked" &&
+              c.unread_count > 0 &&
+              c.last_message_id &&
+              c.last_sender_id !== user.id &&
+              seenChatMsgIdsRef.current.get(c.id) !== c.last_message_id
+            ) {
+              seenChatMsgIdsRef.current.set(c.id, c.last_message_id);
+              if (activeUrlChatId !== c.id) {
+                toast.info(`New message from ${c.other_name}`, {
+                  description: `${c.route_key} · ${c.ride_date ? `${formatDateLabel(c.ride_date)} · ` : ""}${formatClock(c.departure_time)}`,
+                  action: {
+                    label: "Open chat",
+                    onClick: () => router.push(`/messages?chatId=${c.id}`),
+                  },
+                });
+              }
+            } else if (c.last_message_id) {
+              seenChatMsgIdsRef.current.set(c.id, c.last_message_id);
+            }
+          }
+        }
+      }
     } catch {
       // ignore silent background poll errors
     }
-  }, [user, router]);
+  }, [user, pathname, router]);
 
   useEffect(() => {
     if (!user) {
       seenIncomingRef.current = null;
       seenAcceptedRef.current = null;
       seenRideIdsRef.current = null;
+      seenChatMsgIdsRef.current = null;
+      seenNoticeIdsRef.current = null;
+      seenAdminReportIdsRef.current = null;
+      seenAutoBannedUserIdsRef.current = null;
       setPendingCount(0);
+      setChatUnreadCount(0);
+      setUnreadChats([]);
       setMatchingRides([]);
       setIncomingNotifs([]);
       setNewRideIds(new Set());
+      setActiveWarnings([]);
+      setUserNotices([]);
+      setAdminReportAlert({ newReports: 0, autoBannedReviews: 0, recentReports: [] });
       return;
     }
     checkNotifications();
@@ -314,6 +477,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const groups: GlassNavGroup[] = useMemo(() => {
     if (isAdmin) {
+      const totalAdminAlerts =
+        adminReportAlert.newReports + adminReportAlert.autoBannedReviews;
       return [
         {
           label: "Administration",
@@ -323,6 +488,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               href: "/admin",
               label: "Admin Control",
               icon: <Shield />,
+            },
+            {
+              id: "admin-reports",
+              href: "/admin/reports",
+              label: totalAdminAlerts > 0 ? `Reports (${totalAdminAlerts})` : "Reports",
+              icon: <Flag />,
             },
           ],
         },
@@ -376,15 +547,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         label: "Connect",
         items: [
           {
+            id: "messages",
+            href: "/messages",
+            label: chatUnreadCount > 0 ? `Messages (${chatUnreadCount})` : "Messages",
+            icon: <MessagesSquare />,
+          },
+          {
             id: "requests",
             href: "/requests",
             label: pendingCount > 0 ? `My Requests (${pendingCount})` : "My Requests",
-            icon: <Send />,
+            icon: <Inbox />,
           },
         ],
       },
     ];
-  }, [isAdmin, pendingCount]);
+  }, [isAdmin, pendingCount, chatUnreadCount, adminReportAlert]);
 
   const activeId = activeIdFromPath(pathname);
 
@@ -397,9 +574,116 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.push(item.href);
   };
 
-  const unreadBadge = pendingCount + newRideIds.size;
+  async function dismissWarning(warningId: number) {
+    try {
+      await api.post(`/api/safety/warnings/${warningId}/acknowledge`, {});
+      setActiveWarnings((prev) => prev.filter((w) => w.id !== warningId));
+    } catch {
+      toast.error("Could not acknowledge warning");
+    }
+  }
 
-  const notificationControl = !isAdmin ? (
+  async function markNoticesRead() {
+    try {
+      await api.post("/api/safety/notices/read", {});
+      setUserNotices((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    } catch {
+      // ignore
+    }
+  }
+
+  const unreadUserNotices = userNotices.filter((n) => !n.is_read);
+  const unreadBadge = isAdmin
+    ? adminReportAlert.newReports + adminReportAlert.autoBannedReviews
+    : pendingCount + newRideIds.size + chatUnreadCount + unreadUserNotices.length;
+
+  const notificationControl = isAdmin ? (
+    <div className="relative">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Admin notifications"
+        title="Admin notifications"
+        aria-expanded={notifOpen}
+        onClick={() => setNotifOpen((prev) => !prev)}
+        className="relative"
+      >
+        <Bell className="size-5" aria-hidden="true" />
+        {unreadBadge > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-white">
+            {unreadBadge}
+          </span>
+        )}
+      </Button>
+
+      {notifOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setNotifOpen(false)}
+          />
+          <div
+            role="region"
+            aria-label="Admin notifications"
+            className="glass-card glass-card--highlight fixed right-4 top-14 z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 p-4 shadow-2xl md:right-8"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
+              <h2 className="font-display text-xs uppercase tracking-wider">
+                Safety Reports Alerts
+              </h2>
+              <Link
+                href="/admin/reports"
+                onClick={() => setNotifOpen(false)}
+                className="text-[11px] font-semibold lime-accent-text hover:underline"
+              >
+                Open Reports
+              </Link>
+            </div>
+            <div className="max-h-72 space-y-2 overflow-y-auto text-xs">
+              {adminReportAlert.autoBannedReviews > 0 && (
+                <Link
+                  href="/admin/reports"
+                  onClick={() => setNotifOpen(false)}
+                  className="block rounded-xl border border-destructive/50 bg-destructive/10 p-2.5 text-destructive"
+                >
+                  <p className="font-bold">
+                    {adminReportAlert.autoBannedReviews} auto-banned user(s) awaiting review
+                  </p>
+                </Link>
+              )}
+              {adminReportAlert.recentReports.length === 0 ? (
+                <p className="rounded-xl bg-secondary/40 px-2.5 py-2 text-[11px] text-muted-foreground">
+                  No new safety reports right now.
+                </p>
+              ) : (
+                adminReportAlert.recentReports.map((r) => (
+                  <Link
+                    key={r.id}
+                    href="/admin/reports"
+                    onClick={() => setNotifOpen(false)}
+                    className="block rounded-xl border border-border/70 bg-secondary/35 p-2.5 transition-colors hover:border-[var(--lime)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-semibold text-foreground">
+                        {r.reportedName}
+                      </span>
+                      <Badge variant="secondary" className="rounded-full text-[9px] capitalize">
+                        {r.reason}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                      {r.sourceLabel}
+                    </p>
+                  </Link>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  ) : (
     <div className="relative">
       <Button
         type="button"
@@ -509,6 +793,62 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               </div>
 
+              {unreadChats.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Unread messages ({chatUnreadCount})
+                  </p>
+                  {unreadChats.slice(0, 4).map((c) => (
+                    <Link
+                      key={c.id}
+                      href={`/messages?chatId=${c.id}`}
+                      onClick={() => setNotifOpen(false)}
+                      className="block rounded-xl border border-[var(--lime)]/70 bg-[var(--lime)]/10 p-2.5 transition-colors hover:border-[var(--lime)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold text-foreground">
+                          {c.other_name}
+                        </span>
+                        <Badge className="rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
+                          {c.unread_count} new
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {c.route_key} ·{" "}
+                        {c.ride_date ? `${formatDateLabel(c.ride_date)} · ` : ""}
+                        {formatClock(c.departure_time)}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              {unreadUserNotices.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Safety &amp; Ride Updates ({unreadUserNotices.length})
+                    </p>
+                    <button
+                      type="button"
+                      onClick={markNoticesRead}
+                      className="text-[10px] font-semibold text-muted-foreground hover:text-foreground"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  {unreadUserNotices.slice(0, 4).map((notice) => (
+                    <div
+                      key={notice.id}
+                      className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px]"
+                    >
+                      <p className="font-semibold text-foreground">{notice.title}</p>
+                      <p className="mt-0.5 text-muted-foreground">{notice.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {incomingNotifs.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -537,7 +877,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </>
       )}
     </div>
-  ) : null;
+  );
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
@@ -706,6 +1046,39 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 md:pb-12 lg:px-8">
+          {!isAdmin && activeWarnings.length > 0 && (
+            <div className="mb-5 space-y-2" role="region" aria-label="Account safety warnings">
+              {activeWarnings.map((w) => (
+                <div
+                  key={w.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-500/50 bg-amber-500/12 px-4 py-3 text-xs sm:flex-row sm:items-center"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle
+                      className="mt-0.5 size-4 shrink-0 text-amber-500"
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-0.5">
+                      <p className="font-bold uppercase tracking-wide text-amber-600 dark:text-amber-300">
+                        Account Warning {w.reason ? `(${w.reason})` : ""}
+                      </p>
+                      <p className="text-foreground">{w.message}</p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => dismissWarning(w.id)}
+                    className="shrink-0 rounded-full text-xs"
+                  >
+                    I understand
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div key={pathname} className="cb-page-enter">
             {children}
           </div>

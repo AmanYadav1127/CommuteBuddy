@@ -87,5 +87,33 @@
     "source": "Approximate CO2 kg per passenger-km (placeholder estimate - verify)",
     "data_badge": "Estimate",
     "last_verified": null
+  },
+  "chat": {
+    "max_message_length": 500,
+    "rate_limit_messages": 20,
+    "rate_limit_window_seconds": 60,
+    "read_only_grace_days": 2,
+    "source": "Chat safety limits: max length, per-minute spam limit, post-ride grace window before archiving",
+    "data_badge": "Assumed",
+    "last_verified": null
+  },
+  "moderation": {
+    "warning_threshold_unique_reporters": 5,
+    "auto_ban_threshold_unique_reporters": 15,
+    "report_expiry_days": 90,
+    "max_reports_per_day": 10,
+    "max_note_length": 500,
+    "reasons": [
+      "harassment",
+      "unsafe behaviour",
+      "fake profile",
+      "no-show",
+      "spam",
+      "other"
+    ],
+    "admin_contact": "admin@commutebuddy.in",
+    "source": "Safety reporting & moderation thresholds (5 unique reporters = warning, 15 = auto-ban, 90-day expiry)",
+    "data_badge": "Assumed",
+    "last_verified": null
   }
 }

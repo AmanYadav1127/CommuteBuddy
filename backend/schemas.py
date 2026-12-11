@@ -74,6 +74,8 @@ class AdminUserOut(BaseModel):
     is_demo: bool = False
     failed_login_attempts: int = 0
     is_locked: bool = False
+    account_status: str = "active"
+    ban_type: Optional[str] = None
     created_at: Optional[datetime] = None
 
 
@@ -241,7 +243,7 @@ class AuditLogOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Safety (Report / Block)
+# Safety (Report / Block / Warnings / Admin Moderation)
 # ---------------------------------------------------------------------------
 class BlockRequest(BaseModel):
     user_id: int
@@ -249,8 +251,111 @@ class BlockRequest(BaseModel):
 
 class ReportRequest(BaseModel):
     user_id: int
-    reason: str = Field(min_length=3, max_length=120)
+    reason: str = Field(min_length=2, max_length=64)
     details: Optional[str] = Field(default=None, max_length=1000)
+    source_type: Literal["ride", "chat", "profile"] = "profile"
+    trip_id: Optional[int] = Field(default=None, ge=1)
+    chat_id: Optional[int] = Field(default=None, ge=1)
+
+
+class UserWarningOut(BaseModel):
+    id: int
+    source: str
+    reason: Optional[str] = None
+    message: str
+    report_count_snapshot: int = 0
+    seen_at: Optional[datetime] = None
+    acknowledged_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class UserNoticeOut(BaseModel):
+    id: int
+    kind: str
+    title: str
+    message: str
+    is_read: bool = False
+    created_at: datetime
+
+
+class AdminActionNotePayload(BaseModel):
+    note: str = Field(min_length=2, max_length=500)
+
+
+class AdminWarnPayload(BaseModel):
+    note: str = Field(min_length=2, max_length=500)
+    reason: Optional[str] = Field(default=None, max_length=64)
+    report_id: Optional[int] = Field(default=None, ge=1)
+
+
+class AdminBanPayload(BaseModel):
+    reason_category: str = Field(min_length=2, max_length=64)
+    note: str = Field(min_length=2, max_length=500)
+    report_id: Optional[int] = Field(default=None, ge=1)
+
+
+class AdminReportRowOut(BaseModel):
+    id: int
+    reported_user_id: int
+    reported_user_name: str
+    reported_user_email: str
+    reporter_id: int
+    reporter_name: str
+    reporter_email: str
+    reason: str
+    details: Optional[str] = None
+    source_type: str = "profile"
+    trip_id: Optional[int] = None
+    chat_id: Optional[int] = None
+    source_label: str = "Profile"
+    status: str = "new"
+    admin_note: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    reset_by_unban_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class AdminActionHistoryOut(BaseModel):
+    id: int
+    admin_id: Optional[int] = None
+    admin_name: str
+    target_user_id: int
+    report_id: Optional[int] = None
+    action: str
+    note: str
+    created_at: datetime
+
+
+class AdminReportedUserGroupOut(BaseModel):
+    reported_user_id: int
+    reported_user_name: str
+    reported_user_email: str
+    reported_user_college: str
+    account_status: str = "active"
+    ban_type: Optional[str] = None
+    ban_reason_category: Optional[str] = None
+    ban_note: Optional[str] = None
+    needs_admin_review: bool = False
+    auto_banned: bool = False
+    banned_at: Optional[datetime] = None
+    total_reports: int = 0
+    unique_reporters: int = 0
+    active_reports: int = 0
+    active_unique_reporters: int = 0
+    new_reports_count: int = 0
+    latest_report_at: datetime
+    reports: List[AdminReportRowOut] = []
+    recent_actions: List[AdminActionHistoryOut] = []
+
+
+class AdminReportsResponse(BaseModel):
+    warning_threshold: int
+    auto_ban_threshold: int
+    report_expiry_days: int
+    new_reports_count: int
+    auto_banned_review_count: int
+    total_matching_reports: int
+    groups: List[AdminReportedUserGroupOut] = []
 
 
 # ---------------------------------------------------------------------------
@@ -339,6 +444,26 @@ class PublishedTripInSentOut(BaseModel):
     created_at: datetime
 
 
+class FareBreakdownRow(BaseModel):
+    people: int
+    per_person: int
+    rounded: bool = False
+    is_current: bool = False
+    is_full: bool = False
+
+
+class FareBreakdownOut(BaseModel):
+    total_fare: int
+    max_people: int
+    confirmed_people: int
+    best_case_per_person: int
+    current_per_person: int
+    any_rounded: bool = False
+    share_note: str
+    rounding_note: Optional[str] = None
+    rows: List[FareBreakdownRow] = []
+
+
 class PublishedRideOut(BaseModel):
     trip_id: int
     user_id: int
@@ -366,10 +491,17 @@ class PublishedRideOut(BaseModel):
     seats_available: int = 1
     fuel_cost: Optional[float] = None
     cost_split: int = 0
+    total_fare: int = 0
+    max_people: int = 1
+    confirmed_people: int = 1
+    fare_badge: str = "Estimate"
+    fare_source: Optional[str] = None
+    fare_breakdown: Optional["FareBreakdownOut"] = None
     request_status: str = "none"
     partner_phone: Optional[str] = None
     matches_user_origin: bool = False
     is_demo: bool = False
+    chat_id: Optional[int] = None
     created_at: Optional[datetime] = None
 
 
@@ -417,6 +549,7 @@ class RouteOption(BaseModel):
     travel_together_note: Optional[str] = None
     data_badge: str = "Estimate"
     source: str = "placeholder estimate - verify"
+    fare_breakdown: Optional[FareBreakdownOut] = None
 
 
 class RouteCompareResponse(BaseModel):
@@ -471,12 +604,18 @@ class MatchOut(BaseModel):
     cost_split: int
     cab_total: int
     seats: int
+    max_people: int = 1
+    confirmed_people: int = 1
+    fare_badge: str = "Estimate"
+    fare_source: Optional[str] = None
+    fare_breakdown: Optional[FareBreakdownOut] = None
     role: str = "rider"
     vehicle_type: Optional[str] = None
     seats_available: int = 1
     fuel_cost: Optional[float] = None
     has_pending_request: bool = False
     request_status: str = "none"
+    chat_id: Optional[int] = None
 
 
 class MatchResponse(BaseModel):
@@ -543,6 +682,7 @@ class RequestOut(BaseModel):
     partner_phone: Optional[str] = None
     status: str
     message: Optional[str] = None
+    chat_id: Optional[int] = None
     created_at: datetime
 
 
@@ -696,3 +836,71 @@ class DashboardResponse(BaseModel):
     summary: DashboardSummary
     recent_matches: List[MatchOut]
     peak_hours: List[PeakHour]
+
+
+# ---------------------------------------------------------------------------
+# Ride Chat & Messages
+# ---------------------------------------------------------------------------
+class ChatMessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+    ride_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ChatMessageOut(BaseModel):
+    id: int
+    chat_id: int
+    sender_id: int
+    sender_name: str
+    is_mine: bool
+    ride_date: Optional[str] = None
+    body: str
+    created_at: datetime
+    is_read: bool
+
+
+class ChatSummaryOut(BaseModel):
+    id: int
+    ride_id: Optional[int] = None
+    publisher_id: int
+    rider_id: int
+    other_user_id: int
+    other_name: str
+    other_verified: bool = False
+    is_other_college: bool = False
+    college_short_name: Optional[str] = None
+    pickup_area: str
+    drop_area: str
+    route_key: str
+    ride_date: Optional[str] = None
+    accepted_dates: List[str] = []
+    departure_time: str
+    is_recurring: bool = False
+    days_of_week: List[str] = []
+    status: str
+    readonly_reason: Optional[str] = None
+    is_writable: bool = True
+    last_message: Optional[str] = None
+    last_message_at: Optional[datetime] = None
+    last_message_id: Optional[int] = None
+    last_sender_id: Optional[int] = None
+    unread_count: int = 0
+    total_fare: int = 0
+    fare_badge: str = "Estimate"
+    fare_breakdown: Optional[FareBreakdownOut] = None
+    created_at: datetime
+
+
+class ChatListResponse(BaseModel):
+    chats: List[ChatSummaryOut]
+    total_unread: int = 0
+
+
+class ChatDetailOut(BaseModel):
+    chat: ChatSummaryOut
+    messages: List[ChatMessageOut]
+    max_message_length: int = 500
+
+
+class ChatReportCreate(BaseModel):
+    reason: str = Field(min_length=3, max_length=120)
+    details: Optional[str] = Field(default=None, max_length=500)

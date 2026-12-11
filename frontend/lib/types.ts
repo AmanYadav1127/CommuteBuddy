@@ -152,7 +152,93 @@ export interface AdminUserItem {
   is_demo: boolean;
   failed_login_attempts: number;
   is_locked: boolean;
+  account_status?: string;
+  ban_type?: string | null;
   created_at?: string | null;
+}
+
+export interface UserWarningItem {
+  id: number;
+  source: string;
+  reason: string | null;
+  message: string;
+  report_count_snapshot: number;
+  seen_at: string | null;
+  acknowledged_at: string | null;
+  created_at: string;
+}
+
+export interface UserNoticeItem {
+  id: number;
+  kind: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface AdminReportRow {
+  id: number;
+  reported_user_id: number;
+  reported_user_name: string;
+  reported_user_email: string;
+  reporter_id: number;
+  reporter_name: string;
+  reporter_email: string;
+  reason: string;
+  details: string | null;
+  source_type: "ride" | "chat" | "profile" | string;
+  trip_id: number | null;
+  chat_id: number | null;
+  source_label: string;
+  status: "new" | "reviewed" | "dismissed" | "action_taken" | string;
+  admin_note: string | null;
+  reviewed_at: string | null;
+  reset_by_unban_at: string | null;
+  created_at: string;
+}
+
+export interface AdminActionHistoryItem {
+  id: number;
+  admin_id: number | null;
+  admin_name: string;
+  target_user_id: number;
+  report_id: number | null;
+  action: string;
+  note: string;
+  created_at: string;
+}
+
+export interface AdminReportedUserGroup {
+  reported_user_id: number;
+  reported_user_name: string;
+  reported_user_email: string;
+  reported_user_college: string;
+  account_status: string;
+  ban_type: string | null;
+  ban_reason_category: string | null;
+  ban_note: string | null;
+  needs_admin_review: boolean;
+  auto_banned: boolean;
+  banned_at: string | null;
+  total_reports: number;
+  unique_reporters: number;
+  active_reports: number;
+  active_unique_reporters: number;
+  new_reports_count: number;
+  latest_report_at: string;
+  reports: AdminReportRow[];
+  recent_actions: AdminActionHistoryItem[];
+}
+
+export interface AdminReportsResponse {
+  warning_threshold: number;
+  auto_ban_threshold: number;
+  report_expiry_days: number;
+  new_reports_count: number;
+  auto_banned_review_count: number;
+  total_matching_reports: number;
+  groups: AdminReportedUserGroup[];
 }
 
 export interface College {
@@ -188,6 +274,26 @@ export interface Trip {
   created_at: string;
 }
 
+export interface FareBreakdownRow {
+  people: number;
+  per_person: number;
+  rounded: boolean;
+  is_current: boolean;
+  is_full: boolean;
+}
+
+export interface FareBreakdown {
+  total_fare: number;
+  max_people: number;
+  confirmed_people: number;
+  best_case_per_person: number;
+  current_per_person: number;
+  any_rounded: boolean;
+  share_note: string;
+  rounding_note?: string | null;
+  rows: FareBreakdownRow[];
+}
+
 export interface RouteOption {
   mode: string;
   label: string;
@@ -204,6 +310,7 @@ export interface RouteOption {
   travel_together_note?: string | null;
   data_badge: string;
   source: string;
+  fare_breakdown?: FareBreakdown | null;
 }
 
 export interface TransitStop {
@@ -285,12 +392,18 @@ export interface Match {
   cost_split: number;
   cab_total: number;
   seats: number;
+  max_people?: number;
+  confirmed_people?: number;
+  fare_badge?: string;
+  fare_source?: string | null;
+  fare_breakdown?: FareBreakdown | null;
   role?: "rider" | "driver" | string;
   vehicle_type?: string | null;
   seats_available?: number;
   fuel_cost?: number | null;
   has_pending_request: boolean;
   request_status: "none" | "pending" | "accepted" | "declined";
+  chat_id?: number | null;
 }
 
 export interface MatchResponse {
@@ -326,8 +439,9 @@ export interface RequestItem {
   from_verified: boolean;
   to_verified: boolean;
   partner_phone: string | null;
-  status: "pending" | "accepted" | "declined";
+  status: "pending" | "accepted" | "declined" | "cancelled";
   message: string | null;
+  chat_id?: number | null;
   created_at: string;
 }
 
@@ -393,10 +507,17 @@ export interface PublishedRide {
   seats_available: number;
   fuel_cost: number | null;
   cost_split: number;
+  total_fare?: number;
+  max_people?: number;
+  confirmed_people?: number;
+  fare_badge?: string;
+  fare_source?: string | null;
+  fare_breakdown?: FareBreakdown | null;
   request_status: string;
   partner_phone: string | null;
   matches_user_origin: boolean;
   is_demo?: boolean;
+  chat_id?: number | null;
   created_at?: string | null;
 }
 
@@ -406,6 +527,61 @@ export interface RouteGroup {
   drop_area: string;
   count: number;
   rides: PublishedRide[];
+}
+
+export interface ChatMessageItem {
+  id: number;
+  chat_id: number;
+  sender_id: number;
+  sender_name: string;
+  is_mine: boolean;
+  ride_date?: string | null;
+  body: string;
+  created_at: string;
+  is_read: boolean;
+}
+
+export interface ChatSummary {
+  id: number;
+  ride_id: number | null;
+  publisher_id: number;
+  rider_id: number;
+  other_user_id: number;
+  other_name: string;
+  other_verified: boolean;
+  is_other_college: boolean;
+  college_short_name: string | null;
+  pickup_area: string;
+  drop_area: string;
+  route_key: string;
+  ride_date?: string | null;
+  accepted_dates: string[];
+  departure_time: string;
+  is_recurring: boolean;
+  days_of_week: string[];
+  status: "active" | "read_only" | "cancelled" | "blocked" | "archived" | string;
+  readonly_reason?: string | null;
+  is_writable: boolean;
+  last_message?: string | null;
+  last_message_at?: string | null;
+  last_message_id?: number | null;
+  last_sender_id?: number | null;
+  unread_count: number;
+  total_fare?: number;
+  fare_badge?: string;
+  fare_breakdown?: FareBreakdown | null;
+  created_at: string;
+}
+
+export interface ChatListResponse {
+  chats: ChatSummary[];
+  total_unread: number;
+}
+
+export interface ChatDetailResponse {
+  chat: ChatSummary;
+  messages: ChatMessageItem[];
+  max_message_length: number;
 }
 
 export interface PublishedRidesResponse {

@@ -6,6 +6,7 @@ import {
   Clock,
   Edit3,
   Eye,
+  Flag,
   GitMerge,
   Loader2,
   RefreshCw,
@@ -18,6 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -289,6 +291,11 @@ export default function AdminCollegesPage() {
         title="Admin — Colleges"
         description="Approve user-submitted colleges, edit coordinates/domains, or merge duplicates."
       >
+        <Button asChild size="sm" className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]">
+          <Link href="/admin/reports">
+            <Flag className="size-4" aria-hidden="true" /> Open Reports
+          </Link>
+        </Button>
         <Button
           variant="outline"
           size="sm"
@@ -523,6 +530,16 @@ export default function AdminCollegesPage() {
                           {u.is_locked && (
                             <Badge variant="destructive" className="rounded-full text-[10px]">
                               Locked
+                            </Badge>
+                          )}
+                          {(u.account_status === "banned" || u.account_status === "suspended") && (
+                            <Badge variant="destructive" className="rounded-full text-[10px] capitalize">
+                              {u.account_status}
+                            </Badge>
+                          )}
+                          {u.account_status === "warned" && (
+                            <Badge className="rounded-full bg-amber-500/20 text-[10px] text-amber-700 dark:text-amber-300">
+                              Warned
                             </Badge>
                           )}
                           {u.is_demo && (
