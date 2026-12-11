@@ -262,21 +262,23 @@ export function AreaAutocomplete({
                   type="button"
                   role="option"
                   aria-selected={selected}
-                  onMouseDown={(e) => {
+                  onMouseDown={async (e) => {
                     e.preventDefault();
+                    setQuery(item.label);
+                    setOpen(false);
                     if (item.isLive && item.lat && item.lng) {
-                      api
-                        .post("/api/areas/ensure", {
+                      try {
+                        await api.post("/api/areas/ensure", {
                           name: item.value,
                           lat: item.lat,
                           lng: item.lng,
                           corridor: item.corridor || "Bengaluru",
-                        })
-                        .catch(() => undefined);
+                        });
+                      } catch {
+                        // ignore ensure failure
+                      }
                     }
                     onChange(item.value);
-                    setQuery(item.label);
-                    setOpen(false);
                   }}
                   className={cn(
                     "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors",

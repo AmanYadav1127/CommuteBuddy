@@ -7,9 +7,7 @@ import {
   Bus,
   Car,
   CheckCircle2,
-  KeyRound,
   Loader2,
-  MailCheck,
   PlusCircle,
   ShieldCheck,
   UserPlus,
@@ -47,7 +45,6 @@ import type {
   Area,
   CollegeItem,
   DlVerifyResponse,
-  OtpResponse,
   ParsedEmailInfo,
 } from "@/lib/types";
 
@@ -61,8 +58,6 @@ export default function SignupPage() {
   const [addCollegeMode, setAddCollegeMode] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [otpLoading, setOtpLoading] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedEmailInfo | null>(null);
   const [hasVehicle, setHasVehicle] = useState<boolean>(false);
@@ -73,7 +68,6 @@ export default function SignupPage() {
     name: "",
     email: "",
     password: "",
-    otp_code: "",
     college_id: "",
     branch: "CS",
     semester: "1",
@@ -81,6 +75,7 @@ export default function SignupPage() {
     usual_departure: "08:15",
     preferred_gender: "any",
     phone: "",
+    phone_visible: false,
     emergency_contact: "",
   });
 
@@ -146,29 +141,6 @@ export default function SignupPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  async function sendOtp() {
-    if (!form.email.includes("@")) {
-      toast.error("Enter a valid email address first");
-      return;
-    }
-    setOtpLoading(true);
-    setFormError(null);
-    try {
-      const res = await api.post<OtpResponse>("/api/auth/request-otp", {
-        email: form.email,
-      });
-      setOtpSent(true);
-      setParsed(res.parsed);
-      toast.success("OTP generated — check your backend terminal console.");
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : "Failed to send OTP";
-      setFormError(msg);
-      toast.error(msg);
-    } finally {
-      setOtpLoading(false);
-    }
-  }
-
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
@@ -185,11 +157,6 @@ export default function SignupPage() {
       toast.error("Please choose your home area");
       return;
     }
-    if (!otpSent || !form.otp_code.trim()) {
-      setFormError("Please request and enter the 6-digit email OTP first");
-      toast.error("Please request and enter the 6-digit email OTP first");
-      return;
-    }
     if (addCollegeMode && !newCollege.name.trim()) {
       setFormError("Enter your college name or pick an existing college");
       toast.error("Enter your college name or pick an existing college");
@@ -201,7 +168,6 @@ export default function SignupPage() {
         name: form.name,
         email: form.email,
         password: form.password,
-        otp_code: form.otp_code.trim(),
         college_id:
           parsed?.is_college_email || addCollegeMode
             ? undefined
@@ -213,6 +179,7 @@ export default function SignupPage() {
         usual_departure: form.usual_departure,
         preferred_gender: form.preferred_gender,
         phone: form.phone || undefined,
+        phone_visible: form.phone_visible,
         emergency_contact: form.emergency_contact || undefined,
         has_vehicle: hasVehicle,
         dl_verification_token:
@@ -286,34 +253,16 @@ export default function SignupPage() {
           )}
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
-              <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="email">Email (College or Personal)</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="1rv23cs045@rvce.edu.in or name@gmail.com"
-                    value={form.email}
-                    onChange={(e) => {
-                      update("email", e.target.value);
-                      setOtpSent(false);
-                    }}
-                    required
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={sendOtp}
-                  disabled={otpLoading || !form.email.includes("@")}
-                >
-                  {otpLoading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <MailCheck className="size-4" />
-                  )}
-                  {otpSent ? "Resend OTP" : "Send OTP"}
-                </Button>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email (College or Personal)</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="1rv23cs045@rvce.edu.in or name@gmail.com"
+                  value={form.email}
+                  onChange={(e) => update("email", e.target.value)}
+                  required
+                />
               </div>
 
               {parsed && (
@@ -348,25 +297,6 @@ export default function SignupPage() {
                       </span>
                     </>
                   )}
-                </div>
-              )}
-
-              {otpSent && (
-                <div className="space-y-1.5 pt-1">
-                  <Label htmlFor="otp">
-                    Enter 6-digit Email OTP (printed in backend console in dev)
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
-                    <Input
-                      id="otp"
-                      placeholder="123456"
-                      className="tabular-nums"
-                      value={form.otp_code}
-                      onChange={(e) => update("otp_code", e.target.value)}
-                      required
-                    />
-                  </div>
                 </div>
               )}
             </div>
@@ -569,13 +499,26 @@ export default function SignupPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="phone">Phone (hidden until request accepted)</Label>
+                <Label htmlFor="phone">Phone (hidden by default)</Label>
                 <Input
                   id="phone"
                   placeholder="9876543210"
                   value={form.phone}
                   onChange={(e) => update("phone", e.target.value)}
                 />
+                <label className="mt-1 flex cursor-pointer items-start gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={form.phone_visible}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, phone_visible: e.target.checked }))
+                    }
+                    className="mt-0.5 size-3.5 rounded border-border accent-[var(--lime)]"
+                  />
+                  <span>
+                    Allow accepted carpool riders to view my phone number
+                  </span>
+                </label>
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">

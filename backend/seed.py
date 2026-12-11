@@ -90,7 +90,7 @@ def seed_areas(db) -> dict:
     return area_map
 
 
-def seed_users_and_trips(db, area_map: dict) -> list[User]:
+def seed_users_and_trips(db, area_map: dict, include_demo: bool = False) -> list[User]:
     colleges_by_short = {c.short_name: c for c in db.query(College).all()}
     mvit = colleges_by_short.get("MVIT")
 
@@ -139,6 +139,10 @@ def seed_users_and_trips(db, area_map: dict) -> list[User]:
                     is_active=True,
                 )
             )
+
+    if not include_demo:
+        db.commit()
+        return []
 
     created_users = []
     for short_name, students in DEMO_STUDENTS_BY_COLLEGE.items():
@@ -275,20 +279,18 @@ def seed_requests(db) -> None:
     print(f"  carpool requests: {len(reqs)}")
 
 
-def seed() -> None:
+def seed(include_demo: bool = False) -> None:
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        print("[seed] Seeding CommuteBuddy multi-college demo data...")
+        print("[seed] Seeding CommuteBuddy colleges, areas, and admin...")
         col_info = seed_colleges_from_config(db)
         print(f"  colleges        : {db.query(College).count()} (newly added {col_info['created']})")
         area_map = seed_areas(db)
-        seed_users_and_trips(db, area_map)
-        seed_requests(db)
+        seed_users_and_trips(db, area_map, include_demo=include_demo)
+        if include_demo:
+            seed_requests(db)
         print("[seed] Done.")
-        print(f"       MVIT demo  : {DEMO_PRIMARY_EMAIL} / {DEMO_PASSWORD}")
-        print(f"       RVCE demo  : 1rv23cs001@rvce.edu.in / {DEMO_PASSWORD}")
-        print(f"       BMSCE demo : 1bm23cs001@bmsce.ac.in / {DEMO_PASSWORD}")
         print(f"       Admin      : {ADMIN_EMAIL} / {ADMIN_PASSWORD}")
     finally:
         db.close()

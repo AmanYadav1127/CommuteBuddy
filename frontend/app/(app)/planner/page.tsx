@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Suspense,
   useCallback,
@@ -98,6 +98,21 @@ const TAG_STYLES: Record<string, string> = {
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const VEHICLE_MAX_SEATS: Record<string, number> = {
+  bike: 1,
+  auto: 3,
+  cab: 4,
+  car: 4,
+};
+
+function nowHHMMLocal(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function isSamePlace(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
 const SHARED_TILTS = [-1.6, 0.8, -1.0];
 const SOLO_TILTS = [-1.2, 1.4, -0.8];
 
@@ -115,6 +130,7 @@ function mapRouteModeToVehicle(mode: string): "car" | "cab" | "auto" | "bike" {
 function CommuteHubInner() {
   const { user, refresh } = useAuth();
   const [dlModalOpen, setDlModalOpen] = useState(false);
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<string>(
@@ -123,16 +139,22 @@ function CommuteHubInner() {
 
   useEffect(() => {
     const tab = searchParams.get("tab");
-    if (tab === "routes" || tab === "matches" || tab === "best-time") {
-      setActiveTab(tab);
-    }
+    setActiveTab(tab === "matches" || tab === "best-time" ? tab : "routes");
   }, [searchParams]);
+
+  const handleTabChange = (nextTab: string) => {
+    setActiveTab(nextTab);
+    router.replace(
+      nextTab === "routes" ? "/planner" : `/planner?tab=${nextTab}`,
+      { scroll: false }
+    );
+  };
 
   const [areas, setAreas] = useState<Area[]>([]);
   const [form, setForm] = useState({
     home_area: "",
     destination_area: "",
-    departure_time: "08:15",
+    departure_time: nowHHMMLocal(),
     date: todayIso(),
     rain: false,
   });
@@ -144,7 +166,7 @@ function CommuteHubInner() {
   const [error, setError] = useState<string | null>(null);
 
   // Carpool Matches & Requests state
-  const [crossCollege, setCrossCollege] = useState(false);
+  const [crossCollege, setCrossCollege] = useState(true);
   const [includeUnverified, setIncludeUnverified] = useState(false);
   const [matchesData, setMatchesData] = useState<MatchResponse | null>(null);
   const [publishedData, setPublishedData] = useState<PublishedRidesResponse | null>(null);
@@ -153,6 +175,10 @@ function CommuteHubInner() {
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedRide, setSelectedRide] = useState<PublishedRide | null>(null);
   const [reportRideTarget, setReportRideTarget] = useState<PublishedRide | null>(null);
+  const [editPriceRide, setEditPriceRide] = useState<PublishedRide | null>(null);
+  const [editPriceValue, setEditPriceValue] = useState("");
+  const [savingPrice, setSavingPrice] = useState(false);
+  const [activeRidesKey, setActiveRidesKey] = useState(0);
   const [reqDate, setReqDate] = useState(todayIsoLocal());
   const [reqMessage, setReqMessage] = useState("");
   const [ackFareTerms, setAckFareTerms] = useState(false);
@@ -166,7 +192,7 @@ function CommuteHubInner() {
     role: "driver" as "driver" | "rider",
     pickup_area: "",
     drop_area: "",
-    departure_time: "08:15",
+    departure_time: nowHHMMLocal(),
     vehicle_type: "car" as "car" | "cab" | "auto" | "bike",
     seats_available: "3",
     fuel_cost: "120",
@@ -180,6 +206,7 @@ function CommuteHubInner() {
   // Best Time to Leave state
   const [bestTimeData, setBestTimeData] = useState<BestTimeResponse | null>(null);
   const [bestTimeLoading, setBestTimeLoading] = useState(false);
+  const [bestTimeError, setBestTimeError] = useState<string | null>(null);
 
   const lastUserIdRef = useRef<number | null>(null);
 
@@ -199,7 +226,7 @@ function CommuteHubInner() {
       setMatchesLoading(true);
       try {
         const params = new URLSearchParams({
-          window: "20",
+          window: "30",
           cross_college: String(cross),
           include_unverified: String(allowUnverified),
           posted_only: "true",
@@ -234,6 +261,31 @@ function CommuteHubInner() {
     []
   );
 
+  const runBestTimeOnly = useCallback(
+    async (origin: string, destination: string, date: string, departure: string, rain: boolean) => {
+      if (!origin.trim() || !destination.trim()) return;
+      setBestTimeLoading(true);
+      setBestTimeError(null);
+      try {
+        const bestRes = await api.post<BestTimeResponse>("/api/ml/best-time", {
+          origin_area: origin,
+          destination_area: destination,
+          date,
+          usual_departure: departure,
+          rain,
+        });
+        setBestTimeData(bestRes);
+      } catch (err) {
+        setBestTimeError(
+          err instanceof Error ? err.message : "Could not load departure prediction"
+        );
+      } finally {
+        setBestTimeLoading(false);
+      }
+    },
+    []
+  );
+
   const runAll = useCallback(async (payload: typeof form) => {
     if (!payload.home_area) {
       toast.error("Choose an origin area first");
@@ -242,6 +294,7 @@ function CommuteHubInner() {
     setLoading(true);
     setBestTimeLoading(true);
     setError(null);
+    setBestTimeError(null);
     try {
       const [routeRes, bestRes] = await Promise.all([
         api.post<RouteCompareResponse>("/api/route/compare", {
@@ -258,7 +311,12 @@ function CommuteHubInner() {
             usual_departure: payload.departure_time,
             rain: payload.rain,
           })
-          .catch(() => null),
+          .catch((err) => {
+            setBestTimeError(
+              err instanceof Error ? err.message : "Could not load departure prediction"
+            );
+            return null;
+          }),
       ]);
       setResult(routeRes);
       setCompareSeq((s) => s + 1);
@@ -274,10 +332,11 @@ function CommuteHubInner() {
   useEffect(() => {
     if (user && lastUserIdRef.current !== user.id) {
       lastUserIdRef.current = user.id;
+      const nowTime = nowHHMMLocal();
       const initial = {
         home_area: user.home_area,
-        destination_area: user.college,
-        departure_time: user.usual_departure,
+        destination_area: "",
+        departure_time: nowTime,
         date: todayIso(),
         rain: false,
       };
@@ -285,10 +344,9 @@ function CommuteHubInner() {
       setRideForm((rf) => ({
         ...rf,
         pickup_area: user.home_area,
-        drop_area: user.college,
-        departure_time: user.usual_departure,
+        drop_area: "",
+        departure_time: nowTime,
       }));
-      runAll(initial);
       loadMatchesAndRequests(
         crossCollege,
         initial.home_area,
@@ -298,7 +356,7 @@ function CommuteHubInner() {
         initial.departure_time
       );
     }
-  }, [user, runAll, loadMatchesAndRequests, crossCollege, includeUnverified]);
+  }, [user, loadMatchesAndRequests, crossCollege, includeUnverified]);
 
   useEffect(() => {
     if (user && form.home_area) {
@@ -322,8 +380,49 @@ function CommuteHubInner() {
     loadMatchesAndRequests,
   ]);
 
+  useEffect(() => {
+    if (
+      activeTab === "best-time" &&
+      !bestTimeData &&
+      !bestTimeLoading &&
+      !bestTimeError &&
+      user &&
+      (form.home_area || user.home_area)
+    ) {
+      const origin = form.home_area || user.home_area;
+      const dest = form.destination_area || user.college;
+      if (origin && dest && !isSamePlace(origin, dest)) {
+        runBestTimeOnly(origin, dest, form.date, form.departure_time, form.rain);
+      }
+    }
+  }, [
+    activeTab,
+    bestTimeData,
+    bestTimeLoading,
+    bestTimeError,
+    user,
+    form.home_area,
+    form.destination_area,
+    form.date,
+    form.departure_time,
+    form.rain,
+    runBestTimeOnly,
+  ]);
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!form.home_area.trim() || !form.destination_area.trim()) {
+      toast.error("Please select both Origin and Destination");
+      return;
+    }
+    if (isSamePlace(form.home_area, form.destination_area)) {
+      toast.error("Origin and Destination cannot be the same");
+      return;
+    }
+    if (form.date === todayIsoLocal() && form.departure_time < nowHHMMLocal()) {
+      toast.error("Departure time cannot be in the past for today's date");
+      return;
+    }
     runAll(form);
     loadMatchesAndRequests(
       crossCollege,
@@ -343,13 +442,16 @@ function CommuteHubInner() {
   }) {
     const today = todayIsoLocal();
     const chosenDate = form.date >= today ? form.date : today;
+    const vehicleType = opts?.mode ? mapRouteModeToVehicle(opts.mode) : "car";
+    const maxSeats = VEHICLE_MAX_SEATS[vehicleType] ?? 4;
+    const initialSeats = Math.min(opts?.seats ?? Math.min(3, maxSeats), maxSeats);
     setRideForm({
       role: opts?.role ?? "driver",
       pickup_area: form.home_area || user?.home_area || "",
-      drop_area: form.destination_area || user?.college || "",
+      drop_area: form.destination_area || "",
       departure_time: form.departure_time || user?.usual_departure || "08:15",
-      vehicle_type: opts?.mode ? mapRouteModeToVehicle(opts.mode) : "car",
-      seats_available: String(opts?.seats ?? 3),
+      vehicle_type: vehicleType,
+      seats_available: String(initialSeats),
       fuel_cost: String(Math.round(opts?.cost ?? 120)),
       repeat_mode: "single",
       ride_date: chosenDate,
@@ -366,15 +468,28 @@ function CommuteHubInner() {
       toast.error("Please select both From and To locations");
       return;
     }
+    if (isSamePlace(rideForm.pickup_area, rideForm.drop_area)) {
+      toast.error("From and To locations cannot be the same");
+      return;
+    }
     const today = todayIsoLocal();
+    const nowTime = nowHHMMLocal();
     if (rideForm.repeat_mode === "single") {
       if (!rideForm.ride_date || rideForm.ride_date < today) {
         toast.error("Past dates are not allowed. Choose today or a future date.");
         return;
       }
+      if (rideForm.ride_date === today && rideForm.departure_time < nowTime) {
+        toast.error("Departure time cannot be in the past for today's ride.");
+        return;
+      }
     } else {
       if (!rideForm.start_date || rideForm.start_date < today || rideForm.end_date < today) {
         toast.error("Past dates are not allowed for repeating rides.");
+        return;
+      }
+      if (rideForm.start_date === today && rideForm.departure_time < nowTime) {
+        toast.error("Departure time cannot be in the past for today's start date.");
         return;
       }
       if (rideForm.end_date < rideForm.start_date) {
@@ -410,6 +525,7 @@ function CommuteHubInner() {
       );
       setCreateOpen(false);
       setActiveTab("matches");
+      setActiveRidesKey((k) => k + 1);
       window.dispatchEvent(new Event("cb-refresh-notifications"));
       loadMatchesAndRequests(
         crossCollege,
@@ -423,6 +539,38 @@ function CommuteHubInner() {
       toast.error(err instanceof Error ? err.message : "Could not save ride");
     } finally {
       setCreatingRide(false);
+    }
+  }
+
+  async function saveRidePrice(event: React.FormEvent) {
+    event.preventDefault();
+    if (!editPriceRide) return;
+    const cost = Number(editPriceValue);
+    if (!Number.isFinite(cost) || cost < 0 || cost > 5000) {
+      toast.error("Please enter a valid fare between ₹0 and ₹5000");
+      return;
+    }
+    setSavingPrice(true);
+    try {
+      await api.patch(`/api/trips/${editPriceRide.trip_id}`, { fuel_cost: cost });
+      toast.success("Ride price updated");
+      setEditPriceRide(null);
+      setActiveRidesKey((k) => k + 1);
+      if (form.home_area && form.destination_area && !isSamePlace(form.home_area, form.destination_area)) {
+        runAll(form);
+      }
+      loadMatchesAndRequests(
+        crossCollege,
+        form.home_area,
+        form.destination_area,
+        includeUnverified,
+        form.date,
+        form.departure_time
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update price");
+    } finally {
+      setSavingPrice(false);
     }
   }
 
@@ -532,7 +680,7 @@ function CommuteHubInner() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Unified commute" title="Commute Hub">
+      <PageHeader title="Commute Hub">
         <Button
           type="button"
           onClick={() => openCreateRide()}
@@ -607,6 +755,7 @@ function CommuteHubInner() {
             <Input
               id="departure"
               type="time"
+              min={form.date === todayIsoLocal() ? nowHHMMLocal() : undefined}
               className="h-10 w-full rounded-xl"
               value={form.departure_time}
               onChange={(e) =>
@@ -624,7 +773,9 @@ function CommuteHubInner() {
                 onCheckedChange={(v) => {
                   const next = { ...form, rain: v };
                   setForm(next);
-                  if (next.home_area) runAll(next);
+                  if (next.home_area && next.destination_area && !isSamePlace(next.home_area, next.destination_area)) {
+                    runAll(next);
+                  }
                 }}
               />
             </div>
@@ -646,7 +797,7 @@ function CommuteHubInner() {
       </GlassCard>
 
       {/* Merged Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-5">
         <TabsList className="rounded-full">
           <TabsTrigger value="routes" className="gap-1.5 rounded-full">
             <Route className="size-3.5" aria-hidden="true" />
@@ -1086,24 +1237,31 @@ function CommuteHubInner() {
               ))}
             </div>
           )}
-          {/* Published Rides Heading to the Same Destination */}
-          {publishedData && publishedData.rides.length > 0 && (
-            <div className="space-y-3 pt-2">
-              <div>
-                <h3 className="font-display text-base uppercase tracking-tight">
-                  Published Rides to{" "}
-                  {user?.college_short_name &&
-                  publishedData.destination === user.college
-                    ? user.college_short_name
-                    : publishedData.destination}{" "}
-                  ({publishedData.total_rides})
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Visible to every commuter heading to the same destination.
-                </p>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2">
-                {publishedData.rides.map((ride) => (
+          {/* Published Rides Matching Selected Route */}
+          {(() => {
+            const relevantRides = publishedData
+              ? publishedData.rides.filter(
+                  (r) => !form.home_area.trim() || r.matches_user_origin
+                )
+              : [];
+            if (relevantRides.length === 0) return null;
+            return (
+              <div className="space-y-3 pt-2">
+                <div>
+                  <h3 className="font-display text-base uppercase tracking-tight">
+                    Published Rides to{" "}
+                    {user?.college_short_name &&
+                    publishedData?.destination === user.college
+                      ? user.college_short_name
+                      : publishedData?.destination}{" "}
+                    ({relevantRides.length})
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Showing rides matching your selected origin and destination.
+                  </p>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {relevantRides.map((ride) => (
                   <GlassCard
                     key={ride.trip_id}
                     highlighted={ride.role === "driver"}
@@ -1185,7 +1343,22 @@ function CommuteHubInner() {
                               : ride.days_of_week.join(", ")}
                         </span>
                       </div>
-                      {ride.request_status === "accepted" ? (
+                      {ride.user_id === user?.id ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditPriceRide(ride);
+                            setEditPriceValue(
+                              String(Math.round(ride.fare_breakdown?.total_fare ?? 120))
+                            );
+                          }}
+                          className="h-8 rounded-full px-3 text-xs"
+                        >
+                          <IndianRupee className="size-3" aria-hidden="true" />
+                          Edit Price
+                        </Button>
+                      ) : ride.request_status === "accepted" ? (
                         <div className="flex items-center gap-2">
                           <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
                             Accepted
@@ -1228,9 +1401,11 @@ function CommuteHubInner() {
                 ))}
               </div>
             </div>
-          )}
+            );
+          })()}
           {/* Today's Active Rides grouped by route */}
           <TodayActiveRides
+            key={activeRidesKey}
             origin={form.home_area || user?.home_area}
             destination={form.destination_area || user?.college}
             crossCollege={crossCollege}
@@ -1253,11 +1428,25 @@ function CommuteHubInner() {
           ) : !bestTimeData ? (
             <EmptyState
               icon={Sparkles}
-              title="No timing data"
-              description="Click Calculate to run predictions."
+              title={bestTimeError ? "Could not compute Best Time" : "No timing data yet"}
+              description={
+                bestTimeError ||
+                "Select your origin and destination (or use your campus) to compute optimal departure slots."
+              }
               action={
-                <Button onClick={() => runAll(form)} className="rounded-full">
-                  Calculate
+                <Button
+                  onClick={() => {
+                    const origin = form.home_area || user?.home_area || "";
+                    const dest = form.destination_area || user?.college || "";
+                    if (!origin || !dest) {
+                      toast.error("Please select both Origin and Destination first");
+                      return;
+                    }
+                    runBestTimeOnly(origin, dest, form.date, form.departure_time, form.rain);
+                  }}
+                  className="rounded-full"
+                >
+                  Calculate Best Time
                 </Button>
               }
             />
@@ -1266,11 +1455,15 @@ function CommuteHubInner() {
               <GlassCard highlighted className="p-6">
                 <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                   <div className="space-y-2">
-                    <p className="eyebrow">Recommended departure</p>
                     <SplitFlap lines={[boardTop, boardBottom]} />
                     <p className="text-sm font-semibold lime-accent-text">
                       {boardBottom} · {bestTimeData.best_minutes} min trip
                     </p>
+                    {bestTimeData.explanation && (
+                      <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
+                        {bestTimeData.explanation}
+                      </p>
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
                     <div className="rounded-2xl bg-secondary/50 p-3">
@@ -1366,7 +1559,10 @@ function CommuteHubInner() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {["1", "2", "3", "4", "5", "6"].map((n) => (
+                    {Array.from(
+                      { length: VEHICLE_MAX_SEATS[rideForm.vehicle_type] ?? 4 },
+                      (_, i) => String(i + 1)
+                    ).map((n) => (
                       <SelectItem key={n} value={n}>
                         {n} {n === "1" ? "person" : "people"}
                       </SelectItem>
@@ -1426,12 +1622,17 @@ function CommuteHubInner() {
                 <Label>Vehicle</Label>
                 <Select
                   value={rideForm.vehicle_type}
-                  onValueChange={(v) =>
+                  onValueChange={(v) => {
+                    const nextType = v as "car" | "cab" | "auto" | "bike";
+                    const maxSeats = VEHICLE_MAX_SEATS[nextType] ?? 4;
                     setRideForm((f) => ({
                       ...f,
-                      vehicle_type: v as "car" | "cab" | "auto" | "bike",
-                    }))
-                  }
+                      vehicle_type: nextType,
+                      seats_available: String(
+                        Math.min(Number(f.seats_available) || 1, maxSeats)
+                      ),
+                    }));
+                  }}
                 >
                   <SelectTrigger className="rounded-xl">
                     <SelectValue />
@@ -1784,6 +1985,59 @@ function CommuteHubInner() {
           tripId={reportRideTarget.trip_id}
         />
       )}
+
+      <Dialog
+        open={editPriceRide !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditPriceRide(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Update Ride Price</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={saveRidePrice} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-ride-price">Total / Fuel Cost (₹)</Label>
+              <Input
+                id="edit-ride-price"
+                type="number"
+                min={0}
+                max={5000}
+                required
+                className="rounded-xl"
+                value={editPriceValue}
+                onChange={(e) => setEditPriceValue(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Per-person split recalculates automatically across active rides and search results.
+              </p>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditPriceRide(null)}
+                className="rounded-full"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingPrice}
+                className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+              >
+                {savingPrice ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <IndianRupee className="size-4" />
+                )}
+                Save Price
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

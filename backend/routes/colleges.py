@@ -354,12 +354,20 @@ def admin_switch_college(
 
 @router.get("/api/admin/audit-logs", response_model=list[AuditLogOut])
 def admin_audit_logs(
+    college_id: Optional[int] = Query(default=None),
     _admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
+    query = db.query(AuditLog)
+    if college_id is not None:
+        user_ids = [
+            uid for (uid,) in db.query(User.id).filter(User.college_id == college_id).all()
+        ]
+        if not user_ids:
+            return []
+        query = query.filter(AuditLog.user_id.in_(user_ids))
     rows = (
-        db.query(AuditLog)
-        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        query.order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
         .limit(100)
         .all()
     )
@@ -389,6 +397,7 @@ def _admin_user_out(
         name=u.name,
         email=u.email,
         usn=u.usn,
+        college_id=u.college_id,
         college=u.college,
         college_short_name=college_short_map.get(u.college_id) if u.college_id else None,
         branch=u.branch,
@@ -409,14 +418,18 @@ def _admin_user_out(
 @router.get("/api/admin/users", response_model=list[AdminUserOut])
 def admin_list_users(
     q: Optional[str] = Query(default=None),
+    college_id: Optional[int] = Query(default=None),
     _admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    """List all students and users for single-admin management."""
+    """List students and users for single-admin management (optionally scoped by college_id)."""
     cols = db.query(College).all()
     short_map = {c.id: c.short_name for c in cols}
     status_map = {s.user_id: s for s in db.query(UserStatus).all()}
-    users = db.query(User).order_by(User.is_admin.desc(), User.id.asc()).all()
+    user_query = db.query(User)
+    if college_id is not None:
+        user_query = user_query.filter(User.college_id == college_id)
+    users = user_query.order_by(User.is_admin.desc(), User.id.asc()).all()
     if q:
         needle = q.strip().lower()
         users = [

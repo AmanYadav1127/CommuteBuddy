@@ -5,12 +5,12 @@ export function inr(amount: number): string {
 }
 
 export function formatClock(value: string): string {
-  // "08:30" -> "8:30 AM"
+  // Consistent 24-hour HH:MM format across the application
   const [h, m] = value.split(":").map(Number);
   if (Number.isNaN(h) || Number.isNaN(m)) return value;
-  const suffix = h >= 12 ? "PM" : "AM";
-  const hour = h % 12 === 0 ? 12 : h % 12;
-  return `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
+  const clampedH = Math.max(0, Math.min(23, h));
+  const clampedM = Math.max(0, Math.min(59, m));
+  return `${String(clampedH).padStart(2, "0")}:${String(clampedM).padStart(2, "0")}`;
 }
 
 export const MODE_META: Record<

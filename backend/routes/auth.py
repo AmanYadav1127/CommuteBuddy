@@ -239,8 +239,6 @@ def signup(
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    _verify_hashed_otp(db, email, payload.otp_code, purpose="signup")
-
     parsed = parse_email_and_usn(email, db=db)
     is_college_email = bool(parsed["is_college_email"])
 
@@ -366,7 +364,7 @@ def signup(
         usual_departure=payload.usual_departure,
         preferred_gender=payload.preferred_gender or "any",
         phone=payload.phone,
-        phone_visible=False,
+        phone_visible=bool(payload.phone_visible),
         emergency_contact=payload.emergency_contact,
         verified=verified,
         verification_status=verification_status,

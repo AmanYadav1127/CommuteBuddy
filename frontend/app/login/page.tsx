@@ -14,12 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 
-const DEMO_PRESETS = [
-  { label: "MVIT Student", email: "1mv23cs001@sirmvit.edu.in", pass: "demo123" },
-  { label: "RVCE Student", email: "1rv23cs001@rvce.edu.in", pass: "demo123" },
-  { label: "BMSCE Student", email: "1bm23cs001@bmsce.ac.in", pass: "demo123" },
-];
-
 export default function LoginPage() {
   const { login, user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -108,7 +102,7 @@ export default function LoginPage() {
             <Input
               id="email"
               type="email"
-              placeholder="1mv23cs001@sirmvit.edu.in"
+              placeholder="student@college.edu.in"
               className="rounded-xl"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -147,28 +141,6 @@ export default function LoginPage() {
             Log in
           </Button>
         </form>
-
-        <div className="mt-5 space-y-2 rounded-2xl border border-dashed border-border bg-background/50 p-3.5 text-xs">
-          <p className="font-semibold">Quick-fill demo accounts (when DEMO_MODE=true)</p>
-          <div className="flex flex-wrap gap-1.5">
-            {DEMO_PRESETS.map((p) => (
-              <Button
-                key={p.email}
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 rounded-full text-xs"
-                onClick={() => {
-                  setEmail(p.email);
-                  setPassword(p.pass);
-                  setError(null);
-                }}
-              >
-                {p.label}
-              </Button>
-            ))}
-          </div>
-        </div>
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           New here?{" "}

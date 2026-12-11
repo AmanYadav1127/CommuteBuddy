@@ -25,9 +25,16 @@ DL_VERIFY_FAILURE_MSG = (
 
 
 def normalize_dl_number(dl_number: str) -> str:
-    cleaned = re.sub(r"[\s\-]+", "", (dl_number or "").strip().upper())
-    if not re.fullmatch(r"[A-Z0-9]{8,24}", cleaned):
-        raise ValueError("Enter a valid Indian Driving Licence number (8-24 alphanumeric characters).")
+    raw = dl_number or ""
+    if re.search(r"[^A-Za-z0-9]", raw):
+        raise ValueError(
+            "Driving Licence number must not contain spaces, hyphens, or special characters."
+        )
+    cleaned = raw.upper()
+    if not re.fullmatch(r"[A-Z]{2}[0-9]{13}", cleaned):
+        raise ValueError(
+            "Enter a valid 15-character Indian Driving Licence number (e.g. KA0120200012345)."
+        )
     return cleaned
 
 

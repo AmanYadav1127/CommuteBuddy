@@ -32,7 +32,7 @@ export interface SignupPayload {
   name: string;
   email: string;
   password: string;
-  otp_code: string;
+  otp_code?: string;
   college_id?: number;
   college?: string;
   new_college?: AddCollegePayload;
@@ -42,6 +42,7 @@ export interface SignupPayload {
   usual_departure: string;
   preferred_gender?: string;
   phone?: string;
+  phone_visible?: boolean;
   emergency_contact?: string;
   has_vehicle?: boolean;
   dl_verification_token?: string;

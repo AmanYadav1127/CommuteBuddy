@@ -63,6 +63,7 @@ class AdminUserOut(BaseModel):
     name: str
     email: str
     usn: Optional[str] = None
+    college_id: Optional[int] = None
     college: str
     college_short_name: Optional[str] = None
     branch: str
@@ -98,7 +99,7 @@ class SignupRequest(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
-    otp_code: str = Field(min_length=4, max_length=10)
+    otp_code: Optional[str] = Field(default=None, max_length=10)
     branch: Optional[str] = Field(default=None, max_length=16)
     semester: Optional[int] = Field(default=None, ge=1, le=8)
     home_area: str = Field(min_length=2, max_length=100)
@@ -108,6 +109,7 @@ class SignupRequest(BaseModel):
     new_college: Optional[AddCollegePayload] = None
     preferred_gender: Optional[Literal["any", "male", "female"]] = "any"
     phone: Optional[str] = Field(default=None, max_length=24)
+    phone_visible: bool = False
     emergency_contact: Optional[str] = Field(default=None, max_length=40)
     has_vehicle: bool = False
     dl_verification_token: Optional[str] = None
@@ -141,6 +143,7 @@ class AdminDlVerificationOut(BaseModel):
     user_id: Optional[int] = None
     user_name: Optional[str] = None
     user_email: Optional[str] = None
+    college_id: Optional[int] = None
     college: Optional[str] = None
     verification_status: str
     dl_masked: Optional[str] = None
@@ -394,6 +397,16 @@ class TripCreate(BaseModel):
     vehicle_type: Optional[Literal["car", "bike", "cab", "auto", "bus", "metro"]] = None
     seats_available: int = Field(default=1, ge=1, le=6)
     fuel_cost: Optional[float] = Field(default=None, ge=0, le=5000)
+
+
+class TripUpdate(BaseModel):
+    pickup_area: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    drop_area: Optional[str] = Field(default=None, max_length=120)
+    departure_time: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    vehicle_type: Optional[Literal["car", "bike", "cab", "auto", "bus", "metro"]] = None
+    seats_available: Optional[int] = Field(default=None, ge=1, le=6)
+    fuel_cost: Optional[float] = Field(default=None, ge=0, le=5000)
+    is_active: Optional[bool] = None
 
 
 class TripOut(BaseModel):

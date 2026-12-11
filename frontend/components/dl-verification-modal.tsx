@@ -89,9 +89,21 @@ export function DlVerificationModal({
 
   async function submitForAdminReview() {
     setClientError(null);
-    const cleanedDl = dlNumber.trim();
+    const cleanedDl = dlNumber.toUpperCase();
     if (!cleanedDl) {
       setClientError("Please enter your Driving Licence Number.");
+      return;
+    }
+    if (/[^A-Z0-9]/.test(cleanedDl)) {
+      setClientError(
+        "Driving Licence number must not contain spaces, hyphens, or special characters."
+      );
+      return;
+    }
+    if (!/^[A-Z]{2}[0-9]{13}$/.test(cleanedDl)) {
+      setClientError(
+        "Enter a valid 15-character Indian Driving Licence (e.g. KA0120200012345)."
+      );
       return;
     }
     if (!dob) {

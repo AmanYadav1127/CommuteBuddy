@@ -64,7 +64,7 @@
   "matching": {
     "pickup_radius_km": 2.0,
     "drop_radius_km": 2.0,
-    "time_window_minutes": 20,
+    "time_window_minutes": 30,
     "dbscan_eps_km": 2.0,
     "dbscan_min_samples": 2,
     "weights": {

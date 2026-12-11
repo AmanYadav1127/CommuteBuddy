@@ -65,6 +65,7 @@ export interface AdminDlVerificationItem {
   user_id: number | null;
   user_name: string | null;
   user_email: string | null;
+  college_id?: number | null;
   college: string | null;
   verification_status: string;
   dl_masked: string | null;
@@ -141,6 +142,7 @@ export interface AdminUserItem {
   name: string;
   email: string;
   usn?: string | null;
+  college_id?: number | null;
   college: string;
   college_short_name?: string | null;
   branch: string;

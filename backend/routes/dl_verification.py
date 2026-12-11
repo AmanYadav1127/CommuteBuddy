@@ -7,7 +7,7 @@ import os
 from typing import Optional
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -267,15 +267,18 @@ def get_dl_status(current_user: User = Depends(get_current_user)):
 
 @admin_router.get("", response_model=list[AdminDlVerificationOut])
 def admin_list_dl_verifications(
+    college_id: Optional[int] = Query(default=None),
     _admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    rows = (
-        db.query(DriverVerification)
-        .filter(DriverVerification.dl_image_path.isnot(None))
-        .order_by(DriverVerification.id.desc())
-        .all()
+    query = db.query(DriverVerification).filter(
+        DriverVerification.dl_image_path.isnot(None)
     )
+    if college_id is not None:
+        query = query.join(User, User.id == DriverVerification.user_id).filter(
+            User.college_id == college_id
+        )
+    rows = query.order_by(DriverVerification.id.desc()).all()
     out: list[AdminDlVerificationOut] = []
     for row in rows:
         u = db.get(User, row.user_id) if row.user_id else None
@@ -285,6 +288,7 @@ def admin_list_dl_verifications(
                 user_id=row.user_id,
                 user_name=u.name if u else None,
                 user_email=u.email if u else None,
+                college_id=u.college_id if u else None,
                 college=u.college if u else None,
                 verification_status=row.verification_status,
                 dl_masked=row.dl_masked,

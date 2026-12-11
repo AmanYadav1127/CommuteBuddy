@@ -1,22 +1,21 @@
 import {
   ArrowRight,
-  Bike,
-  Bus,
-  Car,
   CheckCircle2,
   Clock,
   GraduationCap,
-  IndianRupee,
   MapPin,
   ShieldCheck,
-  TrainFront,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 
+import { BrandLogoLink } from "@/components/brand-logo-link";
 import { CollegeDirectory } from "@/components/college-directory";
 import { DataBadge } from "@/components/data-badge";
-import { DemoButton } from "@/components/demo-button";
+import {
+  LandingBestTimePreview,
+  LandingRoutePreview,
+} from "@/components/landing-live-preview";
 import { LandingModeWall } from "@/components/landing-mode-wall";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -26,41 +25,6 @@ import { Preloader } from "@/components/ui/preloader";
 import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
 import { SplitFlap } from "@/components/ui/split-flap";
 import { Wordmark } from "@/components/ui/wordmark";
-
-const SAMPLE_ROUTE_MODES = [
-  {
-    icon: Bus,
-    name: "BMTC Bus",
-    time: "42 min",
-    cost: "₹25",
-    tag: "Cheapest",
-    badge: "Estimate",
-  },
-  {
-    icon: Bike,
-    name: "Two-Wheeler / Bike",
-    time: "22 min",
-    cost: "₹24",
-    tag: "Fastest solo",
-    badge: "Estimate",
-  },
-  {
-    icon: IndianRupee,
-    name: "Auto Rickshaw",
-    time: "24 min",
-    cost: "₹125",
-    tag: "Direct gate",
-    badge: "Estimate",
-  },
-  {
-    icon: Car,
-    name: "Cab Carpool (4-way split)",
-    time: "28 min",
-    cost: "₹49",
-    tag: "Best shared",
-    badge: "Estimate",
-  },
-];
 
 const CARPOOL_STEPS = [
   {
@@ -99,14 +63,7 @@ export default function LandingPage() {
       {/* 1. Navigation */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--lime)] text-[var(--lime-ink)] shadow-sm">
-              <GraduationCap className="size-6" aria-hidden="true" />
-            </span>
-            <span className="font-display text-sm uppercase tracking-tight sm:text-base">
-              CommuteBuddy
-            </span>
-          </Link>
+          <BrandLogoLink />
 
           <nav
             aria-label="Sections"
@@ -166,7 +123,16 @@ export default function LandingPage() {
             </p>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <DemoButton label="Try demo" />
+              <Button
+                size="lg"
+                asChild
+                className="rounded-full bg-[var(--lime)] px-6 font-bold text-[var(--lime-ink)]"
+              >
+                <Link href="/signup">
+                  Get started
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              </Button>
               <Button
                 size="lg"
                 variant="outline"
@@ -282,67 +248,7 @@ export default function LandingPage() {
             </RevealOnScroll>
 
             <RevealOnScroll delayMs={120}>
-              <GlassCard highlighted>
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
-                  <div>
-                    <p className="eyebrow">Sample estimate · Offline preview</p>
-                    <h3 className="font-display mt-1 text-xl uppercase sm:text-2xl">
-                      Yelahanka → Sir MVIT
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Airport Road Corridor · 7.56 km sample route
-                    </p>
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5">
-                    <Badge
-                      variant="secondary"
-                      className="rounded-full border border-[var(--lime)]/45 bg-[var(--lime)]/12 text-[11px] font-bold lime-accent-text"
-                    >
-                      Sample estimate
-                    </Badge>
-                    <span className="text-[11px] text-muted-foreground">
-                      Not live trip telemetry
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2.5">
-                  {SAMPLE_ROUTE_MODES.map((row) => (
-                    <div
-                      key={row.name}
-                      className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-background/60 px-3.5 py-2.5"
-                    >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
-                        <row.icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold">{row.name}</p>
-                        <div className="mt-0.5 flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground tabular-nums">
-                            {row.time}
-                          </span>
-                          <DataBadge kind={row.badge} />
-                        </div>
-                      </div>
-                      <span className="font-display text-base tabular-nums">
-                        {row.cost}
-                      </span>
-                      <Badge variant="outline" className="rounded-full text-[10px]">
-                        {row.tag}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-border bg-background/50 px-3.5 py-2.5 text-xs text-muted-foreground">
-                  <TrainFront className="mt-0.5 size-4 shrink-0 lime-accent-text" aria-hidden="true" />
-                  <span>
-                    <strong className="text-foreground">Metro notice:</strong>{" "}
-                    No Namma Metro station within 2 km of Sir MVIT — shown
-                    automatically on RVCE, BMSCE &amp; city campuses.
-                  </span>
-                </div>
-              </GlassCard>
+              <LandingRoutePreview />
             </RevealOnScroll>
           </div>
         </section>
@@ -354,11 +260,7 @@ export default function LandingPage() {
         >
           <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.95fr]">
             <RevealOnScroll>
-              <SplitFlap
-                lines={["LEAVE 8:00", "SAVE 20 MIN"]}
-                label="BEST TIME TO LEAVE · SAMPLE"
-                badge="Sample estimate"
-              />
+              <LandingBestTimePreview />
             </RevealOnScroll>
 
             <RevealOnScroll delayMs={120}>
@@ -482,7 +384,16 @@ export default function LandingPage() {
               </p>
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <DemoButton label="Try demo" />
+                <Button
+                  size="lg"
+                  asChild
+                  className="rounded-full bg-[var(--lime)] px-6 font-bold text-[var(--lime-ink)]"
+                >
+                  <Link href="/signup">
+                    Get started
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
                 <Button
                   size="lg"
                   variant="outline"
@@ -507,9 +418,6 @@ export default function LandingPage() {
               <span className="font-semibold uppercase tracking-wider text-foreground">
                 Future Scope
               </span>
-              <Link href="/future" className="font-semibold text-foreground hover:underline">
-                View full roadmap →
-              </Link>
             </div>
             <p className="mt-1.5 leading-relaxed">
               Cross-city VTU expansion · Live GPS ride tracking · In-app UPI split payments ·

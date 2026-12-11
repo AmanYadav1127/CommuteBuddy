@@ -21,9 +21,9 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
@@ -80,6 +80,22 @@ function initials(name: string) {
 function AdminCollegeSwitcherCompact() {
   const { user, setUser } = useAuth();
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
+  const [selected, setSelected] = useState<string>("all");
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem("cb_admin_college_filter");
+      if (saved) setSelected(saved);
+    } catch {
+      // ignore
+    }
+    const onExternalChange = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) setSelected(detail);
+    };
+    window.addEventListener("cb:admin-college-change", onExternalChange);
+    return () => window.removeEventListener("cb:admin-college-change", onExternalChange);
+  }, []);
 
   useEffect(() => {
     if (user?.is_admin) {
@@ -93,27 +109,37 @@ function AdminCollegeSwitcherCompact() {
   if (!user?.is_admin || colleges.length === 0) return null;
 
   async function onSwitch(val: string) {
+    setSelected(val);
+    try {
+      window.sessionStorage.setItem("cb_admin_college_filter", val);
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent("cb:admin-college-change", { detail: val }));
+
+    if (val === "all") {
+      toast.success("Showing All Colleges");
+      return;
+    }
+
     try {
       const updated = await api.post<User>(`/api/admin/switch-college/${val}`);
       setUser(updated);
       toast.success(
         `Switched campus to ${updated.college_short_name || updated.college}`
       );
-      window.location.reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not switch college");
     }
   }
 
   return (
-    <Select
-      value={user.college_id ? String(user.college_id) : undefined}
-      onValueChange={onSwitch}
-    >
-      <SelectTrigger className="h-8 w-36 rounded-full bg-secondary/60 text-xs">
-        <SelectValue placeholder="Switch campus" />
+    <Select value={selected} onValueChange={onSwitch}>
+      <SelectTrigger className="h-8 w-40 rounded-full bg-secondary/60 text-xs">
+        <SelectValue placeholder="All Colleges" />
       </SelectTrigger>
       <SelectContent>
+        <SelectItem value="all">All Colleges</SelectItem>
         {colleges.map((c) => (
           <SelectItem key={c.id} value={String(c.id)}>
             {c.short_name} {!c.is_active ? "(Pending)" : ""}
@@ -124,9 +150,13 @@ function AdminCollegeSwitcherCompact() {
   );
 }
 
-function activeIdFromPath(pathname: string): string {
+function activeIdFromPath(pathname: string, tab?: string | null): string {
   if (pathname === "/dashboard") return "dashboard";
-  if (pathname.startsWith("/planner")) return "planner";
+  if (pathname.startsWith("/planner")) {
+    if (tab === "matches") return "matches";
+    if (tab === "best-time") return "best-time";
+    return "routes";
+  }
   if (pathname.startsWith("/map")) return "map";
   if (pathname.startsWith("/requests")) return "requests";
   if (pathname.startsWith("/messages")) return "messages";
@@ -137,9 +167,10 @@ function activeIdFromPath(pathname: string): string {
   return "dashboard";
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+function AppShellInner({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { resolvedTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -473,7 +504,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const collegeShort = user?.college_short_name || user?.college || "Bengaluru";
   const collegeFull = user?.college || "Bengaluru Colleges";
   const isAdmin = Boolean(user?.is_admin);
-  const brandHref = isAdmin ? "/admin" : "/dashboard";
+  const brandHref = !user ? "/" : isAdmin ? "/admin" : "/dashboard";
 
   const groups: GlassNavGroup[] = useMemo(() => {
     if (isAdmin) {
@@ -516,7 +547,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             icon: <Route />,
             children: [
               {
-                id: "planner",
+                id: "routes",
                 href: "/planner",
                 label: "Route Planner",
                 icon: <Compass />,
@@ -563,7 +594,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ];
   }, [isAdmin, pendingCount, chatUnreadCount, adminReportAlert]);
 
-  const activeId = activeIdFromPath(pathname);
+  const activeId = activeIdFromPath(pathname, searchParams.get("tab"));
 
   const handleNavigate = (
     item: GlassNavItem,
@@ -897,6 +928,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           brand="CommuteBuddy"
           brandDetail={collegeShort}
           brandIcon={<Bus />}
+          brandHref={brandHref}
+          onBrandClick={(e) => {
+            e.preventDefault();
+            setMobileOpen(false);
+            router.push(brandHref);
+          }}
           expanded={expanded}
           showSearch={false}
           onExpandedChange={setExpanded}
@@ -1016,6 +1053,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 brand="CommuteBuddy"
                 brandDetail={collegeShort}
                 brandIcon={<Bus />}
+                brandHref={brandHref}
+                onBrandClick={(e) => {
+                  e.preventDefault();
+                  setMobileOpen(false);
+                  router.push(brandHref);
+                }}
                 expanded={true}
                 showSearch={false}
                 onNavigate={handleNavigate}
@@ -1089,12 +1132,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="font-semibold text-foreground">Future scope:</span>{" "}
                 Cross-city VTU expansion · Live GPS tracking · In-app UPI fare split · Campus SOS alert · Live BMTC &amp; Metro feeds · Kannada support · Production SMTP verification
               </p>
-              <Link
-                href="/future"
-                className="shrink-0 font-semibold text-foreground underline-offset-4 hover:underline"
-              >
-                Roadmap details →
-              </Link>
             </div>
           </footer>
         </div>
@@ -1139,5 +1176,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       )}
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
+      <AppShellInner>{children}</AppShellInner>
+    </Suspense>
   );
 }

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -98,6 +100,13 @@ def best_time(
 
     origin = _area_or_college_point(db, payload.origin_area, college)
     destination = _area_or_college_point(db, payload.destination_area, college)
+    if (
+        payload.destination_area
+        and origin["name"].strip().lower() == destination["name"].strip().lower()
+    ):
+        raise HTTPException(
+            status_code=400, detail="Origin and destination cannot be the same."
+        )
 
     slots, context = best_time_slots(
         origin,
@@ -113,12 +122,18 @@ def best_time(
 
     usual_minute = minutes_since_midnight(payload.usual_departure)
     snapped_usual = (int(round(usual_minute / 15.0)) * 15) % (24 * 60)
-    morning = usual_minute < 12 * 60
+    window_start = max(0, usual_minute - 90)
     candidate_slots = [
         slot
         for slot in slots
-        if (slot["minute"] <= 11 * 60) == morning
-    ] or slots
+        if window_start <= slot["minute"] <= usual_minute
+    ] or [slot for slot in slots if slot["minute"] <= usual_minute] or slots
+    now_ist = datetime.now(ZoneInfo("Asia/Kolkata"))
+    if payload.date == now_ist.date():
+        now_minutes = now_ist.hour * 60 + now_ist.minute
+        upcoming = [slot for slot in candidate_slots if slot["minute"] >= now_minutes]
+        if upcoming:
+            candidate_slots = upcoming
     best = min(candidate_slots, key=lambda slot: slot["predicted_minutes"])
     worst = max(candidate_slots, key=lambda slot: slot["predicted_minutes"])
     for slot in slots:
@@ -287,6 +302,13 @@ def log_commute(
     college = resolve_college(db, college_id)
     origin = _area_or_college_point(db, payload.origin_area, college)
     destination = _area_or_college_point(db, payload.destination_area, college)
+    if (
+        payload.destination_area
+        and origin["name"].strip().lower() == destination["name"].strip().lower()
+    ):
+        raise HTTPException(
+            status_code=400, detail="Origin and destination cannot be the same."
+        )
 
     travel_minutes = payload.travel_minutes
     if travel_minutes is None:

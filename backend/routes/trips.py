@@ -29,11 +29,56 @@ from schemas import (
     RouteGroupOut,
     TripCreate,
     TripOut,
+    TripUpdate,
 )
 from serializers import trip_to_out
 from utils import display_name, haversine_km, mask_phone
 
 router = APIRouter(prefix="/api/trips", tags=["trips"])
+
+VEHICLE_MAX_SEATS = {
+    "bike": 1,
+    "auto": 3,
+    "cab": 4,
+    "car": 4,
+    "bus": 6,
+    "metro": 6,
+}
+
+
+def _validate_trip_constraints(
+    p_name: str,
+    p_lat: float,
+    p_lng: float,
+    d_name: str,
+    d_lat: float,
+    d_lng: float,
+    departure_time: str,
+    ride_date_val: Optional[str],
+    vehicle_type: Optional[str],
+    seats_available: int,
+) -> None:
+    if p_name.strip().lower() == d_name.strip().lower() or haversine_km(p_lat, p_lng, d_lat, d_lng) < 0.05:
+        raise HTTPException(
+            status_code=400,
+            detail="Origin and destination cannot be the same.",
+        )
+
+    if ride_date_val == date_cls.today().isoformat():
+        now_hhmm = datetime.now().strftime("%H:%M")
+        if departure_time < now_hhmm:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Departure time ({departure_time}) cannot be earlier than the current time ({now_hhmm}).",
+            )
+
+    if vehicle_type and vehicle_type in VEHICLE_MAX_SEATS:
+        max_seats = VEHICLE_MAX_SEATS[vehicle_type]
+        if seats_available > max_seats:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Maximum passenger seats for {vehicle_type} is {max_seats}.",
+            )
 
 
 def _user_college(current_user: User, db: Session) -> Optional[College]:
@@ -518,6 +563,19 @@ def create_trip(
     seats_available = max(1, min(int(payload.seats_available or 1), 6))
     fuel_cost = float(payload.fuel_cost) if payload.fuel_cost is not None else None
 
+    _validate_trip_constraints(
+        p_name=p_name,
+        p_lat=p_lat,
+        p_lng=p_lng,
+        d_name=d_name,
+        d_lat=d_lat,
+        d_lng=d_lng,
+        departure_time=payload.departure_time,
+        ride_date_val=ride_date_val,
+        vehicle_type=vehicle_type,
+        seats_available=seats_available,
+    )
+
     trip = Trip(
         user_id=current_user.id,
         college_id=current_user.college_id or (user_col.id if user_col else None),
@@ -545,6 +603,74 @@ def create_trip(
     if db.query(Area).filter(Area.name == p_name).first():
         current_user.home_area = p_name
     current_user.usual_departure = payload.departure_time
+
+    db.commit()
+    db.refresh(trip)
+    return trip_to_out(trip)
+
+
+@router.patch("/{trip_id}", response_model=TripOut)
+def update_trip(
+    trip_id: int,
+    payload: TripUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    trip = db.get(Trip, trip_id)
+    if trip is None:
+        raise HTTPException(status_code=404, detail="Ride not found")
+    if trip.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the ride publisher can update this ride")
+
+    user_col = _user_college(current_user, db)
+    p_name, p_lat, p_lng = (
+        _resolve_point(db, payload.pickup_area, None, None, user_college=user_col, default_college=False)
+        if payload.pickup_area is not None
+        else (trip.pickup_area, float(trip.pickup_lat), float(trip.pickup_lng))
+    )
+    d_name, d_lat, d_lng = (
+        _resolve_point(db, payload.drop_area, None, None, user_college=user_col, default_college=True)
+        if payload.drop_area is not None
+        else (trip.drop_area, float(trip.drop_lat), float(trip.drop_lng))
+    )
+    dep = payload.departure_time if payload.departure_time is not None else trip.departure_time
+    vtype = (
+        payload.vehicle_type.strip().lower()
+        if payload.vehicle_type is not None
+        else trip.vehicle_type
+    )
+    seats = (
+        int(payload.seats_available)
+        if payload.seats_available is not None
+        else int(trip.seats_available or 1)
+    )
+
+    _validate_trip_constraints(
+        p_name=p_name,
+        p_lat=p_lat,
+        p_lng=p_lng,
+        d_name=d_name,
+        d_lat=d_lat,
+        d_lng=d_lng,
+        departure_time=dep,
+        ride_date_val=trip.ride_date if not trip.is_recurring else None,
+        vehicle_type=vtype,
+        seats_available=seats,
+    )
+
+    trip.pickup_area = p_name
+    trip.pickup_lat = p_lat
+    trip.pickup_lng = p_lng
+    trip.drop_area = d_name
+    trip.drop_lat = d_lat
+    trip.drop_lng = d_lng
+    trip.departure_time = dep
+    trip.vehicle_type = vtype
+    trip.seats_available = seats
+    if payload.fuel_cost is not None:
+        trip.fuel_cost = float(payload.fuel_cost)
+    if payload.is_active is not None:
+        trip.is_active = bool(payload.is_active)
 
     db.commit()
     db.refresh(trip)

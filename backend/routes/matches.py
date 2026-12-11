@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api", tags=["matches"])
 
 @router.get("/matches", response_model=MatchResponse)
 def get_matches(
-    window: int = Query(default=20, ge=5, le=60),
+    window: int = Query(default=30, ge=5, le=60),
     rain: bool = False,
     cross_college: bool = False,
     include_unverified: bool = False,

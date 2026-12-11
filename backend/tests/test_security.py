@@ -495,7 +495,7 @@ def test_object_level_ownership_and_csrf_required(sec_ctx):
     with_csrf = c_alice.post(
         "/api/trips",
         headers={"X-CSRF-Token": csrf},
-        json={"pickup_area": "Yelahanka", "departure_time": "08:30"},
+        json={"pickup_area": "Yelahanka", "departure_time": "08:30", "repeat_mode": "daily"},
     )
     assert with_csrf.status_code == 201
 

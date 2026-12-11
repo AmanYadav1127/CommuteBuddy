@@ -5,7 +5,6 @@ import {
   Bell,
   Clock,
   IndianRupee,
-  Leaf,
   MapPin,
   RefreshCw,
   Route,
@@ -245,7 +244,7 @@ export default function DashboardPage() {
       </RevealOnScroll>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <RevealOnScroll delayMs={40}>
           <StatCard
             title="Money saved"
@@ -255,7 +254,6 @@ export default function DashboardPage() {
             subtitle="per month"
             icon={IndianRupee}
             highlighted={bestSavingsHighlight}
-            sparkline={[40, 48, 52, 61, 68, 74, 86]}
             href="/planner"
           />
         </RevealOnScroll>
@@ -267,31 +265,16 @@ export default function DashboardPage() {
             suffix=" min"
             subtitle={`Leave at ${formatClock(summary.best_departure)}`}
             icon={Timer}
-            sparkline={[18, 22, 16, 26, 29, 25, Math.max(summary.time_saved_min, 10)]}
             href="/planner?tab=best-time"
           />
         </RevealOnScroll>
         <RevealOnScroll delayMs={140}>
-          <StatCard
-            title="CO₂ avoided"
-            value={`${summary.co2_saved_kg} kg`}
-            numericValue={summary.co2_saved_kg}
-            suffix=" kg"
-            decimals={1}
-            subtitle="per month"
-            icon={Leaf}
-            sparkline={[25, 32, 41, 45, 58, 66, 75]}
-            href="/planner"
-          />
-        </RevealOnScroll>
-        <RevealOnScroll delayMs={190}>
           <StatCard
             title="Carpool matches"
             value={String(summary.total_matches)}
             numericValue={summary.total_matches}
             subtitle={`${summary.pending_requests} pending`}
             icon={Users}
-            sparkline={[20, 35, 30, 50, 48, 60, Math.max(summary.total_matches * 10, 20)]}
             href="/planner?tab=matches"
           />
         </RevealOnScroll>

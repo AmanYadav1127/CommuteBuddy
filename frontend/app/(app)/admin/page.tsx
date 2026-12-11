@@ -66,8 +66,9 @@ import type {
 } from "@/lib/types";
 
 export default function AdminCollegesPage() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
+  const [selectedCollegeId, setSelectedCollegeId] = useState<string>("all");
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
@@ -87,14 +88,33 @@ export default function AdminCollegesPage() {
   const [mergeTarget, setMergeTarget] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem("cb_admin_college_filter");
+      if (saved) setSelectedCollegeId(saved);
+    } catch {
+      // ignore
+    }
+    const onSwitch = (e: Event) => {
+      const val = (e as CustomEvent<string>).detail;
+      if (val) setSelectedCollegeId(val);
+    };
+    window.addEventListener("cb:admin-college-change", onSwitch);
+    return () => window.removeEventListener("cb:admin-college-change", onSwitch);
+  }, []);
+
+  const load = useCallback(async (collegeFilter = selectedCollegeId) => {
     setLoading(true);
     try {
+      const qs =
+        collegeFilter && collegeFilter !== "all"
+          ? `?college_id=${encodeURIComponent(collegeFilter)}`
+          : "";
       const [cols, userRows, logs, dlRows] = await Promise.all([
         api.get<CollegeItem[]>("/api/admin/colleges"),
-        api.get<AdminUserItem[]>("/api/admin/users").catch(() => []),
-        api.get<AuditLogItem[]>("/api/admin/audit-logs").catch(() => []),
-        api.get<AdminDlVerificationItem[]>("/api/admin/dl-verifications").catch(() => []),
+        api.get<AdminUserItem[]>(`/api/admin/users${qs}`).catch(() => []),
+        api.get<AuditLogItem[]>(`/api/admin/audit-logs${qs}`).catch(() => []),
+        api.get<AdminDlVerificationItem[]>(`/api/admin/dl-verifications${qs}`).catch(() => []),
       ]);
       setColleges(cols);
       setUsers(userRows);
@@ -107,12 +127,30 @@ export default function AdminCollegesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedCollegeId]);
 
   useEffect(() => {
-    if (user?.is_admin) load();
+    if (user?.is_admin) load(selectedCollegeId);
     else setLoading(false);
-  }, [user?.is_admin, load]);
+  }, [user?.is_admin, selectedCollegeId, load]);
+
+  async function onCollegeFilterChange(val: string) {
+    setSelectedCollegeId(val);
+    try {
+      window.sessionStorage.setItem("cb_admin_college_filter", val);
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent("cb:admin-college-change", { detail: val }));
+    if (val !== "all") {
+      try {
+        const updated = await api.post(`/api/admin/switch-college/${val}`);
+        setUser(updated as typeof user);
+      } catch {
+        // filter still applies even if context switch fails
+      }
+    }
+  }
 
   if (!user?.is_admin) {
     return (
@@ -278,8 +316,12 @@ export default function AdminCollegesPage() {
     }
   }
 
-  const activeCount = colleges.filter((c) => c.is_active).length;
-  const pendingCount = colleges.length - activeCount;
+  const visibleColleges =
+    selectedCollegeId === "all"
+      ? colleges
+      : colleges.filter((c) => String(c.id) === selectedCollegeId);
+  const activeCount = visibleColleges.filter((c) => c.is_active).length;
+  const pendingCount = visibleColleges.length - activeCount;
   const pendingDlCount = dlVerifications.filter(
     (d) => d.verification_status === "pending_review"
   ).length;
@@ -291,6 +333,19 @@ export default function AdminCollegesPage() {
         title="Admin — Colleges"
         description="Approve user-submitted colleges, edit coordinates/domains, or merge duplicates."
       >
+        <Select value={selectedCollegeId} onValueChange={onCollegeFilterChange}>
+          <SelectTrigger className="h-9 w-48 rounded-full bg-secondary/60 text-xs">
+            <SelectValue placeholder="All Colleges" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Colleges</SelectItem>
+            {colleges.map((c) => (
+              <SelectItem key={c.id} value={String(c.id)}>
+                {c.short_name} — {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Button asChild size="sm" className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]">
           <Link href="/admin/reports">
             <Flag className="size-4" aria-hidden="true" /> Open Reports
@@ -299,7 +354,7 @@ export default function AdminCollegesPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={load}
+          onClick={() => load(selectedCollegeId)}
           disabled={loading}
           className="rounded-full"
         >
@@ -309,10 +364,10 @@ export default function AdminCollegesPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="Total campuses"
-          value={String(colleges.length)}
-          numericValue={colleges.length}
-          subtitle="in SQLite directory"
+          title={selectedCollegeId === "all" ? "Total campuses" : "Selected campus"}
+          value={String(visibleColleges.length)}
+          numericValue={visibleColleges.length}
+          subtitle={selectedCollegeId === "all" ? "in SQLite directory" : "filtered view"}
           icon={Building2}
         />
         <StatCard
@@ -335,7 +390,7 @@ export default function AdminCollegesPage() {
           title="Students & users"
           value={String(users.length)}
           numericValue={users.length}
-          subtitle="managed by single admin"
+          subtitle={selectedCollegeId === "all" ? "across all colleges" : "in selected college"}
           icon={Users}
         />
       </div>
@@ -346,13 +401,10 @@ export default function AdminCollegesPage() {
         <Tabs defaultValue="colleges" className="space-y-4">
           <TabsList className="rounded-full">
             <TabsTrigger value="colleges" className="rounded-full">
-              Colleges ({colleges.length})
+              Colleges ({visibleColleges.length})
             </TabsTrigger>
-            <TabsTrigger value="users" className="rounded-full">
-              Students &amp; Users ({users.length})
-            </TabsTrigger>
-            <TabsTrigger value="dl" className="rounded-full">
-              Driver Licences ({pendingDlCount > 0 ? `${pendingDlCount} pending` : dlVerifications.length})
+            <TabsTrigger value="verifications" className="rounded-full">
+              Verifications ({users.length} users{pendingDlCount > 0 ? ` · ${pendingDlCount} DL pending` : ""})
             </TabsTrigger>
             <TabsTrigger value="audit" className="rounded-full">
               Security Audit Log ({auditLogs.length})
@@ -365,7 +417,7 @@ export default function AdminCollegesPage() {
                 <div className="mb-4">
                   <p className="eyebrow">Directory records</p>
                   <h2 className="font-display mt-1 text-lg uppercase tracking-tight">
-                    Registered &amp; pending colleges ({colleges.length})
+                    Registered &amp; pending colleges ({visibleColleges.length})
                   </h2>
                 </div>
 
@@ -381,7 +433,7 @@ export default function AdminCollegesPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {colleges.map((col) => (
+                    {visibleColleges.map((col) => (
                       <TableRow key={col.id}>
                         <TableCell>
                           <p className="text-xs font-semibold">
@@ -472,7 +524,7 @@ export default function AdminCollegesPage() {
             </RevealOnScroll>
           </TabsContent>
 
-          <TabsContent value="users">
+          <TabsContent value="verifications" className="space-y-6">
             <GlassCard>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -594,9 +646,7 @@ export default function AdminCollegesPage() {
                 </TableBody>
               </Table>
             </GlassCard>
-          </TabsContent>
 
-          <TabsContent value="dl">
             <GlassCard>
               <div className="mb-4 flex items-center gap-2.5">
                 <ShieldCheck className="size-4 lime-accent-text" aria-hidden="true" />

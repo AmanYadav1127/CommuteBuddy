@@ -89,7 +89,7 @@ def request_to_out(
     partner_phone = None
     if req.status == "accepted" and viewer_id is not None:
         partner = req.to_user if req.from_user_id == viewer_id else req.from_user
-        if partner and partner.phone:
+        if partner and partner.phone and bool(partner.phone_visible):
             partner_phone = partner.phone
 
     from_cid = req.from_user.college_id if req.from_user else None

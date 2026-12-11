@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from auth import get_optional_current_user
 from config import get_areas_config, get_config_summary
 from database import get_db
-from models import Area, User
+from models import Area, College, User
 from schemas import AreaOut
 from serializers import college_to_out
 from services import resolve_college
@@ -213,6 +213,24 @@ def search_areas(
     if len(needle) < 2:
         return [AreaSearchResult(**m) for m in local_matches[:15]]
 
+    # Also match Bengaluru colleges by name, short_name, area, or city
+    for col in db.query(College).order_by(College.name).all():
+        col_hay = " ".join(
+            [col.name or "", col.short_name or "", col.area or "", col.city or ""]
+        ).lower()
+        if needle in col_hay and col.name.lower() not in seen:
+            seen.add(col.name.lower())
+            local_matches.append(
+                {
+                    "name": col.name,
+                    "lat": float(col.lat),
+                    "lng": float(col.lng),
+                    "corridor": f"{col.short_name} · Campus",
+                    "pincode": None,
+                    "source": "college",
+                }
+            )
+
     # Check cache for live external results
     now = time.time()
     cached = _SEARCH_CACHE.get(needle)
@@ -230,7 +248,10 @@ def search_areas(
                     p["lat"] = base_lat
                     p["lng"] = base_lng
             live_results = po_rows + osm_rows
-        elif len(local_matches) < 6:
+        elif needle.isdigit():
+            if len(needle) >= 3 and len(local_matches) < 6:
+                live_results = _search_nominatim(f"Bengaluru {needle}")
+        else:
             live_results = _search_nominatim(q.strip())
 
         _SEARCH_CACHE[needle] = (now, live_results)

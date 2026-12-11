@@ -137,6 +137,20 @@ const navigationStyles = `
   gap: 9px;
   padding-block-end: 12px;
 }
+.gn-sidebar-brand-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+  flex: 1;
+  padding: 4px;
+  border-radius: 12px;
+  transition: background-color 180ms ease;
+}
+.gn-sidebar[data-expanded="false"] .gn-sidebar-brand-link {
+  flex: 0 0 auto;
+  justify-content: center;
+}
 .gn-sidebar-brand button { margin-inline-start: auto; }
 .gn-sidebar[data-expanded="false"] .gn-sidebar-brand { flex-direction: column; gap: 3px; }
 .gn-sidebar[data-expanded="false"] .gn-sidebar-brand button { margin: 0; }
@@ -215,16 +229,7 @@ const navigationStyles = `
 .gn-sidebar[data-expanded="false"] .gn-sidebar-body[data-scrollable="false"] { overflow: visible; }
 .gn-sidebar-brand, .gn-sidebar-search, .gn-sidebar-account { flex-shrink: 0; }
 .gn-sidebar-selection {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 44px;
-  opacity: 0;
-  border-radius: 17px;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--gn-selection) calc(var(--gn-strength) * 68%), transparent);
-  box-shadow:
-    inset 0 1px 1px color-mix(in srgb, var(--gn-edge-light) calc(var(--gn-strength) * 60%), transparent),
-    inset 0 -1px 1px color-mix(in srgb, var(--gn-line) calc(var(--gn-strength) * 60%), transparent);
+  display: none;
 }
 .gn-sidebar-group + .gn-sidebar-group {
   margin-block-start: 9px;
@@ -240,8 +245,10 @@ const navigationStyles = `
   position: relative;
   gap: 9px;
   padding-inline: 10px;
+  border: 1px solid transparent;
   border-radius: 15px;
   min-inline-size: 0;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
 }
 .gn-sidebar-row a { flex: 1; }
 .gn-sidebar-icon { display: grid; place-items: center; flex: 0 0 18px; }
@@ -251,7 +258,12 @@ const navigationStyles = `
   white-space: nowrap;
   font-size: .8125rem;
 }
-.gn-sidebar a[data-selected="true"] { font-weight: 750; }
+.gn-sidebar a[data-selected="true"] {
+  font-weight: 700;
+  border-color: color-mix(in srgb, var(--gn-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--gn-accent) 12%, transparent);
+  box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--gn-accent) 35%, transparent);
+}
 .gn-sidebar a[data-selected="true"]::after {
   content: "";
   margin-inline-start: auto;
@@ -262,12 +274,12 @@ const navigationStyles = `
 }
 .gn-sidebar-disclosure[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .gn-sidebar-group .gn-sidebar-children {
-  margin-inline-start: 18px;
+  margin-inline-start: 12px;
   border-inline-start: 1px solid var(--gn-line);
-  padding-inline-start: 5px;
+  padding-inline-start: 6px;
 }
-.gn-sidebar-children a { padding-inline-start: 8px; }
-.gn-sidebar-children svg { inline-size: 14px; block-size: 14px; }
+.gn-sidebar-children a { padding-inline: 10px; }
+.gn-sidebar-children svg { inline-size: 16px; block-size: 16px; }
 .gn-sidebar-badge { inline-size: 6px; block-size: 6px; flex: none; border-radius: 50%; background: var(--gn-accent); }
 .gn-sidebar-empty { margin: 0; padding: 10px 4px; color: var(--gn-muted); font-size: .8125rem; }
 .gn-sidebar-account {
@@ -545,6 +557,8 @@ type ExpandableGlassSidebarProps = NavigationGlassProps & {
   brand?: string;
   brandDetail?: string;
   brandIcon?: ReactNode;
+  brandHref?: string;
+  onBrandClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   account?: { id?: string; name: string; detail: string; initials: string; href: string };
   expanded?: boolean;
   defaultExpanded?: boolean;
@@ -555,7 +569,7 @@ type ExpandableGlassSidebarProps = NavigationGlassProps & {
 };
 
 function LiquidGlassExpandableSidebar({
-  groups, activeId, brand = "Workspace", brandDetail, brandIcon, account, expanded: controlled,
+  groups, activeId, brand = "Workspace", brandDetail, brandIcon, brandHref, onBrandClick, account, expanded: controlled,
   defaultExpanded = true, showSearch = false, onExpandedChange, onNavigate, motion = true, selectionLight = 1, effects, ...material
 }: ExpandableGlassSidebarProps) {
   const [localExpanded, setLocalExpanded] = useState(defaultExpanded);
@@ -669,8 +683,22 @@ function LiquidGlassExpandableSidebar({
         aria-label={`${brand} navigation`} style={{ "--gn-strength": clampEffect(selectionLight) } as CSSProperties}>
         <div className="gn-sidebar-surface gn-material" data-gn-lens="sidebar" aria-hidden="true" />
         <div className="gn-sidebar-brand">
-          <span className="gn-sidebar-mark" aria-hidden="true">{brandIcon ?? <PanelsTopLeft />}</span>
-          {expanded && <div className="gn-sidebar-brand-copy"><strong>{brand}</strong>{brandDetail && <small>{brandDetail}</small>}</div>}
+          {brandHref ? (
+            <a
+              href={brandHref}
+              className="gn-sidebar-brand-link"
+              aria-label={brand}
+              onClick={onBrandClick}
+            >
+              <span className="gn-sidebar-mark" aria-hidden="true">{brandIcon ?? <PanelsTopLeft />}</span>
+              {expanded && <div className="gn-sidebar-brand-copy"><strong>{brand}</strong>{brandDetail && <small>{brandDetail}</small>}</div>}
+            </a>
+          ) : (
+            <>
+              <span className="gn-sidebar-mark" aria-hidden="true">{brandIcon ?? <PanelsTopLeft />}</span>
+              {expanded && <div className="gn-sidebar-brand-copy"><strong>{brand}</strong>{brandDetail && <small>{brandDetail}</small>}</div>}
+            </>
+          )}
           <button type="button" ref={toggleButton} aria-expanded={expanded} aria-controls={bodyId}
             aria-label={expanded ? "Collapse navigation" : "Expand navigation"} onClick={toggle}>
             {expanded ? <ArrowLeftToLine aria-hidden="true" /> : <ArrowRightFromLine aria-hidden="true" />}

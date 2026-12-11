@@ -10,8 +10,7 @@ import { useEffect, useRef, useState } from "react";
  * Adapted from Slab Skate Shop Template (MIT License — Kedhareswer Naidu).
  */
 
-const SESSION_KEY = "cb_preloader_seen";
-const MIN_DURATION_MS = 1500;
+const MIN_DURATION_MS = 450;
 
 export function Preloader() {
   const [phase, setPhase] = useState<"load" | "leave" | "done">("load");
@@ -24,22 +23,15 @@ export function Preloader() {
       !!window.matchMedia &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    let alreadySeen = false;
-    try {
-      alreadySeen = window.sessionStorage.getItem(SESSION_KEY) === "1";
-    } catch {
-      alreadySeen = false;
-    }
-
-    if (reduced || alreadySeen) {
-      const quick = window.setTimeout(() => setPhase("done"), 0);
-      return () => clearTimeout(quick);
-    }
-
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, "1");
-    } catch {
-      // Ignore storage errors in private contexts
+    if (reduced) {
+      if (pctRef.current) pctRef.current.textContent = "100";
+      if (fillRef.current) fillRef.current.style.clipPath = "inset(0 0% 0 0)";
+      const quickLeave = window.setTimeout(() => setPhase("leave"), 80);
+      const quickDone = window.setTimeout(() => setPhase("done"), 220);
+      return () => {
+        clearTimeout(quickLeave);
+        clearTimeout(quickDone);
+      };
     }
 
     // Track real document + font loading readiness

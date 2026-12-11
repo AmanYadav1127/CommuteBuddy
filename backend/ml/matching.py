@@ -409,7 +409,7 @@ def find_matches(
         )
         phone_val = (
             other.phone
-            if req_status == "accepted"
+            if (req_status == "accepted" and bool(other.phone_visible))
             else mask_phone(other.phone, False)
         )
         other_col = colleges_by_id.get(other.college_id) if other.college_id else None

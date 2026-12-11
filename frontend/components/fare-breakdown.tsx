@@ -24,6 +24,11 @@ export function FareBreakdownBox({
 }) {
   if (!breakdown || breakdown.rows.length === 0) return null;
 
+  const validRows = breakdown.rows.filter(
+    (r) => r.people >= breakdown.confirmed_people && r.people <= breakdown.max_people
+  );
+  if (validRows.length === 0) return null;
+
   return (
     <div
       className={cn(
@@ -62,33 +67,33 @@ export function FareBreakdownBox({
       <div
         role="table"
         aria-label="Fare split by group size"
-        className="grid gap-1 sm:grid-cols-2"
+        className={cn("grid gap-1.5", compact ? "grid-cols-1" : "sm:grid-cols-2")}
       >
-        {breakdown.rows.map((row) => (
+        {validRows.map((row) => (
           <div
             key={row.people}
             role="row"
             className={cn(
-              "flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-colors",
+              "flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-colors",
               row.is_current
-                ? "border-[var(--lime)] bg-[var(--lime)]/18 font-semibold text-foreground"
+                ? "border-[var(--lime)] bg-[var(--lime)]/18 font-semibold text-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--lime)_35%,transparent)]"
                 : "border-border/60 bg-background/55 text-muted-foreground"
             )}
           >
-            <span className="flex items-center gap-1.5">
-              <span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="whitespace-nowrap">
                 {row.people} {row.people === 1 ? "person" : "people"}
               </span>
               {row.is_current && (
-                <Badge className="rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
+                <Badge className="shrink-0 rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
                   Current
                 </Badge>
               )}
               {!row.is_current && row.is_full && (
-                <span className="text-[10px] opacity-80">(full)</span>
+                <span className="shrink-0 text-[10px] opacity-80">(full)</span>
               )}
             </span>
-            <span className="font-semibold tabular-nums text-foreground">
+            <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-foreground">
               {inr(row.per_person)}
               {row.rounded ? "↑" : ""}
             </span>

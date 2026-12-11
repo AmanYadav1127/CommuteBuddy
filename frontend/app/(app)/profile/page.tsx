@@ -30,13 +30,8 @@ import {
   PasswordStrength,
 } from "@/components/ui/password-input";
 import { RevealOnScroll } from "@/components/ui/reveal-on-scroll";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import type { Area, SessionItem, User } from "@/lib/types";
@@ -66,6 +61,7 @@ export default function ProfilePage() {
     usual_departure: "08:15",
     preferred_gender: "any",
     phone: "",
+    phone_visible: false,
     emergency_contact: "",
   });
 
@@ -106,6 +102,7 @@ export default function ProfilePage() {
         usual_departure: user.usual_departure,
         preferred_gender: user.preferred_gender ?? "any",
         phone: user.phone ?? "",
+        phone_visible: Boolean(user.phone_visible),
         emergency_contact: user.emergency_contact ?? "",
       });
     }
@@ -130,6 +127,7 @@ export default function ProfilePage() {
         usual_departure: form.usual_departure,
         preferred_gender: form.preferred_gender,
         phone: form.phone,
+        phone_visible: form.phone_visible,
         emergency_contact: form.emergency_contact,
       });
       setUser(updated);
@@ -480,12 +478,27 @@ export default function ProfilePage() {
                       </Select>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="phone">Phone (hidden until accepted)</Label>
+                      <Label htmlFor="phone">Phone (hidden by default)</Label>
                       <Input
                         id="phone"
                         className="rounded-xl"
                         value={form.phone}
                         onChange={(e) => update("phone", e.target.value)}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background/50 px-3.5 py-2.5 sm:col-span-2">
+                      <div>
+                        <p className="text-xs font-semibold">
+                          Share phone number with accepted carpool partners
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Off by default. Your number stays hidden unless you consent here.
+                        </p>
+                      </div>
+                      <Switch
+                        aria-label="Consent to share phone number with accepted partners"
+                        checked={form.phone_visible}
+                        onCheckedChange={(v) => update("phone_visible", v)}
                       />
                     </div>
                     <div className="space-y-1.5 sm:col-span-2">

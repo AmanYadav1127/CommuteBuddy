@@ -22,6 +22,13 @@ def compare_routes(
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
+    if (
+        payload.destination_area
+        and payload.home_area.strip().lower() == payload.destination_area.strip().lower()
+    ):
+        raise HTTPException(
+            status_code=400, detail="Origin and destination cannot be the same."
+        )
     weekday = payload.weekday if payload.weekday is not None else default_weekday()
     college_id = payload.college_id or (current_user.college_id if current_user else None)
     try:
@@ -36,6 +43,13 @@ def compare_routes(
         )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    if (
+        payload.destination_area
+        and result["home_area"].strip().lower() == result["destination_area"].strip().lower()
+    ):
+        raise HTTPException(
+            status_code=400, detail="Origin and destination cannot be the same."
+        )
     return result
 
 
