@@ -73,6 +73,16 @@ class User(Base):
     failed_login_attempts = Column(Integer, default=0)
     locked_until = Column(DateTime, nullable=True)
 
+    # Driver / Driving Licence verification
+    has_vehicle = Column(Boolean, default=False, nullable=False)
+    dl_verified = Column(Boolean, default=False, nullable=False)
+    dl_verification_status = Column(String(32), default="none", nullable=False)  # none | pending | verified | invalid | expired
+    dl_masked = Column(String(32), nullable=True)
+    dl_identifier_hash = Column(String(128), nullable=True)
+    dl_expiry_date = Column(String(16), nullable=True)  # YYYY-MM-DD
+    dl_verified_at = Column(DateTime, nullable=True)
+    dl_provider_ref = Column(String(128), nullable=True)
+
     created_at = Column(DateTime, default=utcnow_naive)
 
     college_obj = relationship("College")
@@ -257,3 +267,25 @@ class CarpoolRequest(Base):
         "User", foreign_keys=[to_user_id], back_populates="received_requests"
     )
     trip = relationship("Trip")
+
+
+class DriverVerification(Base):
+    """Audit and state record for HyperVerge Driving Licence verifications."""
+
+    __tablename__ = "driver_verifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    has_vehicle = Column(Boolean, default=True, nullable=False)
+    verification_status = Column(String(32), default="pending", nullable=False)  # verified | invalid | expired | unavailable
+    dl_identifier_hash = Column(String(128), nullable=False, index=True)
+    dl_masked = Column(String(32), nullable=True)
+    expiry_date = Column(String(16), nullable=True)  # YYYY-MM-DD
+    verified_at = Column(DateTime, nullable=True)
+    provider_reference = Column(String(128), nullable=True)
+    verification_token_jti = Column(String(64), nullable=True, index=True)
+    dl_image_path = Column(String(255), nullable=True)
+    reviewed_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_notes = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=utcnow_naive)

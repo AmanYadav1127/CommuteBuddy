@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Route,
   Send,
+  ShieldCheck,
   Sparkles,
   Timer,
   TrendingUp,
@@ -33,6 +34,7 @@ import { toast } from "sonner";
 import { AreaAutocomplete } from "@/components/area-autocomplete";
 import { useAuth } from "@/components/auth-provider";
 import { DataBadge } from "@/components/data-badge";
+import { DlVerificationModal } from "@/components/dl-verification-modal";
 import { EmptyState } from "@/components/empty-state";
 import { MatchCard } from "@/components/match-card";
 import { ModeIcon } from "@/components/mode-icon";
@@ -106,7 +108,8 @@ function mapRouteModeToVehicle(mode: string): "car" | "cab" | "auto" | "bike" {
 }
 
 function CommuteHubInner() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
+  const [dlModalOpen, setDlModalOpen] = useState(false);
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<string>(
@@ -1554,6 +1557,35 @@ function CommuteHubInner() {
               )}
             </div>
 
+            {rideForm.role === "driver" && !user?.can_publish_rides && (
+              <div
+                role="alert"
+                className="flex flex-col gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    Driver verification required to publish rides.
+                  </p>
+                  <p className="opacity-90">
+                    {user?.dl_verification_status === "pending_review"
+                      ? "Your Driving Licence image is pending admin approval. Joining rides remains open."
+                      : user?.dl_verification_status === "expired"
+                      ? "Your driving licence has expired. Please reverify before publishing rides."
+                      : "Upload your Driving Licence image for admin verification to publish rides. Joining rides remains open."}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setDlModalOpen(true)}
+                  className="shrink-0 rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+                >
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                  Verify Driving Licence
+                </Button>
+              </div>
+            )}
+
             <DialogFooter>
               <Button
                 type="button"
@@ -1565,7 +1597,10 @@ function CommuteHubInner() {
               </Button>
               <Button
                 type="submit"
-                disabled={creatingRide}
+                disabled={
+                  creatingRide ||
+                  (rideForm.role === "driver" && !user?.can_publish_rides)
+                }
                 className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
               >
                 {creatingRide ? (
@@ -1656,6 +1691,16 @@ function CommuteHubInner() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DlVerificationModal
+        open={dlModalOpen}
+        onOpenChange={setDlModalOpen}
+        onVerified={async () => {
+          await refresh();
+        }}
+        onSubmitted={async () => {
+          await refresh();
+        }}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ __pycache__/
 *.pyc
 backend/commutebuddy.db
 backend/ml/traffic_model.joblib
+backend/uploads/
 
 # Node / Next.js
 frontend/node_modules/

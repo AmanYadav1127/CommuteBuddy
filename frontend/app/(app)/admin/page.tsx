@@ -5,15 +5,18 @@ import {
   Check,
   Clock,
   Edit3,
+  Eye,
   GitMerge,
   Loader2,
   RefreshCw,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   Unlock,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -52,8 +55,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/lib/api";
-import type { AdminUserItem, AuditLogItem, CollegeItem } from "@/lib/types";
+import { API_URL, api } from "@/lib/api";
+import type {
+  AdminDlVerificationItem,
+  AdminUserItem,
+  AuditLogItem,
+  CollegeItem,
+} from "@/lib/types";
 
 export default function AdminCollegesPage() {
   const { user } = useAuth();
@@ -61,6 +69,9 @@ export default function AdminCollegesPage() {
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [dlVerifications, setDlVerifications] = useState<AdminDlVerificationItem[]>([]);
+  const [viewingDl, setViewingDl] = useState<AdminDlVerificationItem | null>(null);
+  const [viewingDlImgUrl, setViewingDlImgUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CollegeItem | null>(null);
   const [editForm, setEditForm] = useState({
@@ -77,14 +88,16 @@ export default function AdminCollegesPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [cols, userRows, logs] = await Promise.all([
+      const [cols, userRows, logs, dlRows] = await Promise.all([
         api.get<CollegeItem[]>("/api/admin/colleges"),
         api.get<AdminUserItem[]>("/api/admin/users").catch(() => []),
         api.get<AuditLogItem[]>("/api/admin/audit-logs").catch(() => []),
+        api.get<AdminDlVerificationItem[]>("/api/admin/dl-verifications").catch(() => []),
       ]);
       setColleges(cols);
       setUsers(userRows);
       setAuditLogs(logs);
+      setDlVerifications(dlRows);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to load admin records"
@@ -223,8 +236,51 @@ export default function AdminCollegesPage() {
     }
   }
 
+  async function openDlPreview(item: AdminDlVerificationItem) {
+    setViewingDl(item);
+    setViewingDlImgUrl(null);
+    try {
+      const res = await fetch(
+        `${API_URL}/api/admin/dl-verifications/${item.id}/image`,
+        { credentials: "include" }
+      );
+      if (!res.ok) throw new Error("Failed to load image");
+      const blob = await res.blob();
+      setViewingDlImgUrl(URL.createObjectURL(blob));
+    } catch {
+      toast.error("Could not load Driving Licence image");
+    }
+  }
+
+  function closeDlPreview() {
+    if (viewingDlImgUrl) URL.revokeObjectURL(viewingDlImgUrl);
+    setViewingDlImgUrl(null);
+    setViewingDl(null);
+  }
+
+  async function reviewDl(item: AdminDlVerificationItem, decision: "approve" | "reject") {
+    setBusy(true);
+    try {
+      await api.post(`/api/admin/dl-verifications/${item.id}/review`, { decision });
+      toast.success(
+        decision === "approve"
+          ? `Approved DL for ${item.user_name || item.dl_masked || "driver"}`
+          : `Rejected DL for ${item.user_name || item.dl_masked || "driver"}`
+      );
+      if (viewingDl?.id === item.id) closeDlPreview();
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Review failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const activeCount = colleges.filter((c) => c.is_active).length;
   const pendingCount = colleges.length - activeCount;
+  const pendingDlCount = dlVerifications.filter(
+    (d) => d.verification_status === "pending_review"
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -287,6 +343,9 @@ export default function AdminCollegesPage() {
             </TabsTrigger>
             <TabsTrigger value="users" className="rounded-full">
               Students &amp; Users ({users.length})
+            </TabsTrigger>
+            <TabsTrigger value="dl" className="rounded-full">
+              Driver Licences ({pendingDlCount > 0 ? `${pendingDlCount} pending` : dlVerifications.length})
             </TabsTrigger>
             <TabsTrigger value="audit" className="rounded-full">
               Security Audit Log ({auditLogs.length})
@@ -520,6 +579,107 @@ export default function AdminCollegesPage() {
             </GlassCard>
           </TabsContent>
 
+          <TabsContent value="dl">
+            <GlassCard>
+              <div className="mb-4 flex items-center gap-2.5">
+                <ShieldCheck className="size-4 lime-accent-text" aria-hidden="true" />
+                <div>
+                  <p className="eyebrow">Driver verification queue</p>
+                  <h2 className="font-display text-lg uppercase tracking-tight">
+                    Submitted Driving Licences ({dlVerifications.length})
+                  </h2>
+                </div>
+              </div>
+
+              {dlVerifications.length === 0 ? (
+                <EmptyState
+                  icon={ShieldCheck}
+                  title="No Driving Licence submissions yet"
+                  description="Students who upload their Driving Licence image will appear here for approval."
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>DL Number</TableHead>
+                      <TableHead>Expiry</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dlVerifications.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <div className="font-medium">{item.user_name || "Pending signup"}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {item.user_email || "—"}
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {item.dl_masked || "—"}
+                        </TableCell>
+                        <TableCell className="text-xs">{item.expiry_date || "—"}</TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              item.verification_status === "verified"
+                                ? "default"
+                                : item.verification_status === "rejected"
+                                ? "destructive"
+                                : "secondary"
+                            }
+                          >
+                            {item.verification_status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            {item.has_image && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void openDlPreview(item)}
+                                className="h-8 rounded-full text-xs"
+                              >
+                                <Eye className="size-3.5" aria-hidden="true" />
+                                View DL
+                              </Button>
+                            )}
+                            {item.verification_status !== "verified" && (
+                              <Button
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => void reviewDl(item, "approve")}
+                                className="h-8 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+                              >
+                                <Check className="size-3.5" aria-hidden="true" />
+                                Approve
+                              </Button>
+                            )}
+                            {item.verification_status === "pending_review" && (
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                disabled={busy}
+                                onClick={() => void reviewDl(item, "reject")}
+                                className="h-8 rounded-full text-xs"
+                              >
+                                <X className="size-3.5" aria-hidden="true" />
+                                Reject
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </GlassCard>
+          </TabsContent>
+
           <TabsContent value="audit">
             <GlassCard>
               <div className="mb-4 flex items-center gap-2.5">
@@ -695,6 +855,77 @@ export default function AdminCollegesPage() {
               )}
               Merge &amp; delete duplicate
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(viewingDl)} onOpenChange={(o) => !o && closeDlPreview()}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="size-5 text-[var(--lime)]" aria-hidden="true" />
+              Driving Licence Review
+            </DialogTitle>
+          </DialogHeader>
+          {viewingDl && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-muted/20 p-3 text-xs">
+                <div>
+                  <span className="text-muted-foreground">Student:</span>{" "}
+                  <span className="font-semibold">{viewingDl.user_name || "Pending signup"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Email:</span>{" "}
+                  <span className="font-medium">{viewingDl.user_email || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">DL Number:</span>{" "}
+                  <span className="font-mono font-semibold">{viewingDl.dl_masked || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Expiry:</span>{" "}
+                  <span className="font-medium">{viewingDl.expiry_date || "—"}</span>
+                </div>
+              </div>
+
+              <div className="flex min-h-[200px] items-center justify-center rounded-xl border border-border bg-muted/10 p-2">
+                {viewingDlImgUrl ? (
+                  <img
+                    src={viewingDlImgUrl}
+                    alt="Uploaded Driving Licence"
+                    className="max-h-80 w-auto rounded-lg object-contain"
+                  />
+                ) : (
+                  <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={closeDlPreview} className="rounded-full">
+              Close
+            </Button>
+            {viewingDl && viewingDl.verification_status !== "verified" && (
+              <>
+                <Button
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => void reviewDl(viewingDl, "reject")}
+                  className="rounded-full"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                  Reject
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={() => void reviewDl(viewingDl, "approve")}
+                  className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+                >
+                  <Check className="size-4" aria-hidden="true" />
+                  Approve Driver
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

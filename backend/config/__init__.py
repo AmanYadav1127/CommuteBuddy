@@ -46,6 +46,15 @@ DEMO_MODE_OTP_BANNER = (
 )
 
 # ---------------------------------------------------------------------------
+# HyperVerge Driving Licence Verification API
+# ---------------------------------------------------------------------------
+HYPERVERGE_APP_ID = (os.getenv("HYPERVERGE_APP_ID") or "").strip()
+HYPERVERGE_APP_KEY = (os.getenv("HYPERVERGE_APP_KEY") or "").strip()
+HYPERVERGE_DL_URL = os.getenv(
+    "HYPERVERGE_DL_URL", "https://ind-verify.hyperverge.co/api/checkDL"
+).strip()
+
+# ---------------------------------------------------------------------------
 # Database & ML paths (PostgreSQL via DB_URL/DB_USERNAME/DB_PASSWORD or DATABASE_URL; SQLite fallback)
 # ---------------------------------------------------------------------------
 _explicit_db_path = os.getenv("COMMUTEBUDDY_DB_PATH")

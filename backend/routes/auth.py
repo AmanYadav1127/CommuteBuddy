@@ -22,7 +22,8 @@ from auth import (
     verify_password,
 )
 from database import get_db
-from models import Area, College, OtpCode, Trip, User, UserSession
+from hyperverge_service import verify_dl_pending_token, verify_dl_verification_token
+from models import Area, College, DriverVerification, OtpCode, Trip, User, UserSession, utcnow_naive
 from schemas import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -310,6 +311,46 @@ def signup(
             status_code=400, detail=f"Unknown home area: {payload.home_area}"
         )
 
+    has_vehicle = bool(payload.has_vehicle)
+    dl_verified = False
+    dl_verification_status = "none"
+    dl_masked = None
+    dl_identifier_hash = None
+    dl_expiry_date = None
+    dl_verified_at = None
+    dl_provider_ref = None
+    dl_token_jti = None
+    dl_pending_verification_id = None
+
+    if has_vehicle:
+        dl_verification_status = "unverified"
+        if payload.dl_verification_token:
+            try:
+                token_data = verify_dl_verification_token(payload.dl_verification_token)
+                dl_verified = True
+                dl_verification_status = "verified"
+                dl_masked = token_data.get("dl_masked")
+                dl_identifier_hash = token_data.get("dl_hash")
+                dl_expiry_date = token_data.get("expiry_date")
+                dl_verified_at = utcnow_naive()
+                dl_provider_ref = token_data.get("provider_ref")
+                dl_token_jti = token_data.get("jti")
+            except ValueError:
+                dl_verified = False
+                dl_verification_status = "unverified"
+        elif payload.dl_pending_review_token:
+            try:
+                pending_data = verify_dl_pending_token(payload.dl_pending_review_token)
+                dl_verified = False
+                dl_verification_status = "pending_review"
+                dl_masked = pending_data.get("dl_masked")
+                dl_identifier_hash = pending_data.get("dl_hash")
+                dl_expiry_date = pending_data.get("expiry_date")
+                dl_pending_verification_id = pending_data.get("verification_id")
+            except ValueError:
+                dl_verified = False
+                dl_verification_status = "unverified"
+
     user = User(
         name=payload.name.strip(),
         email=email,
@@ -331,9 +372,32 @@ def signup(
         is_admin=False,
         role="user",
         is_demo=False,
+        has_vehicle=has_vehicle,
+        dl_verified=dl_verified,
+        dl_verification_status=dl_verification_status,
+        dl_masked=dl_masked,
+        dl_identifier_hash=dl_identifier_hash,
+        dl_expiry_date=dl_expiry_date,
+        dl_verified_at=dl_verified_at,
+        dl_provider_ref=dl_provider_ref,
     )
     db.add(user)
     db.flush()
+
+    if dl_token_jti:
+        dv = (
+            db.query(DriverVerification)
+            .filter(DriverVerification.verification_token_jti == dl_token_jti)
+            .first()
+        )
+        if dv is not None:
+            dv.user_id = user.id
+            dv.has_vehicle = True
+    elif dl_pending_verification_id:
+        dv = db.get(DriverVerification, int(dl_pending_verification_id))
+        if dv is not None:
+            dv.user_id = user.id
+            dv.has_vehicle = True
 
     default_trip = Trip(
         user_id=user.id,

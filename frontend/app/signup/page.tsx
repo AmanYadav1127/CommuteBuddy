@@ -5,10 +5,13 @@ import {
   ArrowLeft,
   BadgeCheck,
   Bus,
+  Car,
+  CheckCircle2,
   KeyRound,
   Loader2,
   MailCheck,
   PlusCircle,
+  ShieldCheck,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -20,6 +23,7 @@ import { AreaAutocomplete } from "@/components/area-autocomplete";
 import { useAuth } from "@/components/auth-provider";
 import { CollegeAutocomplete } from "@/components/college-autocomplete";
 import { CollegePinPicker } from "@/components/college-pin-picker";
+import { DlVerificationModal } from "@/components/dl-verification-modal";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +43,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import type { Area, CollegeItem, OtpResponse, ParsedEmailInfo } from "@/lib/types";
+import type {
+  Area,
+  CollegeItem,
+  DlVerifyResponse,
+  OtpResponse,
+  ParsedEmailInfo,
+} from "@/lib/types";
 
 const BRANCHES = ["CS", "IS", "EC", "AI", "EE", "ME", "CV", "DS"];
 
@@ -55,6 +65,9 @@ export default function SignupPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedEmailInfo | null>(null);
+  const [hasVehicle, setHasVehicle] = useState<boolean>(false);
+  const [dlModalOpen, setDlModalOpen] = useState<boolean>(false);
+  const [dlResult, setDlResult] = useState<DlVerifyResponse | null>(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -201,6 +214,15 @@ export default function SignupPage() {
         preferred_gender: form.preferred_gender,
         phone: form.phone || undefined,
         emergency_contact: form.emergency_contact || undefined,
+        has_vehicle: hasVehicle,
+        dl_verification_token:
+          hasVehicle && dlResult?.verified
+            ? dlResult.verification_token ?? undefined
+            : undefined,
+        dl_pending_review_token:
+          hasVehicle && dlResult?.status === "pending_review"
+            ? dlResult.pending_review_token ?? undefined
+            : undefined,
       });
       toast.success(
         created.verified
@@ -565,6 +587,91 @@ export default function SignupPage() {
                   onChange={(e) => update("emergency_contact", e.target.value)}
                 />
               </div>
+
+              <div className="space-y-2.5 rounded-2xl border border-border/70 bg-muted/20 p-4 sm:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="flex items-center gap-2 text-sm font-semibold">
+                    <Car className="size-4 text-[var(--lime)]" aria-hidden="true" />
+                    Do you own a vehicle?
+                  </Label>
+                  {hasVehicle && dlResult?.verified && (
+                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
+                      <CheckCircle2 className="mr-1 size-3" aria-hidden="true" />
+                      DL Verified
+                    </Badge>
+                  )}
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHasVehicle(true);
+                      if (!dlResult?.verified) setDlModalOpen(true);
+                    }}
+                    className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                      hasVehicle
+                        ? "border-[var(--lime)] bg-[var(--lime)]/10 text-foreground"
+                        : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span>Yes, I have a vehicle.</span>
+                    <span
+                      className={`size-3.5 rounded-full border ${
+                        hasVehicle
+                          ? "border-[var(--lime)] bg-[var(--lime)]"
+                          : "border-muted-foreground/40"
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHasVehicle(false);
+                      setDlModalOpen(false);
+                    }}
+                    className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition-colors ${
+                      !hasVehicle
+                        ? "border-[var(--lime)] bg-[var(--lime)]/10 text-foreground"
+                        : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span>No, I don&apos;t have a vehicle.</span>
+                    <span
+                      className={`size-3.5 rounded-full border ${
+                        !hasVehicle
+                          ? "border-[var(--lime)] bg-[var(--lime)]"
+                          : "border-muted-foreground/40"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {hasVehicle ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                  <span className="text-muted-foreground">
+                      {dlResult?.verified
+                        ? `Driving Licence verified (${dlResult.dl_masked || "valid"}). You can publish rides.`
+                        : dlResult?.status === "pending_review"
+                        ? `DL image submitted (${dlResult.dl_masked || "pending"}). Admin approval unlocks ride publishing.`
+                        : "Driving Licence image upload is required to publish rides. You can still register and join rides."}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDlModalOpen(true)}
+                      className="h-8 rounded-full text-xs"
+                    >
+                      <ShieldCheck className="size-3.5" aria-hidden="true" />
+                      {dlResult?.verified ? "Reverify DL" : "Verify Driving Licence"}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Passenger-only account: you can browse and join rides without Driving Licence verification.
+                  </p>
+                )}
+              </div>
             </div>
 
             <Button
@@ -592,6 +699,14 @@ export default function SignupPage() {
           </p>
         </div>
       </GlassCard>
+
+      <DlVerificationModal
+        open={dlModalOpen}
+        onOpenChange={setDlModalOpen}
+        onVerified={(res) => setDlResult(res)}
+        onSubmitted={(res) => setDlResult(res)}
+        onFailed={(res) => setDlResult(res)}
+      />
     </div>
   );
 }

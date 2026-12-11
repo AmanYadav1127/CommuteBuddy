@@ -265,7 +265,25 @@ def test_shared_vs_solo_route_options():
         assert by_mode["bus"]["travel_together_note"]
 
 
+def _mark_driver_verified(email: str) -> None:
+    from database import SessionLocal
+    from models import User
+
+    db = SessionLocal()
+    try:
+        u = db.query(User).filter(User.email == email).first()
+        if u is not None:
+            u.has_vehicle = True
+            u.dl_verified = True
+            u.dl_verification_status = "verified"
+            u.dl_expiry_date = "2035-01-01"
+            db.commit()
+    finally:
+        db.close()
+
+
 def test_admin_excluded_from_matches_and_dashboard_carpool_share():
+    _mark_driver_verified("1mv23cs001@sirmvit.edu.in")
     mv_login = client.post(
         "/api/auth/login",
         json={"email": "1mv23cs001@sirmvit.edu.in", "password": "demo123"},
@@ -472,6 +490,8 @@ def test_same_route_broadcast_and_real_student_priority():
 
 def test_published_ride_visible_to_all_same_destination_and_reviewable():
     # Alice creates a driver ride Hebbal -> MVIT; Charlie (Whitefield -> MVIT, same destination) sees it
+    _mark_driver_verified("1mv24cs091@sirmvit.edu.in")
+    _mark_driver_verified("1mv24cs093@sirmvit.edu.in")
     alice_token = _login("1mv24cs091@sirmvit.edu.in", "RoutePass!2026")
     charlie_token = _login("1mv24cs093@sirmvit.edu.in", "RoutePass!2026")
 

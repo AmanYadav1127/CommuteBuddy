@@ -107,6 +107,46 @@ class SignupRequest(BaseModel):
     preferred_gender: Optional[Literal["any", "male", "female"]] = "any"
     phone: Optional[str] = Field(default=None, max_length=24)
     emergency_contact: Optional[str] = Field(default=None, max_length=40)
+    has_vehicle: bool = False
+    dl_verification_token: Optional[str] = None
+    dl_pending_review_token: Optional[str] = None
+
+
+class DlVerifyRequest(BaseModel):
+    dl_number: str = Field(min_length=8, max_length=32)
+    dob: str = Field(min_length=8, max_length=16)
+    consent: bool = False
+
+
+class DlVerifyResponse(BaseModel):
+    verified: bool
+    status: str  # verified | pending_review | invalid | expired | unavailable | rejected
+    code: str
+    message: str
+    dl_masked: Optional[str] = None
+    expiry_date: Optional[str] = None
+    verification_token: Optional[str] = None
+    pending_review_token: Optional[str] = None
+
+
+class AdminDlReviewDecision(BaseModel):
+    decision: Literal["approve", "reject"]
+    notes: Optional[str] = Field(default=None, max_length=255)
+
+
+class AdminDlVerificationOut(BaseModel):
+    id: int
+    user_id: Optional[int] = None
+    user_name: Optional[str] = None
+    user_email: Optional[str] = None
+    college: Optional[str] = None
+    verification_status: str
+    dl_masked: Optional[str] = None
+    expiry_date: Optional[str] = None
+    has_image: bool = False
+    created_at: Optional[datetime] = None
+    reviewed_at: Optional[datetime] = None
+    review_notes: Optional[str] = None
 
 
 class LoginRequest(BaseModel):
@@ -165,6 +205,12 @@ class UserOut(BaseModel):
     is_admin: bool = False
     role: str = "user"
     is_demo: bool = False
+    has_vehicle: bool = False
+    dl_verified: bool = False
+    dl_verification_status: str = "none"
+    dl_masked: Optional[str] = None
+    dl_expiry_date: Optional[str] = None
+    can_publish_rides: bool = False
 
 
 class TokenResponse(BaseModel):

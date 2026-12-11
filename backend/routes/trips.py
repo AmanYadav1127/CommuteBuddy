@@ -11,6 +11,7 @@ from auth import get_current_user
 from config import CARPOOL_SEATS, MODE_PARAMS
 from database import get_db
 from distance import get_road_distance
+from hyperverge_service import evaluate_driver_authorization
 from models import Area, CarpoolRequest, College, Trip, User, UserBlock
 from schedule_utils import (
     ALL_WEEKDAYS,
@@ -480,6 +481,13 @@ def create_trip(
     role = (payload.role or "rider").strip().lower()
     if role not in ("rider", "driver"):
         role = "rider"
+    if role == "driver":
+        can_publish, _, reason = evaluate_driver_authorization(current_user)
+        if not can_publish:
+            raise HTTPException(
+                status_code=403,
+                detail=reason or "Driver verification required to publish rides.",
+            )
     vehicle_type = payload.vehicle_type.strip().lower() if payload.vehicle_type else None
     seats_available = max(1, min(int(payload.seats_available or 1), 6))
     fuel_cost = float(payload.fuel_cost) if payload.fuel_cost is not None else None

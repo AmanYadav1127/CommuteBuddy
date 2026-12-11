@@ -43,6 +43,9 @@ export interface SignupPayload {
   preferred_gender?: string;
   phone?: string;
   emergency_contact?: string;
+  has_vehicle?: boolean;
+  dl_verification_token?: string;
+  dl_pending_review_token?: string;
 }
 
 interface AuthContextValue {

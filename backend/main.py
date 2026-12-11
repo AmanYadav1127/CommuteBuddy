@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 import config
 import models  # noqa: F401
 from database import Base, SessionLocal, engine
+from migrate_dl_verification import run_dl_verification_migration
 from migrate_multi_college import run_migration
 from migrate_ride_dates import run_ride_dates_migration
 from ml.train import ensure_model
@@ -25,6 +26,7 @@ from routes import (
     auth,
     colleges,
     dashboard,
+    dl_verification,
     matches,
     ml,
     requests,
@@ -52,6 +54,8 @@ PREAUTH_PUBLIC_PATHS = {
     "/api/route/compare",
     "/api/areas/ensure",
     "/api/colleges/ensure",
+    "/api/dl/verify",
+    "/api/dl/submit-review",
 }
 
 
@@ -61,6 +65,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     run_migration()
     run_ride_dates_migration()
+    run_dl_verification_migration()
 
     db = SessionLocal()
     try:
@@ -114,6 +119,11 @@ async def csrf_and_security_headers_middleware(request: Request, call_next):
         # 3) Any non-preauth route without Bearer header
         must_verify_csrf = (
             path == "/api/auth/refresh"
+            or (
+                path in ("/api/dl/verify", "/api/dl/submit-review")
+                and has_session_cookie
+                and not has_bearer
+            )
             or (not has_bearer and path not in PREAUTH_PUBLIC_PATHS)
             or (bool(header_csrf) and bool(cookie_csrf))
         )
@@ -178,6 +188,8 @@ app.include_router(matches.router)
 app.include_router(requests.router)
 app.include_router(safety.router)
 app.include_router(dashboard.router)
+app.include_router(dl_verification.router)
+app.include_router(dl_verification.admin_router)
 app.include_router(ml.router)
 
 

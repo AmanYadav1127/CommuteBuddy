@@ -3,6 +3,7 @@
 import json
 from typing import List, Optional
 
+from hyperverge_service import evaluate_driver_authorization
 from models import CarpoolRequest, College, CommuteLog, Trip, User
 from schemas import CollegeOut, CommuteLogOut, RequestOut, TripOut, UserOut
 from utils import mask_phone
@@ -45,6 +46,7 @@ def user_to_out(
     show_phone = is_self or has_accepted_request
     phone = user.phone if show_phone else mask_phone(user.phone, False)
     short_name = user.college_obj.short_name if getattr(user, "college_obj", None) else None
+    can_publish, dl_status, _ = evaluate_driver_authorization(user)
     return UserOut(
         id=user.id,
         name=user.name,
@@ -69,6 +71,12 @@ def user_to_out(
         is_admin=bool(user.is_admin),
         role=getattr(user, "role", None) or ("admin" if user.is_admin else "user"),
         is_demo=bool(user.is_demo),
+        has_vehicle=bool(getattr(user, "has_vehicle", False)),
+        dl_verified=bool(getattr(user, "dl_verified", False)) and can_publish,
+        dl_verification_status=dl_status,
+        dl_masked=getattr(user, "dl_masked", None) if is_self else None,
+        dl_expiry_date=getattr(user, "dl_expiry_date", None) if is_self else None,
+        can_publish_rides=can_publish,
     )
 
 

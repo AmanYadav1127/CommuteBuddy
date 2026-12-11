@@ -41,6 +41,38 @@ export interface User {
   is_admin: boolean;
   role?: "user" | "admin" | string;
   is_demo: boolean;
+  has_vehicle?: boolean;
+  dl_verified?: boolean;
+  dl_verification_status?: string;
+  dl_masked?: string | null;
+  dl_expiry_date?: string | null;
+  can_publish_rides?: boolean;
+}
+
+export interface DlVerifyResponse {
+  verified: boolean;
+  status: "verified" | "pending_review" | "invalid" | "expired" | "unavailable" | "rejected" | string;
+  code: string;
+  message: string;
+  dl_masked?: string | null;
+  expiry_date?: string | null;
+  verification_token?: string | null;
+  pending_review_token?: string | null;
+}
+
+export interface AdminDlVerificationItem {
+  id: number;
+  user_id: number | null;
+  user_name: string | null;
+  user_email: string | null;
+  college: string | null;
+  verification_status: string;
+  dl_masked: string | null;
+  expiry_date: string | null;
+  has_image: boolean;
+  created_at: string | null;
+  reviewed_at: string | null;
+  review_notes: string | null;
 }
 
 export interface TokenResponse {
