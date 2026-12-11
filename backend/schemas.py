@@ -324,6 +324,7 @@ class PublishedRideOut(BaseModel):
     partner_phone: Optional[str] = None
     matches_user_origin: bool = False
     is_demo: bool = False
+    chat_id: Optional[int] = None
     created_at: Optional[datetime] = None
 
 
@@ -431,6 +432,7 @@ class MatchOut(BaseModel):
     fuel_cost: Optional[float] = None
     has_pending_request: bool = False
     request_status: str = "none"
+    chat_id: Optional[int] = None
 
 
 class MatchResponse(BaseModel):
@@ -497,6 +499,7 @@ class RequestOut(BaseModel):
     partner_phone: Optional[str] = None
     status: str
     message: Optional[str] = None
+    chat_id: Optional[int] = None
     created_at: datetime
 
 
@@ -650,3 +653,68 @@ class DashboardResponse(BaseModel):
     summary: DashboardSummary
     recent_matches: List[MatchOut]
     peak_hours: List[PeakHour]
+
+
+# ---------------------------------------------------------------------------
+# Ride Chat & Messages
+# ---------------------------------------------------------------------------
+class ChatMessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+    ride_date: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+class ChatMessageOut(BaseModel):
+    id: int
+    chat_id: int
+    sender_id: int
+    sender_name: str
+    is_mine: bool
+    ride_date: Optional[str] = None
+    body: str
+    created_at: datetime
+    is_read: bool
+
+
+class ChatSummaryOut(BaseModel):
+    id: int
+    ride_id: Optional[int] = None
+    publisher_id: int
+    rider_id: int
+    other_user_id: int
+    other_name: str
+    other_verified: bool = False
+    is_other_college: bool = False
+    college_short_name: Optional[str] = None
+    pickup_area: str
+    drop_area: str
+    route_key: str
+    ride_date: Optional[str] = None
+    accepted_dates: List[str] = []
+    departure_time: str
+    is_recurring: bool = False
+    days_of_week: List[str] = []
+    status: str
+    readonly_reason: Optional[str] = None
+    is_writable: bool = True
+    last_message: Optional[str] = None
+    last_message_at: Optional[datetime] = None
+    last_message_id: Optional[int] = None
+    last_sender_id: Optional[int] = None
+    unread_count: int = 0
+    created_at: datetime
+
+
+class ChatListResponse(BaseModel):
+    chats: List[ChatSummaryOut]
+    total_unread: int = 0
+
+
+class ChatDetailOut(BaseModel):
+    chat: ChatSummaryOut
+    messages: List[ChatMessageOut]
+    max_message_length: int = 500
+
+
+class ChatReportCreate(BaseModel):
+    reason: str = Field(min_length=3, max_length=120)
+    details: Optional[str] = Field(default=None, max_length=500)

@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from auth import get_current_user
 from database import get_db
 from ml.matching import find_matches
-from models import CarpoolRequest, Trip, User, UserBlock
+from models import CarpoolRequest, Chat, Trip, User, UserBlock
+from routes.chat import ensure_chat_for_request, find_chat_id_for, sync_chat_state
 from schedule_utils import (
     csv_dates_set,
     next_occurrence_for_trip,
@@ -271,11 +272,29 @@ def list_requests(
 
     return RequestsList(
         incoming=[
-            request_to_out(r, viewer_id=current_user.id, viewer_college_id=current_user.college_id)
+            request_to_out(
+                r,
+                viewer_id=current_user.id,
+                viewer_college_id=current_user.college_id,
+                chat_id=(
+                    find_chat_id_for(db, r.trip_id, r.to_user_id, r.from_user_id, r.ride_date)
+                    if r.status == "accepted"
+                    else None
+                ),
+            )
             for r in incoming
         ],
         outgoing=[
-            request_to_out(r, viewer_id=current_user.id, viewer_college_id=current_user.college_id)
+            request_to_out(
+                r,
+                viewer_id=current_user.id,
+                viewer_college_id=current_user.college_id,
+                chat_id=(
+                    find_chat_id_for(db, r.trip_id, r.to_user_id, r.from_user_id, r.ride_date)
+                    if r.status == "accepted"
+                    else None
+                ),
+            )
             for r in outgoing
         ],
         published_rides=published_rides,
@@ -292,6 +311,13 @@ def cancel_sent_request(
     if req is None or req.from_user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Request not found")
     req.status = "cancelled"
+    linked_chats = (
+        db.query(Chat)
+        .filter(Chat.publisher_id == req.to_user_id, Chat.rider_id == req.from_user_id)
+        .all()
+    )
+    for c in linked_chats:
+        sync_chat_state(c, db)
     db.commit()
     return {"status": "cancelled", "id": request_id, "ride_date": req.ride_date}
 
@@ -316,6 +342,15 @@ def respond_request(
 
     request.status = payload.status
     request.responded_at = datetime.utcnow()
+    chat_id = None
+    if payload.status == "accepted":
+        chat = ensure_chat_for_request(request, db, allow_cross_college=True)
+        chat_id = chat.id if chat else None
     db.commit()
     db.refresh(request)
-    return request_to_out(request, viewer_id=current_user.id, viewer_college_id=current_user.college_id)
+    return request_to_out(
+        request,
+        viewer_id=current_user.id,
+        viewer_college_id=current_user.college_id,
+        chat_id=chat_id,
+    )

@@ -279,6 +279,15 @@ CO2_PER_KM = _THRESHOLDS["co2_per_km"]["values"]
 MATCHING_CONFIG = _THRESHOLDS["matching"]
 OSRM_CONFIG = _THRESHOLDS["osrm"]
 BEST_TIME_FACTORS = _THRESHOLDS.get("best_time_factors", {})
+CHAT_CONFIG = _THRESHOLDS.get(
+    "chat",
+    {
+        "max_message_length": 500,
+        "rate_limit_messages": 20,
+        "rate_limit_window_seconds": 60,
+        "read_only_grace_days": 2,
+    },
+)
 
 
 def _haversine_km_simple(lat1: float, lng1: float, lat2: float, lng2: float) -> float:

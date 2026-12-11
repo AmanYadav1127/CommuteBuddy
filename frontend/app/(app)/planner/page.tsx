@@ -9,6 +9,7 @@ import {
   IndianRupee,
   Loader2,
   MapPin,
+  MessageSquare,
   Plus,
   RefreshCw,
   Route,
@@ -19,6 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Suspense,
@@ -1148,9 +1150,21 @@ function CommuteHubInner() {
                             : ride.days_of_week.join(", ")}
                       </span>
                       {ride.request_status === "accepted" ? (
-                        <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
-                          Accepted
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
+                            Accepted
+                          </Badge>
+                          <Button
+                            asChild
+                            size="sm"
+                            className="h-8 rounded-full bg-[var(--lime)] px-3 text-xs font-bold text-[var(--lime-ink)]"
+                          >
+                            <Link href={ride.chat_id ? `/messages?chatId=${ride.chat_id}` : "/messages"}>
+                              <MessageSquare className="size-3" aria-hidden="true" />
+                              Chat
+                            </Link>
+                          </Button>
+                        </div>
                       ) : ride.request_status === "pending" ? (
                         <Badge variant="secondary" className="rounded-full text-[10px]">
                           Request Pending

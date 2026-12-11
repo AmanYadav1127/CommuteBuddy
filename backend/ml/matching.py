@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from config import CARPOOL_SEATS, MATCHING_CONFIG, MODE_PARAMS
 from distance import get_road_distance
-from models import Area, CarpoolRequest, College, Trip, User, UserBlock
+from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
 from schedule_utils import (
     dates_overlap,
     next_occurrence_for_trip,
@@ -418,6 +418,25 @@ def find_matches(
             match_cost_split = per_person
             match_seats = seats
 
+        chat_id = None
+        if req_status == "accepted":
+            chat_row = (
+                db.query(Chat)
+                .filter(
+                    (
+                        (Chat.publisher_id == other.id)
+                        & (Chat.rider_id == current_user.id)
+                    )
+                    | (
+                        (Chat.publisher_id == current_user.id)
+                        & (Chat.rider_id == other.id)
+                    )
+                )
+                .order_by(Chat.id.desc())
+                .first()
+            )
+            chat_id = chat_row.id if chat_row else None
+
         matches.append(
             {
                 "user_id": other.id,
@@ -456,6 +475,7 @@ def find_matches(
                 "fuel_cost": other_fuel,
                 "has_pending_request": req_status == "pending",
                 "request_status": req_status,
+                "chat_id": chat_id,
             }
         )
 

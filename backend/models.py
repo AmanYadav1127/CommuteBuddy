@@ -257,3 +257,46 @@ class CarpoolRequest(Base):
         "User", foreign_keys=[to_user_id], back_populates="received_requests"
     )
     trip = relationship("Trip")
+
+
+class Chat(Base):
+    """Direct 1-to-1 ride chat created once a ride request is accepted."""
+
+    __tablename__ = "chats"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ride_id = Column(Integer, ForeignKey("trips.id"), nullable=True, index=True)
+    publisher_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    rider_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=True, index=True)
+    ride_date = Column(String, nullable=True, index=True)  # "YYYY-MM-DD"
+    accepted_dates = Column(Text, default="")  # CSV of accepted dates on repeating series
+    is_recurring = Column(Boolean, default=False)
+    status = Column(String, default="active")  # active | read_only | cancelled | blocked | archived
+    readonly_reason = Column(String, nullable=True)
+    created_at = Column(DateTime, default=utcnow_naive)
+    updated_at = Column(DateTime, default=utcnow_naive)
+
+    ride = relationship("Trip")
+    publisher = relationship("User", foreign_keys=[publisher_id])
+    rider = relationship("User", foreign_keys=[rider_id])
+    messages = relationship(
+        "ChatMessage", back_populates="chat", cascade="all, delete-orphan"
+    )
+
+
+class ChatMessage(Base):
+    """Text-only message inside an accepted ride chat."""
+
+    __tablename__ = "chat_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    chat_id = Column(Integer, ForeignKey("chats.id"), nullable=False, index=True)
+    sender_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    ride_date = Column(String, nullable=True)  # Date context on repeating ride messages
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, index=True)
+    is_read = Column(Boolean, default=False, index=True)
+
+    chat = relationship("Chat", back_populates="messages")
+    sender = relationship("User", foreign_keys=[sender_id])

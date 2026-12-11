@@ -87,5 +87,14 @@
     "source": "Approximate CO2 kg per passenger-km (placeholder estimate - verify)",
     "data_badge": "Estimate",
     "last_verified": null
+  },
+  "chat": {
+    "max_message_length": 500,
+    "rate_limit_messages": 20,
+    "rate_limit_window_seconds": 60,
+    "read_only_grace_days": 2,
+    "source": "Chat safety limits: max length, per-minute spam limit, post-ride grace window before archiving",
+    "data_badge": "Assumed",
+    "last_verified": null
   }
 }

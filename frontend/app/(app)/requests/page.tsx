@@ -4,6 +4,7 @@ import {
   Check,
   Inbox,
   Loader2,
+  MessageSquare,
   Phone,
   RefreshCw,
   Send,
@@ -486,15 +487,41 @@ function RequestRow({
           </Button>
         </div>
       )}
+      {incoming && request.status === "accepted" && (
+        <div className="flex items-center gap-2">
+          <Button
+            asChild
+            size="sm"
+            className="h-8 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+          >
+            <Link href={request.chat_id ? `/messages?chatId=${request.chat_id}` : "/messages"}>
+              <MessageSquare className="size-3.5" aria-hidden="true" />
+              Chat
+            </Link>
+          </Button>
+        </div>
+      )}
       {!incoming && (request.status === "pending" || request.status === "accepted") && (
         <div className="flex items-center gap-2">
           {request.status === "accepted" && (
-            <Badge
-              variant="secondary"
-              className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-            >
-              Carpool confirmed
-            </Badge>
+            <>
+              <Badge
+                variant="secondary"
+                className="rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+              >
+                Carpool confirmed
+              </Badge>
+              <Button
+                asChild
+                size="sm"
+                className="h-8 rounded-full bg-[var(--lime)] text-xs font-bold text-[var(--lime-ink)]"
+              >
+                <Link href={request.chat_id ? `/messages?chatId=${request.chat_id}` : "/messages"}>
+                  <MessageSquare className="size-3.5" aria-hidden="true" />
+                  Chat
+                </Link>
+              </Button>
+            </>
           )}
           {onCancel && (
             <Button

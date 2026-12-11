@@ -11,7 +11,8 @@ from auth import get_current_user
 from config import CARPOOL_SEATS, MODE_PARAMS
 from database import get_db
 from distance import get_road_distance
-from models import Area, CarpoolRequest, College, Trip, User, UserBlock
+from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
+from routes.chat import find_chat_id_for, sync_chat_state
 from schedule_utils import (
     ALL_WEEKDAYS,
     csv_dates_set,
@@ -309,6 +310,15 @@ def list_published_rides(
         )
         route_key = f"{trip.pickup_area} → {trip.drop_area}"
 
+        chat_id = (
+            (
+                find_chat_id_for(db, trip.id, owner.id, current_user.id, occurrence_date)
+                or find_chat_id_for(db, trip.id, current_user.id, owner.id, occurrence_date)
+            )
+            if req_status == "accepted"
+            else None
+        )
+
         item = PublishedRideOut(
             trip_id=trip.id,
             user_id=owner.id,
@@ -340,6 +350,7 @@ def list_published_rides(
             partner_phone=phone_val,
             matches_user_origin=origin_match,
             is_demo=bool(owner.is_demo),
+            chat_id=chat_id,
             created_at=trip.created_at,
         )
         sort_key = (
@@ -545,6 +556,8 @@ def delete_trip(
             )
             .update({"status": "cancelled"}, synchronize_session=False)
         )
+        for c in db.query(Chat).filter(Chat.ride_id == trip.id).all():
+            sync_chat_state(c, db)
         db.commit()
         return {
             "status": "occurrence_cancelled",
@@ -553,5 +566,7 @@ def delete_trip(
         }
 
     trip.is_active = False
+    for c in db.query(Chat).filter(Chat.ride_id == trip.id).all():
+        sync_chat_state(c, db)
     db.commit()
     return {"status": "deleted", "id": trip_id}

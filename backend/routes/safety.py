@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from auth import get_current_user
 from database import get_db
-from models import User, UserBlock, UserReport
+from models import Chat, User, UserBlock, UserReport
+from routes.chat import sync_chat_state
 from schemas import BlockRequest, ReportRequest
 from utils import display_name
 
@@ -39,7 +40,17 @@ def block_user(
                 blocked_user_id=payload.user_id,
             )
         )
-        db.commit()
+    shared_chats = (
+        db.query(Chat)
+        .filter(
+            ((Chat.publisher_id == current_user.id) & (Chat.rider_id == payload.user_id))
+            | ((Chat.publisher_id == payload.user_id) & (Chat.rider_id == current_user.id))
+        )
+        .all()
+    )
+    for c in shared_chats:
+        sync_chat_state(c, db)
+    db.commit()
     return {"status": "blocked", "user_id": payload.user_id}
 
 

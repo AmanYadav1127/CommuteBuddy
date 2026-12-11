@@ -10,6 +10,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  MessageSquare,
   Route,
   Send,
   Shield,
@@ -43,6 +44,8 @@ import {
 import { api } from "@/lib/api";
 import { formatClock, formatDateLabel } from "@/lib/format";
 import type {
+  ChatListResponse,
+  ChatSummary,
   CollegeItem,
   PublishedRide,
   PublishedRidesResponse,
@@ -121,6 +124,7 @@ function activeIdFromPath(pathname: string): string {
   if (pathname.startsWith("/planner")) return "planner";
   if (pathname.startsWith("/map")) return "map";
   if (pathname.startsWith("/requests")) return "requests";
+  if (pathname.startsWith("/messages")) return "messages";
   if (pathname.startsWith("/profile")) return "profile";
   if (pathname.startsWith("/future")) return "future";
   if (pathname.startsWith("/admin")) return "admin";
@@ -135,6 +139,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expanded, setExpanded] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [unreadChats, setUnreadChats] = useState<ChatSummary[]>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [matchingRides, setMatchingRides] = useState<PublishedRide[]>([]);
   const [incomingNotifs, setIncomingNotifs] = useState<RequestItem[]>([]);
@@ -142,6 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const seenIncomingRef = useRef<Set<number> | null>(null);
   const seenAcceptedRef = useRef<Set<number> | null>(null);
   const seenRideIdsRef = useRef<Set<number> | null>(null);
+  const seenChatMsgIdsRef = useRef<Map<number, number> | null>(null);
 
   const checkNotifications = useCallback(async () => {
     if (!user) return;
@@ -149,9 +156,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       const pubParams = new URLSearchParams({ cross_college: "true" });
       if (user.college) pubParams.set("destination", user.college);
       if (user.home_area) pubParams.set("origin", user.home_area);
-      const [reqRes, pubRes] = await Promise.allSettled([
+      const [reqRes, pubRes, chatRes] = await Promise.allSettled([
         api.get<RequestsList>("/api/requests"),
         api.get<PublishedRidesResponse>(`/api/trips/published?${pubParams.toString()}`),
+        api.get<ChatListResponse>("/api/chats"),
       ]);
 
       if (reqRes.status === "fulfilled") {
@@ -279,17 +287,62 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         }
       }
+
+      if (chatRes.status === "fulfilled") {
+        const chats = chatRes.value.chats || [];
+        setChatUnreadCount(chatRes.value.total_unread || 0);
+        setUnreadChats(chats.filter((c) => c.unread_count > 0 && c.status !== "blocked"));
+
+        const activeUrlChatId =
+          typeof window !== "undefined" && pathname.startsWith("/messages")
+            ? Number(new URLSearchParams(window.location.search).get("chatId") || "0")
+            : 0;
+
+        if (seenChatMsgIdsRef.current === null) {
+          const initial = new Map<number, number>();
+          for (const c of chats) {
+            if (c.last_message_id) initial.set(c.id, c.last_message_id);
+          }
+          seenChatMsgIdsRef.current = initial;
+        } else {
+          for (const c of chats) {
+            if (
+              c.status !== "blocked" &&
+              c.unread_count > 0 &&
+              c.last_message_id &&
+              c.last_sender_id !== user.id &&
+              seenChatMsgIdsRef.current.get(c.id) !== c.last_message_id
+            ) {
+              seenChatMsgIdsRef.current.set(c.id, c.last_message_id);
+              if (activeUrlChatId !== c.id) {
+                toast.info(`New message from ${c.other_name}`, {
+                  description: `${c.route_key} · ${c.ride_date ? `${formatDateLabel(c.ride_date)} · ` : ""}${formatClock(c.departure_time)}`,
+                  action: {
+                    label: "Open chat",
+                    onClick: () => router.push(`/messages?chatId=${c.id}`),
+                  },
+                });
+              }
+            } else if (c.last_message_id) {
+              seenChatMsgIdsRef.current.set(c.id, c.last_message_id);
+            }
+          }
+        }
+      }
     } catch {
       // ignore silent background poll errors
     }
-  }, [user, router]);
+  }, [user, pathname, router]);
 
   useEffect(() => {
     if (!user) {
       seenIncomingRef.current = null;
       seenAcceptedRef.current = null;
       seenRideIdsRef.current = null;
+      seenChatMsgIdsRef.current = null;
       setPendingCount(0);
+      setChatUnreadCount(0);
+      setUnreadChats([]);
       setMatchingRides([]);
       setIncomingNotifs([]);
       setNewRideIds(new Set());
@@ -376,6 +429,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         label: "Connect",
         items: [
           {
+            id: "messages",
+            href: "/messages",
+            label: chatUnreadCount > 0 ? `Messages (${chatUnreadCount})` : "Messages",
+            icon: <MessageSquare />,
+          },
+          {
             id: "requests",
             href: "/requests",
             label: pendingCount > 0 ? `My Requests (${pendingCount})` : "My Requests",
@@ -384,7 +443,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         ],
       },
     ];
-  }, [isAdmin, pendingCount]);
+  }, [isAdmin, pendingCount, chatUnreadCount]);
 
   const activeId = activeIdFromPath(pathname);
 
@@ -397,7 +456,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.push(item.href);
   };
 
-  const unreadBadge = pendingCount + newRideIds.size;
+  const unreadBadge = pendingCount + newRideIds.size + chatUnreadCount;
 
   const notificationControl = !isAdmin ? (
     <div className="relative">
@@ -508,6 +567,36 @@ export function AppShell({ children }: { children: ReactNode }) {
                   })
                 )}
               </div>
+
+              {unreadChats.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Unread messages ({chatUnreadCount})
+                  </p>
+                  {unreadChats.slice(0, 4).map((c) => (
+                    <Link
+                      key={c.id}
+                      href={`/messages?chatId=${c.id}`}
+                      onClick={() => setNotifOpen(false)}
+                      className="block rounded-xl border border-[var(--lime)]/70 bg-[var(--lime)]/10 p-2.5 transition-colors hover:border-[var(--lime)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold text-foreground">
+                          {c.other_name}
+                        </span>
+                        <Badge className="rounded-full bg-[var(--lime)] px-1.5 py-0 text-[9px] font-bold text-[var(--lime-ink)]">
+                          {c.unread_count} new
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {c.route_key} ·{" "}
+                        {c.ride_date ? `${formatDateLabel(c.ride_date)} · ` : ""}
+                        {formatClock(c.departure_time)}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              )}
 
               {incomingNotifs.length > 0 && (
                 <div className="space-y-1.5">

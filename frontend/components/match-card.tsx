@@ -10,10 +10,12 @@ import {
   Flag,
   Loader2,
   MapPin,
+  MessageSquare,
   Phone,
   Share2,
   UserPlus,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -272,6 +274,18 @@ export function MatchCard({
               className="rounded-full"
             >
               <Ban className="size-3.5" aria-hidden="true" />
+            </Button>
+          )}
+          {match.request_status === "accepted" && (
+            <Button
+              asChild
+              size="sm"
+              className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
+            >
+              <Link href={match.chat_id ? `/messages?chatId=${match.chat_id}` : "/messages"}>
+                <MessageSquare className="size-3.5" aria-hidden="true" />
+                Chat
+              </Link>
             </Button>
           )}
           {onRequest && (

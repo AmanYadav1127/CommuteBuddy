@@ -259,6 +259,7 @@ export interface Match {
   fuel_cost?: number | null;
   has_pending_request: boolean;
   request_status: "none" | "pending" | "accepted" | "declined";
+  chat_id?: number | null;
 }
 
 export interface MatchResponse {
@@ -294,8 +295,9 @@ export interface RequestItem {
   from_verified: boolean;
   to_verified: boolean;
   partner_phone: string | null;
-  status: "pending" | "accepted" | "declined";
+  status: "pending" | "accepted" | "declined" | "cancelled";
   message: string | null;
+  chat_id?: number | null;
   created_at: string;
 }
 
@@ -365,6 +367,7 @@ export interface PublishedRide {
   partner_phone: string | null;
   matches_user_origin: boolean;
   is_demo?: boolean;
+  chat_id?: number | null;
   created_at?: string | null;
 }
 
@@ -374,6 +377,58 @@ export interface RouteGroup {
   drop_area: string;
   count: number;
   rides: PublishedRide[];
+}
+
+export interface ChatMessageItem {
+  id: number;
+  chat_id: number;
+  sender_id: number;
+  sender_name: string;
+  is_mine: boolean;
+  ride_date?: string | null;
+  body: string;
+  created_at: string;
+  is_read: boolean;
+}
+
+export interface ChatSummary {
+  id: number;
+  ride_id: number | null;
+  publisher_id: number;
+  rider_id: number;
+  other_user_id: number;
+  other_name: string;
+  other_verified: boolean;
+  is_other_college: boolean;
+  college_short_name: string | null;
+  pickup_area: string;
+  drop_area: string;
+  route_key: string;
+  ride_date?: string | null;
+  accepted_dates: string[];
+  departure_time: string;
+  is_recurring: boolean;
+  days_of_week: string[];
+  status: "active" | "read_only" | "cancelled" | "blocked" | "archived" | string;
+  readonly_reason?: string | null;
+  is_writable: boolean;
+  last_message?: string | null;
+  last_message_at?: string | null;
+  last_message_id?: number | null;
+  last_sender_id?: number | null;
+  unread_count: number;
+  created_at: string;
+}
+
+export interface ChatListResponse {
+  chats: ChatSummary[];
+  total_unread: number;
+}
+
+export interface ChatDetailResponse {
+  chat: ChatSummary;
+  messages: ChatMessageItem[];
+  max_message_length: number;
 }
 
 export interface PublishedRidesResponse {

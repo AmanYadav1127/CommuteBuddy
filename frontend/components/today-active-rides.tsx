@@ -9,11 +9,13 @@ import {
   Clock,
   Loader2,
   MapPin,
+  MessageSquare,
   Phone,
   RefreshCw,
   Send,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -269,10 +271,22 @@ export function TodayActiveRides({
 
                       <div className="flex items-center justify-end border-t border-border/70 pt-2">
                         {ride.request_status === "accepted" ? (
-                          <Badge className="gap-1 rounded-full bg-emerald-600 text-[10px] text-white">
-                            <Check className="size-3" aria-hidden="true" />
-                            Accepted
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge className="gap-1 rounded-full bg-emerald-600 text-[10px] text-white">
+                              <Check className="size-3" aria-hidden="true" />
+                              Accepted
+                            </Badge>
+                            <Button
+                              asChild
+                              size="sm"
+                              className="h-8 rounded-full bg-[var(--lime)] px-3 text-xs font-bold text-[var(--lime-ink)]"
+                            >
+                              <Link href={ride.chat_id ? `/messages?chatId=${ride.chat_id}` : "/messages"}>
+                                <MessageSquare className="size-3" aria-hidden="true" />
+                                Chat
+                              </Link>
+                            </Button>
+                          </div>
                         ) : ride.request_status === "pending" ? (
                           <Badge variant="secondary" className="rounded-full text-[10px]">
                             Request pending
