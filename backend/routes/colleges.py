@@ -7,7 +7,7 @@ from typing import Optional
 import urllib.parse
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,7 @@ from auth import get_current_user, require_admin
 from database import get_db
 from models import AuditLog, CarpoolRequest, College, CommuteLog, DistanceCache, Trip, User, UserStatus
 from schemas import AdminCollegeUpdate, AdminMergePayload, AdminUserOut, AuditLogOut, CollegeOut, UserOut
-from security import utcnow_naive, write_audit_log
+from security import client_ip, rate_limiter, utcnow_naive, write_audit_log
 from serializers import college_to_out, user_to_out
 
 router = APIRouter(tags=["colleges"])
@@ -76,10 +76,10 @@ class LiveCollegeOut(BaseModel):
 class EnsureCollegePayload(BaseModel):
     name: str = Field(min_length=2, max_length=140)
     short_name: Optional[str] = Field(default=None, max_length=24)
-    area: Optional[str] = None
-    city: str = "Bengaluru"
-    lat: float = Field(ge=-90, le=90)
-    lng: float = Field(ge=-180, le=180)
+    area: Optional[str] = Field(default=None, max_length=80)
+    city: str = Field(default="Bengaluru", max_length=64)
+    lat: float = Field(ge=12.4, le=13.7)
+    lng: float = Field(ge=77.1, le=78.1)
 
 
 def _search_osm_colleges(query: str) -> list[dict]:
@@ -175,10 +175,17 @@ def search_colleges(
 
 
 @router.post("/api/colleges/ensure", response_model=CollegeOut)
-def ensure_college(payload: EnsureCollegePayload, db: Session = Depends(get_db)):
+def ensure_college(
+    payload: EnsureCollegePayload,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     """Save a live-selected OSM college into `colleges` so it can be selected immediately."""
-    clean = payload.name.strip()
-    existing = db.query(College).filter(College.name == clean).first()
+    rate_limiter.check("ensure_college_ip", client_ip(request), limit=20, window_seconds=900)
+    clean = payload.name.replace("\x00", "").strip()
+    if len(clean) < 2:
+        raise HTTPException(status_code=400, detail="College name is too short")
+    existing = db.query(College).filter(College.name.ilike(clean)).first()
     if existing:
         return college_to_out(existing, student_count=0, common_areas=[])
     short = (payload.short_name or clean[:12]).strip()[:24]

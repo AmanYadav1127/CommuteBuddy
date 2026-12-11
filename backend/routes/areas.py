@@ -8,7 +8,7 @@ from typing import Optional
 import urllib.parse
 import urllib.request
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from config import get_areas_config, get_config_summary
 from database import get_db
 from models import Area, College, User
 from schemas import AreaOut
+from security import client_ip, rate_limiter
 from serializers import college_to_out
 from services import resolve_college
 
@@ -38,9 +39,9 @@ class AreaSearchResult(BaseModel):
 
 class EnsureAreaPayload(BaseModel):
     name: str = Field(min_length=2, max_length=140)
-    lat: float = Field(ge=-90, le=90)
-    lng: float = Field(ge=-180, le=180)
-    corridor: Optional[str] = None
+    lat: float = Field(ge=12.4, le=13.7)
+    lng: float = Field(ge=77.1, le=78.1)
+    corridor: Optional[str] = Field(default=None, max_length=100)
     has_metro: bool = False
 
 
@@ -267,17 +268,24 @@ def search_areas(
 
 
 @router.post("/areas/ensure", response_model=AreaOut)
-def ensure_area(payload: EnsureAreaPayload, db: Session = Depends(get_db)):
+def ensure_area(
+    payload: EnsureAreaPayload,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     """Save a live-selected Bengaluru place/pincode into `areas` if not present yet."""
-    clean_name = payload.name.strip()
-    existing = db.query(Area).filter(Area.name == clean_name).first()
+    rate_limiter.check("ensure_area_ip", client_ip(request), limit=30, window_seconds=900)
+    clean_name = payload.name.replace("\x00", "").strip()
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=400, detail="Area name is too short")
+    existing = db.query(Area).filter(Area.name.ilike(clean_name)).first()
     if existing:
         return existing
     row = Area(
         name=clean_name,
         lat=payload.lat,
         lng=payload.lng,
-        corridor=payload.corridor or "Bengaluru",
+        corridor=(payload.corridor or "Bengaluru").strip()[:100],
         has_metro=payload.has_metro,
     )
     db.add(row)

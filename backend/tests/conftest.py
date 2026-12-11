@@ -13,6 +13,7 @@ os.environ["COMMUTEBUDDY_DB_PATH"] = _test_db_path
 
 def pytest_configure(config):
     from database import Base, engine
+    from migrate_dl_verification import run_dl_verification_migration
     from migrate_multi_college import run_migration
     from migrate_reports import run_reports_migration
     from ml.train import ensure_model
@@ -20,8 +21,9 @@ def pytest_configure(config):
 
     Base.metadata.create_all(bind=engine)
     run_migration(target_engine=engine, db_file_path=_test_db_path)
+    run_dl_verification_migration(target_engine=engine, db_file_path=_test_db_path)
     run_reports_migration(target_engine=engine, db_file_path=_test_db_path)
-    seed()
+    seed(include_demo=True)
     ensure_model()
 
 

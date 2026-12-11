@@ -90,6 +90,7 @@ export const config = {
     "/log-commute/:path*",
     "/map/:path*",
     "/requests/:path*",
+    "/messages/:path*",
     "/profile/:path*",
     "/future/:path*",
     "/admin/:path*",

@@ -259,3 +259,33 @@ def test_patch_trip_price_and_phone_privacy_consent():
         db.commit()
     finally:
         db.close()
+
+
+def test_retrain_requires_admin_and_ensure_bounds_enforced():
+    _ensure_test_user("1mv24cs703@sirmvit.edu.in", "Audit Security User")
+    token = _login("1mv24cs703@sirmvit.edu.in")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Normal student must receive 403 on ML retrain
+    retrain_res = client.post("/api/ml/retrain", headers=headers)
+    assert retrain_res.status_code == 403
+
+    # Out-of-Bengaluru coordinates rejected
+    bad_area = client.post(
+        "/api/areas/ensure",
+        json={"name": "Fake Global Place", "lat": 40.7128, "lng": -74.0060},
+    )
+    assert bad_area.status_code == 422
+
+    bad_col = client.post(
+        "/api/colleges/ensure",
+        json={"name": "Fake Global College", "lat": 51.5074, "lng": -0.1278},
+    )
+    assert bad_col.status_code == 422
+
+    db = SessionLocal()
+    try:
+        db.query(User).filter(User.email == "1mv24cs703@sirmvit.edu.in").delete()
+        db.commit()
+    finally:
+        db.close()

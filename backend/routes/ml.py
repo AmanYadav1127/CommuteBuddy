@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from auth import get_current_user, get_optional_current_user
+from auth import get_current_user, get_optional_current_user, require_admin
 from config import DATA_DIR, DEMO_MODE_OTP_BANNER, HOURLY_PROFILE_MIN_LOGS, REPORTS_DIR
 from database import get_db
 from ml.hourly_profile import (
@@ -242,7 +242,7 @@ def get_model_report():
 
 @router.post("/retrain", response_model=RetrainResponse)
 def retrain(
-    current_user: User = Depends(get_current_user),
+    _admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     from ml.train import train_model
@@ -263,8 +263,9 @@ def retrain(
 @router.get("/reports/{filename}")
 def get_report_file(filename: str):
     safe_name = os.path.basename(filename)
-    path = os.path.join(REPORTS_DIR, safe_name)
-    if not os.path.exists(path):
+    base_dir = os.path.realpath(REPORTS_DIR)
+    path = os.path.realpath(os.path.join(base_dir, safe_name))
+    if not path.startswith(base_dir + os.sep) or not os.path.exists(path):
         raise HTTPException(status_code=404, detail="Report chart not found")
     return FileResponse(path)
 

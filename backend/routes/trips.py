@@ -3,6 +3,7 @@
 from datetime import date as date_cls, datetime, timedelta
 import math
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -64,8 +65,9 @@ def _validate_trip_constraints(
             detail="Origin and destination cannot be the same.",
         )
 
-    if ride_date_val == date_cls.today().isoformat():
-        now_hhmm = datetime.now().strftime("%H:%M")
+    now_ist = datetime.now(ZoneInfo("Asia/Kolkata"))
+    if ride_date_val == now_ist.date().isoformat():
+        now_hhmm = now_ist.strftime("%H:%M")
         if departure_time < now_hhmm:
             raise HTTPException(
                 status_code=400,
@@ -176,7 +178,7 @@ def list_published_rides(
     - When `date=YYYY-MM-DD` is passed, filters to rides occurring on that date.
     """
     user_col = _user_college(current_user, db)
-    today_date = date_cls.today()
+    today_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     today_day = today_date.strftime("%a")
 
     filter_date: Optional[date_cls] = None
@@ -330,7 +332,11 @@ def list_published_rides(
             (trip.id, occurrence_date),
             legacy_partner_status.get(owner.id, "none"),
         )
-        phone_val = owner.phone if req_status == "accepted" else mask_phone(owner.phone, False)
+        phone_val = (
+            owner.phone
+            if (req_status == "accepted" and bool(owner.phone_visible))
+            else mask_phone(owner.phone, False)
+        )
 
         seats = max(int(trip.seats_available or 1), 1)
         dist = get_road_distance(
@@ -491,7 +497,7 @@ def create_trip(
         default_college=True,
     )
 
-    today_date = date_cls.today()
+    today_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     today_iso = today_date.isoformat()
 
     fields_set = getattr(payload, "model_fields_set", set())

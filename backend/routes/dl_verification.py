@@ -170,14 +170,22 @@ async def submit_dl_for_admin_review(
             detail="Your driving licence is expired. Upload a valid, non-expired driving licence.",
         )
 
-    raw_bytes = await dl_image.read()
+    chunks: list[bytes] = []
+    total_read = 0
+    while True:
+        chunk = await dl_image.read(65536)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > MAX_DL_IMAGE_BYTES:
+            raise HTTPException(
+                status_code=400,
+                detail="Driving Licence image must be 5 MB or smaller.",
+            )
+        chunks.append(chunk)
+    raw_bytes = b"".join(chunks)
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Driving Licence image is required.")
-    if len(raw_bytes) > MAX_DL_IMAGE_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail="Driving Licence image must be 5 MB or smaller.",
-        )
 
     ext = _detect_image_extension(raw_bytes)
     if ext is None:
@@ -312,8 +320,9 @@ def admin_get_dl_image(
     if row is None or not row.dl_image_path:
         raise HTTPException(status_code=404, detail="Driving Licence image not found")
     safe_name = os.path.basename(row.dl_image_path)
-    full_path = os.path.join(DL_UPLOAD_DIR, safe_name)
-    if not os.path.exists(full_path):
+    base_dir = os.path.realpath(DL_UPLOAD_DIR)
+    full_path = os.path.realpath(os.path.join(base_dir, safe_name))
+    if not full_path.startswith(base_dir + os.sep) or not os.path.exists(full_path):
         raise HTTPException(status_code=404, detail="Driving Licence image file missing")
     media = (
         "image/png"

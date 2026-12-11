@@ -239,6 +239,9 @@ def signup(
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 
+    if payload.otp_code:
+        _verify_hashed_otp(db, email, payload.otp_code, purpose="signup")
+
     parsed = parse_email_and_usn(email, db=db)
     is_college_email = bool(parsed["is_college_email"])
 
@@ -326,6 +329,17 @@ def signup(
         if payload.dl_verification_token:
             try:
                 token_data = verify_dl_verification_token(payload.dl_verification_token)
+                cand_jti = token_data.get("jti")
+                dv_row = (
+                    db.query(DriverVerification)
+                    .filter(DriverVerification.verification_token_jti == cand_jti)
+                    .first()
+                )
+                if dv_row is None or dv_row.user_id is not None:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Driving licence verification token has already been used or is invalid.",
+                    )
                 dl_verified = True
                 dl_verification_status = "verified"
                 dl_masked = token_data.get("dl_masked")
@@ -333,19 +347,26 @@ def signup(
                 dl_expiry_date = token_data.get("expiry_date")
                 dl_verified_at = utcnow_naive()
                 dl_provider_ref = token_data.get("provider_ref")
-                dl_token_jti = token_data.get("jti")
+                dl_token_jti = cand_jti
             except ValueError:
                 dl_verified = False
                 dl_verification_status = "unverified"
         elif payload.dl_pending_review_token:
             try:
                 pending_data = verify_dl_pending_token(payload.dl_pending_review_token)
+                cand_vid = pending_data.get("verification_id")
+                dv_row = db.get(DriverVerification, int(cand_vid)) if cand_vid else None
+                if dv_row is None or dv_row.user_id is not None:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Driving licence review token has already been used or is invalid.",
+                    )
                 dl_verified = False
                 dl_verification_status = "pending_review"
                 dl_masked = pending_data.get("dl_masked")
                 dl_identifier_hash = pending_data.get("dl_hash")
                 dl_expiry_date = pending_data.get("expiry_date")
-                dl_pending_verification_id = pending_data.get("verification_id")
+                dl_pending_verification_id = cand_vid
             except ValueError:
                 dl_verified = False
                 dl_verification_status = "unverified"
