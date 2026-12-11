@@ -156,6 +156,26 @@ export interface Trip {
   created_at: string;
 }
 
+export interface FareBreakdownRow {
+  people: number;
+  per_person: number;
+  rounded: boolean;
+  is_current: boolean;
+  is_full: boolean;
+}
+
+export interface FareBreakdown {
+  total_fare: number;
+  max_people: number;
+  confirmed_people: number;
+  best_case_per_person: number;
+  current_per_person: number;
+  any_rounded: boolean;
+  share_note: string;
+  rounding_note?: string | null;
+  rows: FareBreakdownRow[];
+}
+
 export interface RouteOption {
   mode: string;
   label: string;
@@ -172,6 +192,7 @@ export interface RouteOption {
   travel_together_note?: string | null;
   data_badge: string;
   source: string;
+  fare_breakdown?: FareBreakdown | null;
 }
 
 export interface TransitStop {
@@ -253,6 +274,11 @@ export interface Match {
   cost_split: number;
   cab_total: number;
   seats: number;
+  max_people?: number;
+  confirmed_people?: number;
+  fare_badge?: string;
+  fare_source?: string | null;
+  fare_breakdown?: FareBreakdown | null;
   role?: "rider" | "driver" | string;
   vehicle_type?: string | null;
   seats_available?: number;
@@ -363,6 +389,12 @@ export interface PublishedRide {
   seats_available: number;
   fuel_cost: number | null;
   cost_split: number;
+  total_fare?: number;
+  max_people?: number;
+  confirmed_people?: number;
+  fare_badge?: string;
+  fare_source?: string | null;
+  fare_breakdown?: FareBreakdown | null;
   request_status: string;
   partner_phone: string | null;
   matches_user_origin: boolean;
@@ -417,6 +449,9 @@ export interface ChatSummary {
   last_message_id?: number | null;
   last_sender_id?: number | null;
   unread_count: number;
+  total_fare?: number;
+  fare_badge?: string;
+  fare_breakdown?: FareBreakdown | null;
   created_at: string;
 }
 

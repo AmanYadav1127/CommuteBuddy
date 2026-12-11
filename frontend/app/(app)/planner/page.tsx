@@ -36,6 +36,7 @@ import { AreaAutocomplete } from "@/components/area-autocomplete";
 import { useAuth } from "@/components/auth-provider";
 import { DataBadge } from "@/components/data-badge";
 import { EmptyState } from "@/components/empty-state";
+import { FareBreakdownBox } from "@/components/fare-breakdown";
 import { MatchCard } from "@/components/match-card";
 import { ModeIcon } from "@/components/mode-icon";
 import { PageHeader } from "@/components/page-header";
@@ -148,6 +149,7 @@ function CommuteHubInner() {
   const [selectedRide, setSelectedRide] = useState<PublishedRide | null>(null);
   const [reqDate, setReqDate] = useState(todayIsoLocal());
   const [reqMessage, setReqMessage] = useState("");
+  const [ackFareTerms, setAckFareTerms] = useState(false);
   const [sendingReq, setSendingReq] = useState(false);
   const [respondingId, setRespondingId] = useState<number | null>(null);
 
@@ -426,7 +428,7 @@ function CommuteHubInner() {
     const isVerified = selectedMatch?.verified ?? selectedRide?.verified ?? true;
     const chosenDate = reqDate || selectedMatch?.ride_date || selectedRide?.ride_date || form.date || todayIsoLocal();
 
-    if (!targetUserId) return;
+    if (!targetUserId || !ackFareTerms) return;
     if (chosenDate < todayIsoLocal()) {
       toast.error("Cannot request a ride in the past");
       return;
@@ -444,6 +446,7 @@ function CommuteHubInner() {
       toast.success(`Request sent to ${targetName} for ${formatDateLabel(chosenDate)}`);
       setSelectedMatch(null);
       setSelectedRide(null);
+      setAckFareTerms(false);
       setReqMessage("");
       loadMatchesAndRequests(
         crossCollege,
@@ -772,10 +775,10 @@ function CommuteHubInner() {
                               <div className="grid grid-cols-2 gap-2 rounded-2xl bg-secondary/45 p-3">
                                 <div>
                                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                                    Per rider
+                                    If full ({option.fare_breakdown?.max_people ?? option.shared_riders ?? option.max_riders} people)
                                   </p>
-                                  <p className="font-display text-xl tabular-nums">
-                                    {inr(perRider)}
+                                  <p className="font-display text-xl tabular-nums lime-accent-text">
+                                    {inr(option.fare_breakdown?.best_case_per_person ?? perRider)} each
                                   </p>
                                   <p className="text-[10px] text-muted-foreground tabular-nums">
                                     Total {inr(option.cost)}
@@ -795,6 +798,13 @@ function CommuteHubInner() {
                                   <DataBadge kind={option.data_badge} />
                                 )}
                               </div>
+                              {option.fare_breakdown && (
+                                <FareBreakdownBox
+                                  breakdown={option.fare_breakdown}
+                                  fareBadge={option.data_badge || "Estimate"}
+                                  compact
+                                />
+                              )}
                               {option.notes && (
                                 <p className="text-[11px] leading-snug text-muted-foreground">
                                   {option.notes}
@@ -1060,6 +1070,7 @@ function CommuteHubInner() {
                   onRequest={(m) => {
                     setSelectedRide(null);
                     setSelectedMatch(m);
+                    setAckFareTerms(false);
                     setReqDate(m.ride_date || form.date || todayIsoLocal());
                     setReqMessage(
                       `Hi ${m.display_name.split(" ")[0]}, heading from ${m.home_area} around ${formatClock(m.departure_time)}. Want to share a ride?`
@@ -1130,10 +1141,16 @@ function CommuteHubInner() {
                         </strong>
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        {ride.branch} · Sem {ride.semester} · Est. split{" "}
-                        {inr(ride.cost_split)}
+                        {ride.branch} · Sem {ride.semester}
                         {ride.vehicle_type ? ` · ${ride.vehicle_type.toUpperCase()}` : ""}
                       </p>
+                      {ride.fare_breakdown && (
+                        <FareBreakdownBox
+                          breakdown={ride.fare_breakdown}
+                          fareBadge={ride.fare_badge || "Estimate"}
+                          compact
+                        />
+                      )}
                       {ride.partner_phone && ride.request_status === "accepted" && (
                         <p className="text-xs font-semibold lime-accent-text">
                           Contact: {ride.partner_phone}
@@ -1175,6 +1192,7 @@ function CommuteHubInner() {
                           onClick={() => {
                             setSelectedMatch(null);
                             setSelectedRide(ride);
+                            setAckFareTerms(false);
                             setReqDate(ride.ride_date || form.date || todayIsoLocal());
                             setReqMessage(
                               `Hi ${ride.publisher_name.split(" ")[0]}, heading to ${ride.drop_area} around ${formatClock(ride.departure_time)}. Can I join your ride from ${ride.pickup_area}?`
@@ -1601,16 +1619,26 @@ function CommuteHubInner() {
           if (!open) {
             setSelectedMatch(null);
             setSelectedRide(null);
+            setAckFareTerms(false);
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               Join ride with{" "}
               {selectedMatch?.display_name ?? selectedRide?.publisher_name}
             </DialogTitle>
           </DialogHeader>
+          {(selectedMatch?.fare_breakdown || selectedRide?.fare_breakdown) && (
+            <FareBreakdownBox
+              breakdown={selectedMatch?.fare_breakdown ?? selectedRide?.fare_breakdown}
+              fareBadge={
+                selectedMatch?.fare_badge ?? selectedRide?.fare_badge ?? "Estimate"
+              }
+              compact
+            />
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="request-ride-date">Date for this request</Label>
             <Input
@@ -1644,12 +1672,24 @@ function CommuteHubInner() {
             onChange={(e) => setReqMessage(e.target.value)}
             placeholder="Add a short note..."
           />
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 p-3 text-xs">
+            <input
+              type="checkbox"
+              checked={ackFareTerms}
+              onChange={(e) => setAckFareTerms(e.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--lime)]"
+            />
+            <span className="leading-snug text-foreground">
+              I understand my share may change if fewer people join
+            </span>
+          </label>
           <DialogFooter>
             <Button
               variant="outline"
               onClick={() => {
                 setSelectedMatch(null);
                 setSelectedRide(null);
+                setAckFareTerms(false);
               }}
               className="rounded-full"
             >
@@ -1657,7 +1697,7 @@ function CommuteHubInner() {
             </Button>
             <Button
               onClick={sendCarpoolRequest}
-              disabled={sendingReq}
+              disabled={sendingReq || !ackFareTerms}
               className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
             >
               {sendingReq ? (

@@ -293,6 +293,26 @@ class PublishedTripInSentOut(BaseModel):
     created_at: datetime
 
 
+class FareBreakdownRow(BaseModel):
+    people: int
+    per_person: int
+    rounded: bool = False
+    is_current: bool = False
+    is_full: bool = False
+
+
+class FareBreakdownOut(BaseModel):
+    total_fare: int
+    max_people: int
+    confirmed_people: int
+    best_case_per_person: int
+    current_per_person: int
+    any_rounded: bool = False
+    share_note: str
+    rounding_note: Optional[str] = None
+    rows: List[FareBreakdownRow] = []
+
+
 class PublishedRideOut(BaseModel):
     trip_id: int
     user_id: int
@@ -320,6 +340,12 @@ class PublishedRideOut(BaseModel):
     seats_available: int = 1
     fuel_cost: Optional[float] = None
     cost_split: int = 0
+    total_fare: int = 0
+    max_people: int = 1
+    confirmed_people: int = 1
+    fare_badge: str = "Estimate"
+    fare_source: Optional[str] = None
+    fare_breakdown: Optional["FareBreakdownOut"] = None
     request_status: str = "none"
     partner_phone: Optional[str] = None
     matches_user_origin: bool = False
@@ -372,6 +398,7 @@ class RouteOption(BaseModel):
     travel_together_note: Optional[str] = None
     data_badge: str = "Estimate"
     source: str = "placeholder estimate - verify"
+    fare_breakdown: Optional[FareBreakdownOut] = None
 
 
 class RouteCompareResponse(BaseModel):
@@ -426,6 +453,11 @@ class MatchOut(BaseModel):
     cost_split: int
     cab_total: int
     seats: int
+    max_people: int = 1
+    confirmed_people: int = 1
+    fare_badge: str = "Estimate"
+    fare_source: Optional[str] = None
+    fare_breakdown: Optional[FareBreakdownOut] = None
     role: str = "rider"
     vehicle_type: Optional[str] = None
     seats_available: int = 1
@@ -701,6 +733,9 @@ class ChatSummaryOut(BaseModel):
     last_message_id: Optional[int] = None
     last_sender_id: Optional[int] = None
     unread_count: int = 0
+    total_fare: int = 0
+    fare_badge: str = "Estimate"
+    fare_breakdown: Optional[FareBreakdownOut] = None
     created_at: datetime
 
 

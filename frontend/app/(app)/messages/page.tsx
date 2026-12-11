@@ -31,6 +31,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
 import { EmptyState } from "@/components/empty-state";
+import { FareBreakdownBox } from "@/components/fare-breakdown";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -487,6 +488,17 @@ function MessagesInner() {
                       {activeChat.readonly_reason ||
                         "This chat is currently read-only."}
                     </span>
+                  </div>
+                )}
+
+                {/* Fare breakdown summary for the ride */}
+                {activeChat.fare_breakdown && (
+                  <div className="border-b border-border px-4 py-3">
+                    <FareBreakdownBox
+                      breakdown={activeChat.fare_breakdown}
+                      fareBadge={activeChat.fare_badge || "Estimate"}
+                      compact
+                    />
                   </div>
                 )}
 

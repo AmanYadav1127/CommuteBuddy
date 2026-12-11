@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { FareBreakdownBox } from "@/components/fare-breakdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -225,24 +226,29 @@ export function MatchCard({
         <ScoreRing score={match.match_score} />
       </div>
 
-      {/* Cost split bar & actions */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border bg-background/55 px-3.5 py-2.5">
-        <div className="text-xs">
-          <span className="text-muted-foreground">
-            {isDriver ? "Driver fuel split: " : "Shared ride split: "}
-          </span>
-          <span className="font-display text-sm tabular-nums lime-accent-text">
-            {inr(match.cost_split)} each
-          </span>
-          <span className="text-muted-foreground tabular-nums">
-            {" "}
-            {isDriver && match.fuel_cost
-              ? `(${inr(match.fuel_cost)} fuel ÷ ${(match.seats_available ?? 1) + 1} riders)`
-              : `(${inr(match.cab_total)} cab ÷ ${match.seats} riders)`}
-          </span>
-        </div>
+      {/* Group-size price breakdown + actions */}
+      <div className="mt-4 space-y-3">
+        {match.fare_breakdown ? (
+          <FareBreakdownBox
+            breakdown={match.fare_breakdown}
+            fareBadge={match.fare_badge || (isDriver ? "Estimate" : "Real data")}
+            compact
+          />
+        ) : (
+          <div className="rounded-2xl border border-border bg-background/55 px-3.5 py-2.5 text-xs">
+            <span className="font-display text-sm tabular-nums lime-accent-text">
+              {inr(match.cost_split)} each
+            </span>{" "}
+            <span className="text-muted-foreground">
+              if the ride is full ({match.seats} people) · Total {inr(match.cab_total)}
+            </span>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Your share can go up if fewer people join.
+            </p>
+          </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           <Button
             variant="outline"
             size="sm"

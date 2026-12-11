@@ -9,8 +9,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from auth import get_current_user
-from config import CHAT_CONFIG
+from config import CARPOOL_SEATS, CHAT_CONFIG, MODE_PARAMS, RIDE_LIMITS
 from database import get_db
+from distance import get_road_distance
+from fare_utils import count_accepted_riders_for_trip, ride_fare_breakdown_for_trip
 from models import (
     CarpoolRequest,
     Chat,
@@ -292,6 +294,29 @@ def _serialize_chat(
         else (chat.ride_date or (active_dates[0] if active_dates else None))
     )
 
+    chat_total_fare = 0
+    chat_fare_badge = "Estimate"
+    chat_fare_breakdown = None
+    if trip is not None:
+        dist = get_road_distance(
+            float(trip.pickup_lat),
+            float(trip.pickup_lng),
+            float(trip.drop_lat),
+            float(trip.drop_lng),
+            db=db,
+            college_id=trip.college_id,
+        )
+        accepted_count = count_accepted_riders_for_trip(db, trip.id, chat.publisher_id, shown_date)
+        chat_fare_breakdown, chat_fare_badge, _ = ride_fare_breakdown_for_trip(
+            trip,
+            distance_km=float(dist["distance_km"]),
+            accepted_riders=accepted_count,
+            mode_params=MODE_PARAMS,
+            carpool_seats=CARPOOL_SEATS,
+            auto_max_riders=int(RIDE_LIMITS.get("auto_max_riders", 3)),
+        )
+        chat_total_fare = int(chat_fare_breakdown["total_fare"])
+
     return ChatSummaryOut(
         id=chat.id,
         ride_id=chat.ride_id,
@@ -318,6 +343,9 @@ def _serialize_chat(
         last_message_id=last_msg.id if last_msg else None,
         last_sender_id=last_msg.sender_id if last_msg else None,
         unread_count=unread_count,
+        total_fare=chat_total_fare,
+        fare_badge=chat_fare_badge,
+        fare_breakdown=chat_fare_breakdown,
         created_at=chat.created_at or utcnow_naive(),
     )
 

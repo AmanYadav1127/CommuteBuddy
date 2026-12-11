@@ -8,9 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from auth import get_current_user
-from config import CARPOOL_SEATS, MODE_PARAMS
+from config import CARPOOL_SEATS, MODE_PARAMS, RIDE_LIMITS
 from database import get_db
 from distance import get_road_distance
+from fare_utils import count_accepted_riders_for_trip, ride_fare_breakdown_for_trip
 from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
 from routes.chat import find_chat_id_for, sync_chat_state
 from schedule_utils import (
@@ -283,24 +284,29 @@ def list_published_rides(
         phone_val = owner.phone if req_status == "accepted" else mask_phone(owner.phone, False)
 
         seats = max(int(trip.seats_available or 1), 1)
-        if trip.role == "driver" and trip.fuel_cost and trip.fuel_cost > 0:
-            cost_split = int(math.ceil(float(trip.fuel_cost) / max(seats + 1, 2)))
-        else:
-            dist = get_road_distance(
-                float(trip.pickup_lat),
-                float(trip.pickup_lng),
-                float(trip.drop_lat),
-                float(trip.drop_lng),
-                db=db,
-                college_id=owner.college_id,
-            )
-            dist_km = max(float(dist["distance_km"]), 1.0)
-            if "min_km" in cab_cfg and "min_fare" in cab_cfg:
-                raw_cab = float(cab_cfg["min_fare"]) + max(0.0, dist_km - float(cab_cfg["min_km"])) * float(cab_cfg["per_km"])
-            else:
-                raw_cab = float(cab_cfg["base"]) + float(cab_cfg["per_km"]) * dist_km
-            cab_total = int(round(raw_cab / 10.0) * 10)
-            cost_split = int(math.ceil(cab_total / min(CARPOOL_SEATS, max(seats + 1, 2))))
+        dist = get_road_distance(
+            float(trip.pickup_lat),
+            float(trip.pickup_lng),
+            float(trip.drop_lat),
+            float(trip.drop_lng),
+            db=db,
+            college_id=owner.college_id,
+        )
+        accepted_count = count_accepted_riders_for_trip(
+            db, trip.id, owner.id, occurrence_date
+        )
+        fare_breakdown, fare_badge, fare_source = ride_fare_breakdown_for_trip(
+            trip,
+            distance_km=float(dist["distance_km"]),
+            accepted_riders=accepted_count,
+            mode_params=MODE_PARAMS,
+            carpool_seats=CARPOOL_SEATS,
+            auto_max_riders=int(RIDE_LIMITS.get("auto_max_riders", 3)),
+        )
+        cost_split = int(fare_breakdown["best_case_per_person"])
+        total_fare = int(fare_breakdown["total_fare"])
+        max_people = int(fare_breakdown["max_people"])
+        confirmed_people = int(fare_breakdown["confirmed_people"])
 
         col_obj = colleges_by_id.get(owner.college_id) if owner.college_id else None
         is_other_col = (
@@ -346,6 +352,12 @@ def list_published_rides(
             seats_available=seats,
             fuel_cost=trip.fuel_cost,
             cost_split=cost_split,
+            total_fare=total_fare,
+            max_people=max_people,
+            confirmed_people=confirmed_people,
+            fare_badge=fare_badge,
+            fare_source=fare_source,
+            fare_breakdown=fare_breakdown,
             request_status=req_status,
             partner_phone=phone_val,
             matches_user_origin=origin_match,

@@ -8,8 +8,14 @@ import numpy as np
 from sklearn.cluster import DBSCAN
 from sqlalchemy.orm import Session
 
-from config import CARPOOL_SEATS, MATCHING_CONFIG, MODE_PARAMS
+from config import CARPOOL_SEATS, MATCHING_CONFIG, MODE_PARAMS, RIDE_LIMITS
 from distance import get_road_distance
+from fare_utils import (
+    cab_or_auto_total,
+    calculate_group_fare_breakdown,
+    count_accepted_riders_for_trip,
+    ride_fare_breakdown_for_trip,
+)
 from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
 from schedule_utils import (
     dates_overlap,
@@ -153,12 +159,8 @@ def cluster_trips(trips_by_user: List[Tuple[int, dict]]) -> Dict[int, int]:
 
 
 def cab_total_for(distance_km: float) -> int:
-    cab = MODE_PARAMS["cab"]
-    if "min_km" in cab and "min_fare" in cab:
-        total = float(cab["min_fare"]) + max(0.0, distance_km - float(cab["min_km"])) * float(cab["per_km"])
-    else:
-        total = float(cab["base"]) + float(cab["per_km"]) * distance_km
-    return int(round(total / 10.0) * 10)
+    total, _, _ = cab_or_auto_total(distance_km, "cab", MODE_PARAMS)
+    return total
 
 
 def find_matches(
@@ -382,9 +384,17 @@ def find_matches(
         db=db,
         college_id=current_user.college_id,
     )
-    cab_total = cab_total_for(max(dist_info["distance_km"], 1.0))
+    cab_total, cab_badge, cab_source = cab_or_auto_total(
+        max(dist_info["distance_km"], 1.0), "cab", MODE_PARAMS
+    )
     seats = min(CARPOOL_SEATS, len(candidates) + 1)
-    per_person = math.ceil(cab_total / seats) if seats else cab_total
+    default_cab_breakdown = calculate_group_fare_breakdown(
+        total_fare=cab_total,
+        max_people=CARPOOL_SEATS,
+        confirmed_people=1,
+        include_solo=True,
+    )
+    per_person = int(default_cab_breakdown["best_case_per_person"])
 
     matches = []
     for other, ot, pickup_km, drop_km, time_diff, match_score in candidates:
@@ -410,12 +420,32 @@ def find_matches(
         other_seats = int(ot.get("seats_available") or 1)
         other_fuel = ot.get("fuel_cost")
 
-        # Driver offering a seat splits fuel/toll cost across driver + offered seats
-        if other_role == "driver" and other_fuel is not None and other_fuel > 0:
-            match_cost_split = int(math.ceil(float(other_fuel) / max(other_seats + 1, 2)))
-            match_seats = other_seats
+        other_raw = ot.get("raw_trip")
+        if other_raw is not None:
+            accepted_riders = count_accepted_riders_for_trip(
+                db, other_raw.id, other.id, cand_date
+            )
+            match_breakdown, fare_badge, fare_source = ride_fare_breakdown_for_trip(
+                other_raw,
+                distance_km=float(dist_info["distance_km"]),
+                accepted_riders=accepted_riders,
+                mode_params=MODE_PARAMS,
+                carpool_seats=CARPOOL_SEATS,
+                auto_max_riders=int(RIDE_LIMITS.get("auto_max_riders", 3)),
+            )
+            match_cost_split = int(match_breakdown["best_case_per_person"])
+            match_total_fare = int(match_breakdown["total_fare"])
+            match_max_people = int(match_breakdown["max_people"])
+            match_confirmed = int(match_breakdown["confirmed_people"])
+            match_seats = other_seats if other_role == "driver" else match_max_people
         else:
+            match_breakdown = default_cab_breakdown
+            fare_badge = cab_badge
+            fare_source = cab_source
             match_cost_split = per_person
+            match_total_fare = cab_total
+            match_max_people = CARPOOL_SEATS
+            match_confirmed = 1
             match_seats = seats
 
         chat_id = None
@@ -467,8 +497,13 @@ def find_matches(
                 ),
                 "phone": phone_val,
                 "cost_split": match_cost_split,
-                "cab_total": cab_total,
+                "cab_total": match_total_fare,
                 "seats": match_seats,
+                "max_people": match_max_people,
+                "confirmed_people": match_confirmed,
+                "fare_badge": fare_badge,
+                "fare_source": fare_source,
+                "fare_breakdown": match_breakdown,
                 "role": other_role,
                 "vehicle_type": other_vehicle,
                 "seats_available": other_seats,

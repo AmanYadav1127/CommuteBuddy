@@ -21,6 +21,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/auth-provider";
 import { EmptyState } from "@/components/empty-state";
+import { FareBreakdownBox } from "@/components/fare-breakdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,6 +62,7 @@ export function TodayActiveRides({
   const [myRouteOnly, setMyRouteOnly] = useState(false);
   const [selected, setSelected] = useState<PublishedRide | null>(null);
   const [message, setMessage] = useState("");
+  const [ackFareTerms, setAckFareTerms] = useState(false);
   const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
@@ -90,7 +92,7 @@ export function TodayActiveRides({
   }, [load, refreshToken]);
 
   async function sendRequest() {
-    if (!selected) return;
+    if (!selected || !ackFareTerms) return;
     setSending(true);
     try {
       await api.post("/api/requests", {
@@ -105,6 +107,7 @@ export function TodayActiveRides({
       });
       toast.success(`Ride request sent to ${selected.publisher_name}`);
       setSelected(null);
+      setAckFareTerms(false);
       setMessage("");
       await load();
       onRequested?.();
@@ -256,10 +259,15 @@ export function TodayActiveRides({
                           <span>
                             {ride.branch} · Sem {ride.semester}
                           </span>
-                          <span className="font-semibold lime-accent-text tabular-nums">
-                            {inr(ride.cost_split)} split
-                          </span>
                         </div>
+
+                        {ride.fare_breakdown && (
+                          <FareBreakdownBox
+                            breakdown={ride.fare_breakdown}
+                            fareBadge={ride.fare_badge || "Estimate"}
+                            compact
+                          />
+                        )}
 
                         {ride.partner_phone && ride.request_status === "accepted" && (
                           <p className="flex items-center gap-1 text-xs font-semibold lime-accent-text">
@@ -297,6 +305,7 @@ export function TodayActiveRides({
                             size="sm"
                             onClick={() => {
                               setSelected(ride);
+                              setAckFareTerms(false);
                               setMessage(
                                 `Hi ${ride.publisher_name.split(" ")[0]}, I'm heading on ${ride.route_key} at ${formatClock(ride.departure_time)} today. Can I join?`
                               );
@@ -319,9 +328,14 @@ export function TodayActiveRides({
 
       <Dialog
         open={selected !== null}
-        onOpenChange={(open) => !open && setSelected(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelected(null);
+            setAckFareTerms(false);
+          }
+        }}
       >
-        <DialogContent>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               Request today&apos;s ride with {selected?.publisher_name}
@@ -332,23 +346,44 @@ export function TodayActiveRides({
               {selected ? formatClock(selected.departure_time) : ""}
             </DialogDescription>
           </DialogHeader>
+          {selected?.fare_breakdown && (
+            <FareBreakdownBox
+              breakdown={selected.fare_breakdown}
+              fareBadge={selected.fare_badge || "Estimate"}
+              compact
+            />
+          )}
           <Textarea
             rows={3}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Add pickup landmark or note..."
           />
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-secondary/35 p-3 text-xs">
+            <input
+              type="checkbox"
+              checked={ackFareTerms}
+              onChange={(e) => setAckFareTerms(e.target.checked)}
+              className="mt-0.5 size-4 accent-[var(--lime)]"
+            />
+            <span className="leading-snug text-foreground">
+              I understand my share may change if fewer people join
+            </span>
+          </label>
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setSelected(null)}
+              onClick={() => {
+                setSelected(null);
+                setAckFareTerms(false);
+              }}
               className="rounded-full"
             >
               Cancel
             </Button>
             <Button
               onClick={sendRequest}
-              disabled={sending}
+              disabled={sending || !ackFareTerms}
               className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
             >
               {sending ? (
