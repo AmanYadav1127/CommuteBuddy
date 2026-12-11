@@ -149,16 +149,90 @@ class UserBlock(Base):
 
 
 class UserReport(Base):
-    """Safety reports submitted by students."""
+    """Safety reports submitted by students from a ride card, chat, or profile card."""
 
     __tablename__ = "user_reports"
 
     id = Column(Integer, primary_key=True, index=True)
-    reporter_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    reported_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    reason = Column(String, nullable=False)
+    reporter_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    reported_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    reason = Column(String(64), nullable=False, index=True)
     details = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    source_type = Column(String(24), default="profile", nullable=False)  # ride | chat | profile
+    trip_id = Column(Integer, ForeignKey("trips.id"), nullable=True, index=True)
+    chat_id = Column(Integer, ForeignKey("chats.id"), nullable=True, index=True)
+    status = Column(String(24), default="new", nullable=False, index=True)  # new | reviewed | dismissed | action_taken
+    reviewed_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    admin_note = Column(Text, nullable=True)
+    reset_by_unban_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=utcnow_naive, index=True)
+
+
+class UserStatus(Base):
+    """Account moderation status (active, warned, suspended, banned) tracked per user."""
+
+    __tablename__ = "user_statuses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    status = Column(String(24), default="active", nullable=False, index=True)  # active | warned | suspended | banned
+    ban_type = Column(String(24), nullable=True)  # auto | manual | None
+    ban_reason_category = Column(String(64), nullable=True)
+    ban_note = Column(Text, nullable=True)
+    banned_at = Column(DateTime, nullable=True)
+    banned_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    needs_admin_review = Column(Boolean, default=False, nullable=False)
+    confirmed_at = Column(DateTime, nullable=True)
+    unbanned_at = Column(DateTime, nullable=True)
+    unbanned_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    updated_at = Column(DateTime, default=utcnow_naive, nullable=False)
+
+
+class UserWarning(Base):
+    """Warnings issued automatically at threshold or manually by an admin."""
+
+    __tablename__ = "user_warnings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    source = Column(String(24), default="auto", nullable=False)  # auto | admin
+    reason = Column(String(120), nullable=True)
+    message = Column(Text, nullable=False)
+    issued_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    report_count_snapshot = Column(Integer, default=0, nullable=False)
+    seen_at = Column(DateTime, nullable=True)
+    acknowledged_at = Column(DateTime, nullable=True)
+    reset_by_unban_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
+
+
+class AdminAction(Base):
+    """Moderator decision history on reports, warnings, suspensions, and bans."""
+
+    __tablename__ = "admin_actions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    admin_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    target_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    report_id = Column(Integer, ForeignKey("user_reports.id"), nullable=True, index=True)
+    action = Column(String(48), nullable=False, index=True)
+    note = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
+
+
+class UserNotice(Base):
+    """In-app safety notices (e.g., ride cancelled after host ban, account ban notice)."""
+
+    __tablename__ = "user_notices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    kind = Column(String(48), nullable=False, index=True)
+    title = Column(String(140), nullable=False)
+    message = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=utcnow_naive, nullable=False)
 
 
 class Area(Base):

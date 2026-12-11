@@ -9,6 +9,7 @@ from auth import get_current_user
 from database import get_db
 from ml.matching import find_matches
 from models import CarpoolRequest, Chat, Trip, User, UserBlock
+from moderation import is_user_restricted
 from routes.chat import ensure_chat_for_request, find_chat_id_for, sync_chat_state
 from schedule_utils import (
     csv_dates_set,
@@ -54,6 +55,9 @@ def create_request(
     target = db.get(User, payload.to_user_id)
     if target is None:
         raise HTTPException(status_code=404, detail="Student not found")
+    target_restricted, _ = is_user_restricted(db, target.id)
+    if target_restricted:
+        raise HTTPException(status_code=400, detail="This user is not currently available for carpooling")
 
     same_college = (
         target.college_id == current_user.college_id

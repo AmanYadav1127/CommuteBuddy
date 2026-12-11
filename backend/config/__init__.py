@@ -202,6 +202,30 @@ def get_thresholds_config() -> dict:
     return _load_json("thresholds.json")
 
 
+def get_moderation_config() -> dict:
+    """Load reporting/warning/ban thresholds dynamically from thresholds.json."""
+    thresholds = get_thresholds_config()
+    return thresholds.get(
+        "moderation",
+        {
+            "warning_threshold_unique_reporters": 5,
+            "auto_ban_threshold_unique_reporters": 15,
+            "report_expiry_days": 90,
+            "max_reports_per_day": 10,
+            "max_note_length": 500,
+            "reasons": [
+                "harassment",
+                "unsafe behaviour",
+                "fake profile",
+                "no-show",
+                "spam",
+                "other",
+            ],
+            "admin_contact": "admin@commutebuddy.in",
+        },
+    )
+
+
 def get_college(college_id: Optional[str] = None) -> dict:
     cfg = get_colleges_config()
     target_id = college_id or cfg.get("default_college_id", "mvit")
@@ -288,6 +312,7 @@ CHAT_CONFIG = _THRESHOLDS.get(
         "read_only_grace_days": 2,
     },
 )
+MODERATION_CONFIG = get_moderation_config()
 
 
 def _haversine_km_simple(lat1: float, lng1: float, lat2: float, lng2: float) -> float:

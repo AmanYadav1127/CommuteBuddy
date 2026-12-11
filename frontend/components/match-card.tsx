@@ -20,6 +20,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { FareBreakdownBox } from "@/components/fare-breakdown";
+import { ReportDialog } from "@/components/report-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -89,6 +90,7 @@ export function MatchCard({
   requestBusy?: boolean;
 }) {
   const [flipping, setFlipping] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     if (!flipping) return;
@@ -258,18 +260,16 @@ export function MatchCard({
             <Share2 className="size-3.5" aria-hidden="true" />
             Share
           </Button>
-          {onReport && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Report ${match.display_name}`}
-              title="Report user"
-              onClick={() => onReport(match)}
-              className="rounded-full"
-            >
-              <Flag className="size-3.5" aria-hidden="true" />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Report ${match.display_name}`}
+            title="Report user"
+            onClick={() => (onReport ? onReport(match) : setReportOpen(true))}
+            className="rounded-full"
+          >
+            <Flag className="size-3.5" aria-hidden="true" />
+          </Button>
           {onBlock && (
             <Button
               variant="ghost"
@@ -327,6 +327,17 @@ export function MatchCard({
           )}
         </div>
       </div>
+
+      {!onReport && (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          targetUserId={match.user_id}
+          targetName={match.display_name}
+          sourceType="ride"
+          tripId={match.trip_id}
+        />
+      )}
     </GlassCard>
   );
 }

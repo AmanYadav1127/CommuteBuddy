@@ -13,6 +13,7 @@ from database import get_db
 from distance import get_road_distance
 from fare_utils import count_accepted_riders_for_trip, ride_fare_breakdown_for_trip
 from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
+from moderation import restricted_user_ids
 from routes.chat import find_chat_id_for, sync_chat_state
 from schedule_utils import (
     ALL_WEEKDAYS,
@@ -236,12 +237,14 @@ def list_published_rides(
         trips_q = trips_q.filter(Trip.role == role)
 
     rows = trips_q.order_by(Trip.id.desc()).all()
+    restricted_ids = restricted_user_ids(db)
+    excluded_owner_ids = blocked_ids | restricted_ids
 
     rides_out: list[tuple[tuple, PublishedRideOut]] = []
     cab_cfg = MODE_PARAMS["cab"]
 
     for trip, owner in rows:
-        if owner.id in blocked_ids:
+        if owner.id in excluded_owner_ids:
             continue
 
         days = [d.strip() for d in (trip.days_of_week or "").split(",") if d.strip()] or [

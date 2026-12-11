@@ -120,7 +120,93 @@ export interface AdminUserItem {
   is_demo: boolean;
   failed_login_attempts: number;
   is_locked: boolean;
+  account_status?: string;
+  ban_type?: string | null;
   created_at?: string | null;
+}
+
+export interface UserWarningItem {
+  id: number;
+  source: string;
+  reason: string | null;
+  message: string;
+  report_count_snapshot: number;
+  seen_at: string | null;
+  acknowledged_at: string | null;
+  created_at: string;
+}
+
+export interface UserNoticeItem {
+  id: number;
+  kind: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface AdminReportRow {
+  id: number;
+  reported_user_id: number;
+  reported_user_name: string;
+  reported_user_email: string;
+  reporter_id: number;
+  reporter_name: string;
+  reporter_email: string;
+  reason: string;
+  details: string | null;
+  source_type: "ride" | "chat" | "profile" | string;
+  trip_id: number | null;
+  chat_id: number | null;
+  source_label: string;
+  status: "new" | "reviewed" | "dismissed" | "action_taken" | string;
+  admin_note: string | null;
+  reviewed_at: string | null;
+  reset_by_unban_at: string | null;
+  created_at: string;
+}
+
+export interface AdminActionHistoryItem {
+  id: number;
+  admin_id: number | null;
+  admin_name: string;
+  target_user_id: number;
+  report_id: number | null;
+  action: string;
+  note: string;
+  created_at: string;
+}
+
+export interface AdminReportedUserGroup {
+  reported_user_id: number;
+  reported_user_name: string;
+  reported_user_email: string;
+  reported_user_college: string;
+  account_status: string;
+  ban_type: string | null;
+  ban_reason_category: string | null;
+  ban_note: string | null;
+  needs_admin_review: boolean;
+  auto_banned: boolean;
+  banned_at: string | null;
+  total_reports: number;
+  unique_reporters: number;
+  active_reports: number;
+  active_unique_reporters: number;
+  new_reports_count: number;
+  latest_report_at: string;
+  reports: AdminReportRow[];
+  recent_actions: AdminActionHistoryItem[];
+}
+
+export interface AdminReportsResponse {
+  warning_threshold: number;
+  auto_ban_threshold: number;
+  report_expiry_days: number;
+  new_reports_count: number;
+  auto_banned_review_count: number;
+  total_matching_reports: number;
+  groups: AdminReportedUserGroup[];
 }
 
 export interface College {

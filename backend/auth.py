@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from config import ACCESS_TOKEN_MINUTES, ALGORITHM, JWT_SECRET
 from database import get_db
-from models import User, UserSession
+from models import User, UserSession, UserStatus
 from security import (
     ACCESS_COOKIE_NAME,
     hash_password,  # re-exported for backwards compatibility
@@ -86,6 +86,10 @@ def _resolve_user_and_session(
     user = db.get(User, claims["user_id"])
     if user is None:
         return None, None, "User not found"
+
+    st = db.query(UserStatus).filter(UserStatus.user_id == user.id).first()
+    if st is not None and st.status in ("banned", "suspended"):
+        return None, None, "Account suspended or banned"
 
     sid = claims.get("session_id")
     session_obj: Optional[UserSession] = None

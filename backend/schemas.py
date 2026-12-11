@@ -74,6 +74,8 @@ class AdminUserOut(BaseModel):
     is_demo: bool = False
     failed_login_attempts: int = 0
     is_locked: bool = False
+    account_status: str = "active"
+    ban_type: Optional[str] = None
     created_at: Optional[datetime] = None
 
 
@@ -195,7 +197,7 @@ class AuditLogOut(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Safety (Report / Block)
+# Safety (Report / Block / Warnings / Admin Moderation)
 # ---------------------------------------------------------------------------
 class BlockRequest(BaseModel):
     user_id: int
@@ -203,8 +205,111 @@ class BlockRequest(BaseModel):
 
 class ReportRequest(BaseModel):
     user_id: int
-    reason: str = Field(min_length=3, max_length=120)
+    reason: str = Field(min_length=2, max_length=64)
     details: Optional[str] = Field(default=None, max_length=1000)
+    source_type: Literal["ride", "chat", "profile"] = "profile"
+    trip_id: Optional[int] = Field(default=None, ge=1)
+    chat_id: Optional[int] = Field(default=None, ge=1)
+
+
+class UserWarningOut(BaseModel):
+    id: int
+    source: str
+    reason: Optional[str] = None
+    message: str
+    report_count_snapshot: int = 0
+    seen_at: Optional[datetime] = None
+    acknowledged_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class UserNoticeOut(BaseModel):
+    id: int
+    kind: str
+    title: str
+    message: str
+    is_read: bool = False
+    created_at: datetime
+
+
+class AdminActionNotePayload(BaseModel):
+    note: str = Field(min_length=2, max_length=500)
+
+
+class AdminWarnPayload(BaseModel):
+    note: str = Field(min_length=2, max_length=500)
+    reason: Optional[str] = Field(default=None, max_length=64)
+    report_id: Optional[int] = Field(default=None, ge=1)
+
+
+class AdminBanPayload(BaseModel):
+    reason_category: str = Field(min_length=2, max_length=64)
+    note: str = Field(min_length=2, max_length=500)
+    report_id: Optional[int] = Field(default=None, ge=1)
+
+
+class AdminReportRowOut(BaseModel):
+    id: int
+    reported_user_id: int
+    reported_user_name: str
+    reported_user_email: str
+    reporter_id: int
+    reporter_name: str
+    reporter_email: str
+    reason: str
+    details: Optional[str] = None
+    source_type: str = "profile"
+    trip_id: Optional[int] = None
+    chat_id: Optional[int] = None
+    source_label: str = "Profile"
+    status: str = "new"
+    admin_note: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    reset_by_unban_at: Optional[datetime] = None
+    created_at: datetime
+
+
+class AdminActionHistoryOut(BaseModel):
+    id: int
+    admin_id: Optional[int] = None
+    admin_name: str
+    target_user_id: int
+    report_id: Optional[int] = None
+    action: str
+    note: str
+    created_at: datetime
+
+
+class AdminReportedUserGroupOut(BaseModel):
+    reported_user_id: int
+    reported_user_name: str
+    reported_user_email: str
+    reported_user_college: str
+    account_status: str = "active"
+    ban_type: Optional[str] = None
+    ban_reason_category: Optional[str] = None
+    ban_note: Optional[str] = None
+    needs_admin_review: bool = False
+    auto_banned: bool = False
+    banned_at: Optional[datetime] = None
+    total_reports: int = 0
+    unique_reporters: int = 0
+    active_reports: int = 0
+    active_unique_reporters: int = 0
+    new_reports_count: int = 0
+    latest_report_at: datetime
+    reports: List[AdminReportRowOut] = []
+    recent_actions: List[AdminActionHistoryOut] = []
+
+
+class AdminReportsResponse(BaseModel):
+    warning_threshold: int
+    auto_ban_threshold: int
+    report_expiry_days: int
+    new_reports_count: int
+    auto_banned_review_count: int
+    total_matching_reports: int
+    groups: List[AdminReportedUserGroupOut] = []
 
 
 # ---------------------------------------------------------------------------

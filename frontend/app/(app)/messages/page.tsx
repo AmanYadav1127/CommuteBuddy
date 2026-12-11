@@ -33,6 +33,7 @@ import { useAuth } from "@/components/auth-provider";
 import { EmptyState } from "@/components/empty-state";
 import { FareBreakdownBox } from "@/components/fare-breakdown";
 import { PageHeader } from "@/components/page-header";
+import { ReportDialog } from "@/components/report-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,8 +79,6 @@ function MessagesInner() {
   const [sending, setSending] = useState(false);
 
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState("No show / late");
-  const [reportDetails, setReportDetails] = useState("");
   const [safetyBusy, setSafetyBusy] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
 
@@ -222,25 +221,6 @@ function MessagesInner() {
       window.dispatchEvent(new Event("cb-refresh-notifications"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not block user");
-    } finally {
-      setSafetyBusy(false);
-    }
-  }
-
-  async function handleReport(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeChat) return;
-    setSafetyBusy(true);
-    try {
-      await api.post(`/api/chats/${activeChat.id}/report`, {
-        reason: reportReason,
-        details: reportDetails.trim() || undefined,
-      });
-      toast.success("Report submitted safely.");
-      setReportOpen(false);
-      setReportDetails("");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not submit report");
     } finally {
       setSafetyBusy(false);
     }
@@ -632,58 +612,17 @@ function MessagesInner() {
       )}
 
       {/* Report Dialog */}
-      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Report {activeChat?.other_name}</DialogTitle>
-            <DialogDescription>
-              Reports help keep campus carpools safe. Message contents are not emailed.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleReport} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="report-reason">Reason</Label>
-              <Input
-                id="report-reason"
-                value={reportReason}
-                onChange={(e) => setReportReason(e.target.value)}
-                required
-                minLength={3}
-                maxLength={120}
-                className="rounded-xl"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="report-details">Details (optional)</Label>
-              <Textarea
-                id="report-details"
-                rows={3}
-                value={reportDetails}
-                onChange={(e) => setReportDetails(e.target.value)}
-                maxLength={500}
-                placeholder="Share any context for admins..."
-              />
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setReportOpen(false)}
-                className="rounded-full"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={safetyBusy}
-                className="rounded-full bg-[var(--lime)] font-bold text-[var(--lime-ink)]"
-              >
-                {safetyBusy ? <Loader2 className="size-4 animate-spin" /> : "Submit report"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {activeChat && (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          targetUserId={activeChat.other_user_id}
+          targetName={activeChat.other_name}
+          sourceType="chat"
+          chatId={activeChat.id}
+          tripId={activeChat.ride_id}
+        />
+      )}
 
       {/* Block Confirmation Dialog */}
       <Dialog open={blockOpen} onOpenChange={setBlockOpen}>

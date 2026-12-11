@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date as date_cls, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from auth import get_current_user
@@ -22,8 +22,10 @@ from models import (
     User,
     UserBlock,
     UserReport,
+    UserStatus,
     utcnow_naive,
 )
+from moderation import BANNED_STATUSES, submit_user_report
 from schedule_utils import csv_dates_set, next_occurrence_for_trip, parse_iso_date
 from schemas import (
     ChatDetailOut,
@@ -177,6 +179,17 @@ def sync_chat_state(chat: Chat, db: Session) -> tuple[str, Optional[str], list[s
             .filter(ChatMessage.chat_id == chat.id, ChatMessage.is_read == False)
             .update({"is_read": True}, synchronize_session=False)
         )
+    elif (
+        db.query(UserStatus.id)
+        .filter(
+            UserStatus.user_id.in_((chat.publisher_id, chat.rider_id)),
+            UserStatus.status.in_(BANNED_STATUSES),
+        )
+        .first()
+        is not None
+    ):
+        new_status = "read_only"
+        reason = "Chat is read-only because a participant account has been suspended or banned."
     elif trip is not None and not trip.is_active:
         new_status = "cancelled"
         reason = "This ride was cancelled — chat is read-only."
@@ -567,6 +580,7 @@ def block_from_chat(
 def report_from_chat(
     chat_id: int,
     payload: ChatReportCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -576,14 +590,14 @@ def report_from_chat(
     _assert_participant(chat, current_user)
 
     other_id = chat.rider_id if chat.publisher_id == current_user.id else chat.publisher_id
-    report = UserReport(
-        reporter_id=current_user.id,
-        reported_user_id=other_id,
-        reason=payload.reason.strip(),
-        details=payload.details.strip() if payload.details else None,
+    return submit_user_report(
+        db=db,
+        reporter=current_user,
+        target_id=other_id,
+        reason=payload.reason,
+        details=payload.details,
+        source_type="chat",
+        chat_id=chat_id,
+        trip_id=chat.ride_id,
+        request=request,
     )
-    db.add(report)
-    db.commit()
-    db.refresh(report)
-    print(f"[SAFETY REPORT] #{report.id}: user {current_user.id} reported user {other_id} (chat {chat_id})")
-    return {"status": "reported", "id": report.id}

@@ -18,6 +18,7 @@ import models  # noqa: F401
 from database import Base, SessionLocal, engine
 from migrate_chat import run_chat_migration
 from migrate_multi_college import run_migration
+from migrate_reports import run_reports_migration
 from migrate_ride_dates import run_ride_dates_migration
 from ml.train import ensure_model
 from models import User
@@ -64,6 +65,7 @@ async def lifespan(app: FastAPI):
     run_migration()
     run_ride_dates_migration()
     run_chat_migration()
+    run_reports_migration()
 
     db = SessionLocal()
     try:

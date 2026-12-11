@@ -7,6 +7,7 @@ import {
   Car,
   Check,
   Clock,
+  Flag,
   Loader2,
   MapPin,
   MessageSquare,
@@ -22,6 +23,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { EmptyState } from "@/components/empty-state";
 import { FareBreakdownBox } from "@/components/fare-breakdown";
+import { ReportDialog } from "@/components/report-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -61,6 +63,7 @@ export function TodayActiveRides({
   const [loading, setLoading] = useState(true);
   const [myRouteOnly, setMyRouteOnly] = useState(false);
   const [selected, setSelected] = useState<PublishedRide | null>(null);
+  const [reportTarget, setReportTarget] = useState<PublishedRide | null>(null);
   const [message, setMessage] = useState("");
   const [ackFareTerms, setAckFareTerms] = useState(false);
   const [sending, setSending] = useState(false);
@@ -277,7 +280,18 @@ export function TodayActiveRides({
                         )}
                       </div>
 
-                      <div className="flex items-center justify-end border-t border-border/70 pt-2">
+                      <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Report ${ride.publisher_name}`}
+                          title="Report user"
+                          onClick={() => setReportTarget(ride)}
+                          className="rounded-full"
+                        >
+                          <Flag className="size-3.5" aria-hidden="true" />
+                        </Button>
                         {ride.request_status === "accepted" ? (
                           <div className="flex items-center gap-2">
                             <Badge className="gap-1 rounded-full bg-emerald-600 text-[10px] text-white">
@@ -396,6 +410,19 @@ export function TodayActiveRides({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {reportTarget && (
+        <ReportDialog
+          open={reportTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setReportTarget(null);
+          }}
+          targetUserId={reportTarget.user_id}
+          targetName={reportTarget.publisher_name}
+          sourceType="ride"
+          tripId={reportTarget.trip_id}
+        />
+      )}
     </section>
   );
 }

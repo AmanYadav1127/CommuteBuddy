@@ -17,6 +17,7 @@ from fare_utils import (
     ride_fare_breakdown_for_trip,
 )
 from models import Area, CarpoolRequest, Chat, College, Trip, User, UserBlock
+from moderation import restricted_user_ids
 from schedule_utils import (
     dates_overlap,
     next_occurrence_for_trip,
@@ -224,7 +225,9 @@ def find_matches(
     if current_user.verified and not include_unverified:
         query = query.filter(User.verified == True)
 
-    others = [u for u in query.all() if u.id not in blocked_ids]
+    restricted_ids = restricted_user_ids(db)
+    excluded_ids = blocked_ids | restricted_ids
+    others = [u for u in query.all() if u.id not in excluded_ids]
 
     target_date = parse_iso_date(match_date)
     my_trip = _active_trip_for(current_user, areas, db, target_date=target_date)

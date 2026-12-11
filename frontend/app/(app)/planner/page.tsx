@@ -6,6 +6,7 @@ import {
   Clock,
   CloudRain,
   Compass,
+  Flag,
   IndianRupee,
   Loader2,
   MapPin,
@@ -40,6 +41,7 @@ import { FareBreakdownBox } from "@/components/fare-breakdown";
 import { MatchCard } from "@/components/match-card";
 import { ModeIcon } from "@/components/mode-icon";
 import { PageHeader } from "@/components/page-header";
+import { ReportDialog } from "@/components/report-dialog";
 import { TodayActiveRides } from "@/components/today-active-rides";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -147,6 +149,7 @@ function CommuteHubInner() {
   const [matchesLoading, setMatchesLoading] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedRide, setSelectedRide] = useState<PublishedRide | null>(null);
+  const [reportRideTarget, setReportRideTarget] = useState<PublishedRide | null>(null);
   const [reqDate, setReqDate] = useState(todayIsoLocal());
   const [reqMessage, setReqMessage] = useState("");
   const [ackFareTerms, setAckFareTerms] = useState(false);
@@ -1159,13 +1162,26 @@ function CommuteHubInner() {
                     </div>
 
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-                      <span className="text-[11px] text-muted-foreground">
-                        {ride.is_recurring && ride.start_date && ride.end_date
-                          ? `${ride.days_of_week.join(", ")} · ${formatDateLabel(ride.start_date)} – ${formatDateLabel(ride.end_date)}`
-                          : ride.ride_date
-                            ? formatDateLabel(ride.ride_date)
-                            : ride.days_of_week.join(", ")}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Report ${ride.publisher_name}`}
+                          title="Report user"
+                          onClick={() => setReportRideTarget(ride)}
+                          className="rounded-full"
+                        >
+                          <Flag className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <span className="text-[11px] text-muted-foreground">
+                          {ride.is_recurring && ride.start_date && ride.end_date
+                            ? `${ride.days_of_week.join(", ")} · ${formatDateLabel(ride.start_date)} – ${formatDateLabel(ride.end_date)}`
+                            : ride.ride_date
+                              ? formatDateLabel(ride.ride_date)
+                              : ride.days_of_week.join(", ")}
+                        </span>
+                      </div>
                       {ride.request_status === "accepted" ? (
                         <div className="flex items-center gap-2">
                           <Badge className="rounded-full bg-emerald-600 text-[10px] text-white">
@@ -1710,6 +1726,19 @@ function CommuteHubInner() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {reportRideTarget && (
+        <ReportDialog
+          open={reportRideTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setReportRideTarget(null);
+          }}
+          targetUserId={reportRideTarget.user_id}
+          targetName={reportRideTarget.publisher_name}
+          sourceType="ride"
+          tripId={reportRideTarget.trip_id}
+        />
+      )}
     </div>
   );
 }
