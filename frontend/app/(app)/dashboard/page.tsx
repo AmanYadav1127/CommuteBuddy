@@ -71,7 +71,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.home_area, user?.college]);
+  }, [user]);
 
   useEffect(() => {
     load();
