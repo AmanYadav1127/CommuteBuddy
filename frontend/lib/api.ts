@@ -1,10 +1,14 @@
 // Hardened cookie-based fetch wrapper with double-submit CSRF & single silent refresh.
 
 export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== "undefined"
-    ? `${window.location.protocol}//${window.location.hostname}:8000`
-    : "http://localhost:8000");
+  process.env.NEXT_PUBLIC_USE_PROXY === "true"
+    ? ""
+    : process.env.NEXT_PUBLIC_API_URL ||
+      (typeof window !== "undefined" && window.location.protocol === "https:"
+        ? ""
+        : typeof window !== "undefined"
+          ? `${window.location.protocol}//${window.location.hostname}:8000`
+          : "http://localhost:8000");
 
 const CSRF_COOKIE_NAME = "cb_csrf";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

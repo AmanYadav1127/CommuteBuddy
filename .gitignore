@@ -1,6 +1,10 @@
 # Python
 backend/venv/
 backend/.env
+.env
+.env.local
+.env*.local
+.neon
 backend/*.bak
 __pycache__/
 *.pyc
@@ -11,9 +15,11 @@ backend/uploads/
 # Node / Next.js
 frontend/node_modules/
 frontend/.next/
+.next/
 frontend/out/
 frontend/.env*.local
 
 # Logs / OS
 *.log
 .DS_Store
+node_modules/
